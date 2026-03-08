@@ -7,25 +7,36 @@ const Navbar = () => {
   const [open, setOpen] = useState(false);
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-lg border-b border-border">
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-background/70 backdrop-blur-xl border-b border-border/50">
       <div className="container mx-auto flex items-center justify-between h-16 px-4">
-        <a href="/" className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-lg gradient-primary flex items-center justify-center">
-            <Zap className="w-5 h-5 text-primary-foreground" />
+        <a href="/" className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg gradient-primary flex items-center justify-center shadow-professional">
+            <Zap className="w-4 h-4 text-primary-foreground" />
           </div>
-          <span className="font-heading text-xl font-bold text-foreground">BuzzPanel</span>
+          <span className="font-heading text-lg font-bold text-foreground tracking-tight">BuzzPanel</span>
         </a>
 
-        <div className="hidden md:flex items-center gap-8">
-          <a href="#features" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Features</a>
-          <a href="#services" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Services</a>
-          <a href="#results" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Results</a>
-          <Button variant="outline" size="sm">Sign In</Button>
-          <Button size="sm" asChild><a href="/dashboard">Dashboard</a></Button>
+        <div className="hidden md:flex items-center gap-1">
+          {["Features", "Services", "Results"].map((item) => (
+            <a
+              key={item}
+              href={`#${item.toLowerCase()}`}
+              className="px-3.5 py-2 text-sm font-medium text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted/60 transition-all"
+            >
+              {item}
+            </a>
+          ))}
         </div>
 
-        <button className="md:hidden text-foreground" onClick={() => setOpen(!open)}>
-          {open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+        <div className="hidden md:flex items-center gap-3">
+          <Button variant="ghost" size="sm" className="text-muted-foreground">Sign In</Button>
+          <Button size="sm" className="rounded-lg shadow-professional" asChild>
+            <a href="/dashboard">Dashboard</a>
+          </Button>
+        </div>
+
+        <button className="md:hidden text-foreground p-1" onClick={() => setOpen(!open)}>
+          {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
       </div>
 
@@ -35,14 +46,18 @@ const Navbar = () => {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="md:hidden bg-background border-b border-border overflow-hidden"
+            className="md:hidden bg-background/95 backdrop-blur-xl border-b border-border/50 overflow-hidden"
           >
-            <div className="flex flex-col gap-4 p-4">
-              <a href="#features" className="text-sm font-medium text-muted-foreground">Features</a>
-              <a href="#services" className="text-sm font-medium text-muted-foreground">Services</a>
-              <a href="#results" className="text-sm font-medium text-muted-foreground">Results</a>
-              <Button variant="outline" size="sm">Sign In</Button>
-              <Button size="sm" asChild><a href="/dashboard">Dashboard</a></Button>
+            <div className="flex flex-col gap-1 p-4">
+              {["Features", "Services", "Results"].map((item) => (
+                <a key={item} href={`#${item.toLowerCase()}`} className="text-sm font-medium text-muted-foreground px-3 py-2.5 rounded-lg hover:bg-muted/60">
+                  {item}
+                </a>
+              ))}
+              <div className="flex gap-3 mt-3 pt-3 border-t border-border/50">
+                <Button variant="outline" size="sm" className="flex-1">Sign In</Button>
+                <Button size="sm" className="flex-1" asChild><a href="/dashboard">Dashboard</a></Button>
+              </div>
             </div>
           </motion.div>
         )}

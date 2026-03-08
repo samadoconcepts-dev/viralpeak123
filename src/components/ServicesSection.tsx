@@ -36,8 +36,8 @@ const ServicesSection = () => {
               transition={{ delay: i * 0.06 }}
               className="bg-card rounded-xl border border-border/80 p-6 hover:shadow-elevated transition-all duration-300 group"
             >
-              <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${s.color} flex items-center justify-center mb-4 shadow-sm`}>
-                <s.icon className="w-5 h-5 text-primary-foreground" />
+              <div className={`w-10 h-10 rounded-lg ${s.bg} flex items-center justify-center mb-4 shadow-sm`}>
+                <s.icon className="w-5 h-5 text-white" />
               </div>
               <h3 className="font-heading font-semibold text-base text-card-foreground mb-3">{s.name}</h3>
               <div className="flex flex-wrap gap-1.5">

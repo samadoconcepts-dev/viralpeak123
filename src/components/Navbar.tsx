@@ -21,7 +21,7 @@ const Navbar = () => {
           <a href="#services" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Services</a>
           <a href="#results" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Results</a>
           <Button variant="outline" size="sm">Sign In</Button>
-          <Button size="sm">Get Started</Button>
+          <Button size="sm" asChild><a href="/dashboard">Dashboard</a></Button>
         </div>
 
         <button className="md:hidden text-foreground" onClick={() => setOpen(!open)}>
@@ -42,7 +42,7 @@ const Navbar = () => {
               <a href="#services" className="text-sm font-medium text-muted-foreground">Services</a>
               <a href="#results" className="text-sm font-medium text-muted-foreground">Results</a>
               <Button variant="outline" size="sm">Sign In</Button>
-              <Button size="sm">Get Started</Button>
+              <Button size="sm" asChild><a href="/dashboard">Dashboard</a></Button>
             </div>
           </motion.div>
         )}

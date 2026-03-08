@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Shield, Zap, Award } from "lucide-react";
+import { Shield, Zap, Award, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import heroImg from "@/assets/hero-creator.jpg";
@@ -7,8 +7,9 @@ import heroImg from "@/assets/hero-creator.jpg";
 const HeroSection = () => {
   return (
     <section className="relative pt-24 pb-16 overflow-hidden">
-      {/* Background decoration */}
+      {/* Geometric background */}
       <div className="absolute top-0 right-0 w-1/2 h-full bg-accent/50 rounded-bl-[80px] -z-10" />
+      <div className="absolute top-20 left-10 w-72 h-72 bg-primary/5 rounded-full blur-3xl -z-10" />
 
       <div className="container mx-auto px-4">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
@@ -19,19 +20,19 @@ const HeroSection = () => {
             transition={{ duration: 0.6 }}
           >
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-accent text-accent-foreground text-sm font-medium mb-6">
-              <Award className="w-4 h-4" />
-              #1 Trusted SMM Panel
+              <Rocket className="w-4 h-4" />
+              Supercharge Your Socials
             </div>
 
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-heading font-bold leading-tight mb-4">
-              Grow Your{" "}
-              <span className="text-gradient-primary">Social Media</span>
+              Elevate Your{" "}
+              <span className="text-gradient-primary">Digital Presence</span>
               <br />
-              Fast, Safe & Trusted
+              With Confidence
             </h1>
 
             <p className="text-lg text-muted-foreground mb-4 max-w-lg">
-              We help Creators, Brands, and Resellers boost engagement instantly with tools designed for growth — without risking your account.
+              We empower creators, brands, and resellers to amplify engagement instantly with tools built for sustainable growth and account safety.
             </p>
 
             <div className="flex flex-col gap-3 mb-8">
@@ -67,7 +68,7 @@ const HeroSection = () => {
             </div>
           </motion.div>
 
-          {/* Right column - Hero image */}
+          {/* Right column */}
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -82,7 +83,6 @@ const HeroSection = () => {
                 className="relative rounded-3xl shadow-2xl w-full object-cover max-h-[600px]"
               />
             </div>
-            {/* Floating badge */}
             <motion.div
               animate={{ y: [0, -8, 0] }}
               transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}

@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import Footer from "@/components/Footer";
 
 const mockOrders = [
   { id: "#84921", service: "Instagram Followers", quantity: 5000, status: "completed", date: "2025-06-01", cost: "$4.50" },

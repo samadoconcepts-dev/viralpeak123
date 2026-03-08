@@ -12,9 +12,15 @@ const Footer = () => {
             <span className="font-heading font-bold text-sm text-foreground tracking-tight">BuzzPanel</span>
           </div>
           <div className="flex gap-6 text-sm">
-            {["Terms", "Privacy", "API", "Support"].map((item) => (
-              <a key={item} href="#" className="text-muted-foreground hover:text-foreground transition-colors font-medium">
-                {item}
+            {[
+              { label: "Terms", href: "#" },
+              { label: "Privacy", href: "#" },
+              { label: "API", href: "/api-docs" },
+              { label: "Pricing", href: "/pricing" },
+              { label: "Support", href: "#" },
+            ].map((item) => (
+              <a key={item.label} href={item.href} className="text-muted-foreground hover:text-foreground transition-colors font-medium">
+                {item.label}
               </a>
             ))}
           </div>

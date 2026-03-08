@@ -130,6 +130,7 @@ const HelpFaq = () => (
         </div>
       </motion.div>
     </main>
+    <Footer />
   </div>
 );
 

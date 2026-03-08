@@ -366,6 +366,7 @@ const Pricing = () => {
           </div>
         </motion.div>
       </main>
+      <Footer />
     </div>
   );
 };

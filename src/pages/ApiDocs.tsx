@@ -413,6 +413,7 @@ const ApiDocs = () => {
           </div>
         </motion.div>
       </main>
+      <Footer />
     </div>
   );
 };

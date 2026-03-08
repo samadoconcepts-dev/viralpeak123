@@ -347,6 +347,7 @@ const Services = () => {
           )}
         </DialogContent>
       </Dialog>
+      <Footer />
     </div>
   );
 };

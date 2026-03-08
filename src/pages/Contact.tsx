@@ -106,6 +106,7 @@ const Contact = () => {
           </Card>
         </motion.div>
       </main>
+      <Footer />
     </div>
   );
 };

@@ -72,6 +72,7 @@ const About = () => (
         </div>
       </motion.div>
     </main>
+    <Footer />
   </div>
 );
 

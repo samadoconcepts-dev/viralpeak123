@@ -266,6 +266,7 @@ const Dashboard = () => {
           </Card>
         </motion.div>
       </main>
+      <Footer />
     </div>
   );
 };

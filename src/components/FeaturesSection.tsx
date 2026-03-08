@@ -4,28 +4,28 @@ import { Shield, Zap, Headphones, TrendingUp, Users, Lock } from "lucide-react";
 const features = [
   {
     icon: Shield,
-    title: "Safe & Automated",
-    description: "Real tools, sane velocity, account-friendly. No bots that get you banned.",
+    title: "Account Safe",
+    description: "Real tools, sane velocity, account-friendly. No bots that risk your account.",
   },
   {
     icon: Zap,
-    title: "Fast Delivery",
-    description: "Kickstart momentum in minutes, not days. Orders start processing instantly.",
+    title: "Instant Delivery",
+    description: "Kickstart momentum in minutes, not days. Orders start processing right away.",
   },
   {
     icon: Headphones,
     title: "24/7 Support",
-    description: "365/24/7 trained help that actually helps. Real humans, real solutions.",
+    description: "Around the clock trained help that delivers. Real humans, real solutions.",
   },
   {
     icon: TrendingUp,
-    title: "Growth Tools",
-    description: "Free tools to generate profile links, smart comments, and more.",
+    title: "Growth Toolkit",
+    description: "Free tools to generate profile links, smart comments, and analytics insights.",
   },
   {
     icon: Users,
-    title: "Reseller Friendly",
-    description: "Bulk pricing, API access, and child panels for resellers at scale.",
+    title: "Reseller Ready",
+    description: "Bulk pricing, API access, and child panels for resellers operating at scale.",
   },
   {
     icon: Lock,

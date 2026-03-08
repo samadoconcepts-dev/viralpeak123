@@ -7,12 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import {
   Wallet,
   ShoppingCart,
-  Clock,
   CheckCircle2,
   Plus,
   ArrowLeft,
   TrendingUp,
   Package,
+  Zap,
+  CreditCard,
 } from "lucide-react";
 import {
   Select,
@@ -31,10 +32,10 @@ const mockOrders = [
   { id: "#84916", service: "Instagram Likes", quantity: 3000, status: "completed", date: "2025-05-28", cost: "$2.10" },
 ];
 
-const statusColor: Record<string, string> = {
-  completed: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-  in_progress: "bg-primary/10 text-primary border-primary/20",
-  pending: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
+const statusStyles: Record<string, string> = {
+  completed: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  in_progress: "bg-accent text-accent-foreground border-primary/20",
+  pending: "bg-amber-50 text-amber-700 border-amber-200",
 };
 
 const statusLabel: Record<string, string> = {
@@ -47,43 +48,50 @@ const Dashboard = () => {
   const [link, setLink] = useState("");
   const [quantity, setQuantity] = useState("");
 
+  const statCards = [
+    { icon: Wallet, label: "Balance", value: "$124.50", accent: true },
+    { icon: ShoppingCart, label: "Total Orders", value: "348", accent: false },
+    { icon: CheckCircle2, label: "Completed", value: "312", accent: false },
+    { icon: TrendingUp, label: "This Month", value: "$48.20", accent: false },
+  ];
+
   return (
-    <div className="min-h-screen bg-secondary/30">
-      {/* Top bar */}
-      <header className="bg-card border-b border-border sticky top-0 z-40">
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="bg-card/70 backdrop-blur-xl border-b border-border/50 sticky top-0 z-40">
         <div className="container mx-auto px-4 flex items-center justify-between h-14">
-          <a href="/" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors text-sm">
+          <a href="/" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors text-sm font-medium">
             <ArrowLeft className="w-4 h-4" />
-            Back to Home
+            Home
           </a>
-          <h1 className="font-heading font-bold text-foreground">Dashboard</h1>
-          <Button variant="outline" size="sm">Sign Out</Button>
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-md gradient-primary flex items-center justify-center">
+              <Zap className="w-3.5 h-3.5 text-primary-foreground" />
+            </div>
+            <span className="font-heading font-bold text-sm text-foreground tracking-tight">Dashboard</span>
+          </div>
+          <Button variant="ghost" size="sm" className="text-muted-foreground">Sign Out</Button>
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-8 space-y-8">
-        {/* Stats row */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { icon: Wallet, label: "Balance", value: "$124.50", accent: true },
-            { icon: ShoppingCart, label: "Total Orders", value: "348" },
-            { icon: CheckCircle2, label: "Completed", value: "312" },
-            { icon: TrendingUp, label: "This Month", value: "$48.20" },
-          ].map((s, i) => (
+      <main className="container mx-auto px-4 py-8 space-y-6 max-w-6xl">
+        {/* Stats */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {statCards.map((s, i) => (
             <motion.div
               key={s.label}
-              initial={{ opacity: 0, y: 16 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.08 }}
+              transition={{ delay: i * 0.06 }}
             >
-              <Card className={s.accent ? "border-primary/30 bg-primary/5" : ""}>
-                <CardContent className="flex items-center gap-4 p-5">
-                  <div className={`w-11 h-11 rounded-lg flex items-center justify-center ${s.accent ? "gradient-primary" : "bg-accent"}`}>
-                    <s.icon className={`w-5 h-5 ${s.accent ? "text-primary-foreground" : "text-primary"}`} />
+              <Card className={`shadow-professional ${s.accent ? "border-primary/20" : "border-border/60"}`}>
+                <CardContent className="flex items-center gap-3.5 p-4 md:p-5">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${s.accent ? "gradient-primary" : "bg-accent"}`}>
+                    <s.icon className={`w-4.5 h-4.5 ${s.accent ? "text-primary-foreground" : "text-primary"}`} />
                   </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">{s.label}</p>
-                    <p className="font-heading text-xl font-bold text-foreground">{s.value}</p>
+                  <div className="min-w-0">
+                    <p className="text-xs text-muted-foreground font-medium">{s.label}</p>
+                    <p className="font-heading text-lg md:text-xl font-bold text-foreground truncate">{s.value}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -91,25 +99,27 @@ const Dashboard = () => {
           ))}
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-6">
-          {/* Quick Order Form */}
+        <div className="grid lg:grid-cols-3 gap-5">
+          {/* Quick Order */}
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
+            transition={{ delay: 0.25 }}
           >
-            <Card className="lg:row-span-1">
-              <CardHeader className="pb-4">
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <Plus className="w-5 h-5 text-primary" />
-                  Quick Order
+            <Card className="shadow-professional border-border/60">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                  <div className="w-7 h-7 rounded-md bg-accent flex items-center justify-center">
+                    <Plus className="w-4 h-4 text-primary" />
+                  </div>
+                  New Order
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-3.5">
                 <div>
-                  <label className="text-sm font-medium text-foreground mb-1.5 block">Platform</label>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block uppercase tracking-wide">Platform</label>
                   <Select>
-                    <SelectTrigger>
+                    <SelectTrigger className="h-10">
                       <SelectValue placeholder="Select platform" />
                     </SelectTrigger>
                     <SelectContent>
@@ -123,9 +133,9 @@ const Dashboard = () => {
                   </Select>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-foreground mb-1.5 block">Service</label>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block uppercase tracking-wide">Service</label>
                   <Select>
-                    <SelectTrigger>
+                    <SelectTrigger className="h-10">
                       <SelectValue placeholder="Select service" />
                     </SelectTrigger>
                     <SelectContent>
@@ -137,27 +147,29 @@ const Dashboard = () => {
                   </Select>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-foreground mb-1.5 block">Link</label>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block uppercase tracking-wide">Link</label>
                   <Input
-                    placeholder="https://instagram.com/yourprofile"
+                    placeholder="https://instagram.com/profile"
                     value={link}
                     onChange={(e) => setLink(e.target.value)}
+                    className="h-10"
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-foreground mb-1.5 block">Quantity</label>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block uppercase tracking-wide">Quantity</label>
                   <Input
                     type="number"
                     placeholder="1000"
                     value={quantity}
                     onChange={(e) => setQuantity(e.target.value)}
+                    className="h-10"
                   />
                 </div>
-                <div className="bg-accent rounded-lg p-3 flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Estimated Cost</span>
-                  <span className="font-heading font-bold text-primary">$0.90</span>
+                <div className="bg-accent/60 rounded-lg p-3 flex items-center justify-between border border-primary/10">
+                  <span className="text-xs text-muted-foreground font-medium">Estimated Cost</span>
+                  <span className="font-heading font-bold text-primary text-sm">$0.90</span>
                 </div>
-                <Button className="w-full gap-2">
+                <Button className="w-full h-10 gap-2 rounded-lg font-semibold">
                   <ShoppingCart className="w-4 h-4" />
                   Place Order
                 </Button>
@@ -167,79 +179,84 @@ const Dashboard = () => {
 
           {/* Order History */}
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
+            transition={{ delay: 0.35 }}
             className="lg:col-span-2"
           >
-            <Card>
-              <CardHeader className="pb-4">
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <Package className="w-5 h-5 text-primary" />
-                  Order History
-                </CardTitle>
+            <Card className="shadow-professional border-border/60">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                    <div className="w-7 h-7 rounded-md bg-accent flex items-center justify-center">
+                      <Package className="w-4 h-4 text-primary" />
+                    </div>
+                    Order History
+                  </CardTitle>
+                  <Badge variant="secondary" className="text-xs font-medium">348 total</Badge>
+                </div>
               </CardHeader>
               <CardContent>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto -mx-6 px-6">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b border-border">
-                        <th className="text-left py-3 px-2 text-muted-foreground font-medium">ID</th>
-                        <th className="text-left py-3 px-2 text-muted-foreground font-medium">Service</th>
-                        <th className="text-left py-3 px-2 text-muted-foreground font-medium hidden sm:table-cell">Qty</th>
-                        <th className="text-left py-3 px-2 text-muted-foreground font-medium">Status</th>
-                        <th className="text-left py-3 px-2 text-muted-foreground font-medium hidden md:table-cell">Date</th>
-                        <th className="text-right py-3 px-2 text-muted-foreground font-medium">Cost</th>
+                      <tr className="border-b border-border/60">
+                        <th className="text-left py-2.5 px-2 text-xs text-muted-foreground font-semibold uppercase tracking-wider">ID</th>
+                        <th className="text-left py-2.5 px-2 text-xs text-muted-foreground font-semibold uppercase tracking-wider">Service</th>
+                        <th className="text-left py-2.5 px-2 text-xs text-muted-foreground font-semibold uppercase tracking-wider hidden sm:table-cell">Qty</th>
+                        <th className="text-left py-2.5 px-2 text-xs text-muted-foreground font-semibold uppercase tracking-wider">Status</th>
+                        <th className="text-left py-2.5 px-2 text-xs text-muted-foreground font-semibold uppercase tracking-wider hidden md:table-cell">Date</th>
+                        <th className="text-right py-2.5 px-2 text-xs text-muted-foreground font-semibold uppercase tracking-wider">Cost</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {mockOrders.map((order) => (
-                        <tr key={order.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
+                      {mockOrders.map((order, idx) => (
+                        <tr key={order.id} className={`hover:bg-muted/30 transition-colors ${idx < mockOrders.length - 1 ? "border-b border-border/30" : ""}`}>
                           <td className="py-3 px-2 font-mono text-xs text-muted-foreground">{order.id}</td>
-                          <td className="py-3 px-2 font-medium text-foreground">{order.service}</td>
-                          <td className="py-3 px-2 text-muted-foreground hidden sm:table-cell">{order.quantity.toLocaleString()}</td>
+                          <td className="py-3 px-2 font-medium text-foreground text-sm">{order.service}</td>
+                          <td className="py-3 px-2 text-muted-foreground text-sm hidden sm:table-cell">{order.quantity.toLocaleString()}</td>
                           <td className="py-3 px-2">
-                            <Badge variant="outline" className={`text-xs ${statusColor[order.status]}`}>
+                            <Badge variant="outline" className={`text-[10px] font-semibold px-2 py-0.5 ${statusStyles[order.status]}`}>
                               {statusLabel[order.status]}
                             </Badge>
                           </td>
-                          <td className="py-3 px-2 text-muted-foreground hidden md:table-cell">{order.date}</td>
-                          <td className="py-3 px-2 text-right font-medium text-foreground">{order.cost}</td>
+                          <td className="py-3 px-2 text-muted-foreground text-sm hidden md:table-cell">{order.date}</td>
+                          <td className="py-3 px-2 text-right font-semibold text-foreground text-sm">{order.cost}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
 
-                <div className="flex items-center justify-between mt-4 pt-4 border-t border-border">
-                  <p className="text-sm text-muted-foreground">Showing 6 of 348 orders</p>
-                  <Button variant="outline" size="sm">View All</Button>
+                <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/50">
+                  <p className="text-xs text-muted-foreground">Showing 6 of 348 orders</p>
+                  <Button variant="ghost" size="sm" className="text-xs text-primary font-semibold h-8">View All</Button>
                 </div>
               </CardContent>
             </Card>
           </motion.div>
         </div>
 
-        {/* Add funds */}
+        {/* Add Funds */}
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
+          transition={{ delay: 0.45 }}
         >
-          <Card>
-            <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6">
+          <Card className="shadow-professional border-border/60">
+            <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-lg gradient-primary flex items-center justify-center">
-                  <Wallet className="w-6 h-6 text-primary-foreground" />
+                <div className="w-10 h-10 rounded-lg gradient-primary flex items-center justify-center shrink-0">
+                  <CreditCard className="w-5 h-5 text-primary-foreground" />
                 </div>
                 <div>
-                  <p className="font-heading font-semibold text-foreground">Add Funds to Your Wallet</p>
-                  <p className="text-sm text-muted-foreground">Minimum deposit $1.00. Instant top-up via crypto, cards, or PayPal.</p>
+                  <p className="font-heading font-semibold text-sm text-foreground">Add Funds</p>
+                  <p className="text-xs text-muted-foreground">Min. $1.00. Instant via crypto, cards, or PayPal.</p>
                 </div>
               </div>
-              <div className="flex gap-3 w-full sm:w-auto">
-                <Input placeholder="$10.00" className="w-28" />
-                <Button className="gap-2">
+              <div className="flex gap-2.5 w-full sm:w-auto">
+                <Input placeholder="$10.00" className="w-24 h-10" />
+                <Button className="gap-2 h-10 rounded-lg font-semibold">
                   <Plus className="w-4 h-4" />
                   Add Funds
                 </Button>

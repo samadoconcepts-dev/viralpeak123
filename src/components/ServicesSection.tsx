@@ -21,7 +21,7 @@ const ServicesSection = () => {
           className="text-center mb-16"
         >
           <span className="inline-block text-xs font-semibold text-primary uppercase tracking-[0.15em] mb-3">Our Services</span>
-          <h2 className="font-heading text-3xl md:text-4xl font-bold text-foreground tracking-tight">
+          <h2 className="font-heading text-3xl md:text-4xl font-bold text-surface-dark-foreground tracking-tight">
             All Major <span className="text-gradient-primary">Platforms</span> Covered
           </h2>
         </motion.div>

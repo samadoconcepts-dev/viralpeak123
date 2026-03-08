@@ -9,8 +9,8 @@ const stats = [
 
 const StatsBar = () => {
   return (
-    <section className="py-10 bg-surface-dark relative overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,hsl(var(--primary)/0.08),transparent_70%)]" />
+    <section className="py-10 bg-muted/70 dark:bg-surface-dark relative overflow-hidden">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,hsl(var(--primary)/0.04),transparent_70%)]" />
       <div className="container mx-auto px-4 relative">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
           {stats.map((stat, i) => (
@@ -23,7 +23,7 @@ const StatsBar = () => {
               className="text-center"
             >
               <p className="font-heading text-2xl md:text-3xl font-bold text-primary tracking-tight">{stat.value}</p>
-              <p className="text-xs md:text-sm text-surface-dark-foreground/60 mt-1 font-medium">{stat.label}</p>
+              <p className="text-xs md:text-sm text-muted-foreground dark:text-surface-dark-foreground/60 mt-1 font-medium">{stat.label}</p>
             </motion.div>
           ))}
         </div>

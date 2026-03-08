@@ -3,10 +3,12 @@ import { Button } from "@/components/ui/button";
 import { Menu, X, Zap, Moon, Sun } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "@/hooks/use-theme";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Navbar = () => {
   const [open, setOpen] = useState(false);
   const { dark, toggle } = useTheme();
+  const { user, signOut } = useAuth();
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-background/70 backdrop-blur-xl border-b border-border/50">
@@ -46,10 +48,25 @@ const Navbar = () => {
           >
             {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </Button>
-          <Button variant="ghost" size="sm" className="text-muted-foreground">Sign In</Button>
-          <Button size="sm" className="rounded-lg shadow-professional" asChild>
-            <a href="/dashboard">Dashboard</a>
-          </Button>
+          {user ? (
+            <>
+              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={signOut}>
+                Sign Out
+              </Button>
+              <Button size="sm" className="rounded-lg shadow-professional" asChild>
+                <a href="/dashboard">Dashboard</a>
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" className="text-muted-foreground" asChild>
+                <a href="/auth">Sign In</a>
+              </Button>
+              <Button size="sm" className="rounded-lg shadow-professional" asChild>
+                <a href="/auth">Get Started</a>
+              </Button>
+            </>
+          )}
         </div>
 
         <div className="flex md:hidden items-center gap-1">
@@ -83,8 +100,17 @@ const Navbar = () => {
                 </a>
               ))}
               <div className="flex gap-3 mt-3 pt-3 border-t border-border/50">
-                <Button variant="outline" size="sm" className="flex-1">Sign In</Button>
-                <Button size="sm" className="flex-1" asChild><a href="/dashboard">Dashboard</a></Button>
+                {user ? (
+                  <>
+                    <Button variant="outline" size="sm" className="flex-1" onClick={signOut}>Sign Out</Button>
+                    <Button size="sm" className="flex-1" asChild><a href="/dashboard">Dashboard</a></Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="outline" size="sm" className="flex-1" asChild><a href="/auth">Sign In</a></Button>
+                    <Button size="sm" className="flex-1" asChild><a href="/auth">Get Started</a></Button>
+                  </>
+                )}
               </div>
             </div>
           </motion.div>

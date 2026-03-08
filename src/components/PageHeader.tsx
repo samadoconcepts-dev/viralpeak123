@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Zap, Moon, Sun } from "lucide-react";
+import { ArrowLeft, Zap, Moon, Sun, LogOut } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface PageHeaderProps {
   title: string;
@@ -8,6 +9,7 @@ interface PageHeaderProps {
 
 const PageHeader = ({ title }: PageHeaderProps) => {
   const { dark, toggle } = useTheme();
+  const { user, signOut } = useAuth();
 
   return (
     <header className="bg-card/70 backdrop-blur-xl border-b border-border/50 sticky top-0 z-40">
@@ -36,9 +38,20 @@ const PageHeader = ({ title }: PageHeaderProps) => {
           >
             {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </Button>
-          <Button size="sm" className="rounded-lg shadow-professional" asChild>
-            <a href="/dashboard">Dashboard</a>
-          </Button>
+          {user ? (
+            <>
+              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={signOut}>
+                <LogOut className="w-4 h-4" />
+              </Button>
+              <Button size="sm" className="rounded-lg shadow-professional" asChild>
+                <a href="/dashboard">Dashboard</a>
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" className="rounded-lg shadow-professional" asChild>
+              <a href="/auth">Sign In</a>
+            </Button>
+          )}
         </div>
       </div>
     </header>

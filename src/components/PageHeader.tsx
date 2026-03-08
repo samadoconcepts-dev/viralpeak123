@@ -43,7 +43,6 @@ const PageHeader = ({ title }: PageHeaderProps) => {
               <a href="/profile" className="text-xs text-muted-foreground hover:text-foreground font-medium hidden sm:inline truncate max-w-[120px] transition-colors">
                 {user.user_metadata?.display_name || user.email}
               </a>
-              </span>
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={signOut}>
                 <LogOut className="w-4 h-4" />
               </Button>

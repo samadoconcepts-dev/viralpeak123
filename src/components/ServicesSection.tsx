@@ -39,10 +39,10 @@ const ServicesSection = () => {
               <div className={`w-10 h-10 rounded-lg ${s.bg} flex items-center justify-center mb-4 shadow-sm`}>
                 <s.icon className="w-5 h-5 text-white" />
               </div>
-              <h3 className="font-heading font-semibold text-base text-card-foreground mb-3">{s.name}</h3>
+              <h3 className="font-heading font-semibold text-base text-surface-dark-foreground mb-3">{s.name}</h3>
               <div className="flex flex-wrap gap-1.5">
                 {s.items.map((item) => (
-                  <span key={item} className="text-xs px-2.5 py-1 rounded-md bg-muted text-muted-foreground font-medium">
+                  <span key={item} className="text-xs px-2.5 py-1 rounded-md bg-white/5 text-surface-dark-foreground/60 font-medium">
                     {item}
                   </span>
                 ))}

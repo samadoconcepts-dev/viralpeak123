@@ -2,12 +2,12 @@ import { motion } from "framer-motion";
 import { Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle } from "lucide-react";
 
 const services = [
-  { icon: Instagram, name: "Instagram", items: ["Followers", "Likes", "Views", "Comments"], color: "from-pink-500 to-rose-400" },
-  { icon: Youtube, name: "YouTube", items: ["Subscribers", "Views", "Likes", "Watch Hours"], color: "from-red-500 to-red-600" },
-  { icon: Music2, name: "TikTok", items: ["Followers", "Views", "Likes", "Shares"], color: "from-slate-700 to-slate-900" },
-  { icon: Facebook, name: "Facebook", items: ["Page Likes", "Followers", "Post Likes", "Views"], color: "from-blue-500 to-blue-600" },
-  { icon: Twitter, name: "Twitter / X", items: ["Followers", "Likes", "Retweets", "Views"], color: "from-slate-800 to-slate-900" },
-  { icon: MessageCircle, name: "Telegram", items: ["Members", "Views", "Reactions", "Comments"], color: "from-sky-400 to-sky-500" },
+  { icon: Instagram, name: "Instagram", items: ["Followers", "Likes", "Views", "Comments"], bg: "bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7]" },
+  { icon: Youtube, name: "YouTube", items: ["Subscribers", "Views", "Likes", "Watch Hours"], bg: "bg-[#FF0000]" },
+  { icon: Music2, name: "TikTok", items: ["Followers", "Views", "Likes", "Shares"], bg: "bg-[#010101]" },
+  { icon: Facebook, name: "Facebook", items: ["Page Likes", "Followers", "Post Likes", "Views"], bg: "bg-[#1877F2]" },
+  { icon: Twitter, name: "Twitter / X", items: ["Followers", "Likes", "Retweets", "Views"], bg: "bg-[#1DA1F2]" },
+  { icon: MessageCircle, name: "Telegram", items: ["Members", "Views", "Reactions", "Comments"], bg: "bg-[#2AABEE]" },
 ];
 
 const ServicesSection = () => {

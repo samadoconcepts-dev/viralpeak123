@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Zap, Shield, Users, Globe, Heart } from "lucide-react";
+import Footer from "@/components/Footer";
 
 const values = [
   { icon: Shield, title: "Trust First", desc: "Every service is vetted for safety. We never risk your accounts." },
@@ -71,6 +72,7 @@ const About = () => (
         </div>
       </motion.div>
     </main>
+    <Footer />
   </div>
 );
 

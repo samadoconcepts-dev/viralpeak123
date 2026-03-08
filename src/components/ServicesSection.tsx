@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
-import { Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle } from "lucide-react";
+import { Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle, ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const services = [
   { icon: Instagram, name: "Instagram", items: ["Followers", "Likes", "Views", "Comments"], bg: "bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7]" },

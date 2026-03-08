@@ -40,6 +40,9 @@ const PageHeader = ({ title }: PageHeaderProps) => {
           </Button>
           {user ? (
             <>
+              <span className="text-xs text-muted-foreground font-medium hidden sm:inline truncate max-w-[120px]">
+                {user.user_metadata?.display_name || user.email}
+              </span>
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={signOut}>
                 <LogOut className="w-4 h-4" />
               </Button>

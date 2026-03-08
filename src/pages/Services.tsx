@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import Footer from "@/components/Footer";
+import PageHeader from "@/components/PageHeader";
 import {
   Select,
   SelectContent,
@@ -124,24 +125,7 @@ const Services = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="bg-card/70 backdrop-blur-xl border-b border-border/50 sticky top-0 z-40">
-        <div className="container mx-auto px-4 flex items-center justify-between h-14">
-          <a href="/" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors text-sm font-medium">
-            <ArrowLeft className="w-4 h-4" />
-            Home
-          </a>
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-md gradient-primary flex items-center justify-center">
-              <Zap className="w-3.5 h-3.5 text-primary-foreground" />
-            </div>
-            <span className="font-heading font-bold text-sm text-foreground tracking-tight">Services</span>
-          </div>
-          <Button size="sm" className="rounded-lg shadow-professional" asChild>
-            <a href="/dashboard">Dashboard</a>
-          </Button>
-        </div>
-      </header>
+      <PageHeader title="Services" />
 
       <main className="container mx-auto px-4 py-8 max-w-6xl">
         {/* Title */}

@@ -9,10 +9,8 @@ import {
   ShoppingCart,
   CheckCircle2,
   Plus,
-  ArrowLeft,
   TrendingUp,
   Package,
-  Zap,
   CreditCard,
 } from "lucide-react";
 import {
@@ -23,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import Footer from "@/components/Footer";
+import PageHeader from "@/components/PageHeader";
 
 const mockOrders = [
   { id: "#84921", service: "Instagram Followers", quantity: 5000, status: "completed", date: "2025-06-01", cost: "$4.50" },
@@ -58,22 +57,7 @@ const Dashboard = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="bg-card/70 backdrop-blur-xl border-b border-border/50 sticky top-0 z-40">
-        <div className="container mx-auto px-4 flex items-center justify-between h-14">
-          <a href="/" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors text-sm font-medium">
-            <ArrowLeft className="w-4 h-4" />
-            Home
-          </a>
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-md gradient-primary flex items-center justify-center">
-              <Zap className="w-3.5 h-3.5 text-primary-foreground" />
-            </div>
-            <span className="font-heading font-bold text-sm text-foreground tracking-tight">Dashboard</span>
-          </div>
-          <Button variant="ghost" size="sm" className="text-muted-foreground">Sign Out</Button>
-        </div>
-      </header>
+      <PageHeader title="Dashboard" />
 
       <main className="container mx-auto px-4 py-8 space-y-6 max-w-6xl">
         {/* Stats */}

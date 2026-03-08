@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Zap } from "lucide-react";
 import Footer from "@/components/Footer";
+import PageHeader from "@/components/PageHeader";
 import {
   Accordion,
   AccordionContent,

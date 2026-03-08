@@ -43,6 +43,12 @@ const Navbar = () => {
               {item}
             </a>
           ))}
+          <a
+            href="/pricing"
+            className="px-3.5 py-2 text-sm font-medium text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted/60 transition-all"
+          >
+            Pricing
+          </a>
         </div>
 
         <div className="hidden md:flex items-center gap-2">

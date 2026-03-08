@@ -9,10 +9,8 @@ import {
   ShoppingCart,
   CheckCircle2,
   Plus,
-  ArrowLeft,
   TrendingUp,
   Package,
-  Zap,
   CreditCard,
 } from "lucide-react";
 import {
@@ -23,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import Footer from "@/components/Footer";
+import PageHeader from "@/components/PageHeader";
 
 const mockOrders = [
   { id: "#84921", service: "Instagram Followers", quantity: 5000, status: "completed", date: "2025-06-01", cost: "$4.50" },

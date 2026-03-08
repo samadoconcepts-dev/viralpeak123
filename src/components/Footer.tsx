@@ -1,30 +1,46 @@
 import { Zap } from "lucide-react";
 
+const footerLinks = [
+  { label: "About Us", href: "#" },
+  { label: "Contact", href: "#" },
+  { label: "Help & FAQ", href: "#" },
+  { label: "Privacy Policy", href: "#" },
+  { label: "Terms & Conditions", href: "#" },
+  { label: "API Docs", href: "/api-docs" },
+  { label: "Pricing", href: "/pricing" },
+  { label: "Services", href: "/services" },
+];
+
 const Footer = () => {
   return (
-    <footer className="py-10 border-t border-border/60 bg-background">
+    <footer className="py-12 border-t border-border/60 bg-card dark:bg-surface-dark">
       <div className="container mx-auto px-4">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="flex flex-col gap-8">
+          {/* Logo */}
           <div className="flex items-center gap-2.5">
             <div className="w-7 h-7 rounded-md gradient-primary flex items-center justify-center">
               <Zap className="w-3.5 h-3.5 text-primary-foreground" />
             </div>
-            <span className="font-heading font-bold text-sm text-foreground tracking-tight">BuzzPanel</span>
+            <span className="font-heading font-bold text-sm text-foreground dark:text-surface-dark-foreground tracking-tight">BuzzPanel</span>
           </div>
-          <div className="flex gap-6 text-sm">
-            {[
-              { label: "Terms", href: "#" },
-              { label: "Privacy", href: "#" },
-              { label: "API", href: "/api-docs" },
-              { label: "Pricing", href: "/pricing" },
-              { label: "Support", href: "#" },
-            ].map((item) => (
-              <a key={item.label} href={item.href} className="text-muted-foreground hover:text-foreground transition-colors font-medium">
+
+          {/* Links grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-12 gap-y-3">
+            {footerLinks.map((item) => (
+              <a
+                key={item.label}
+                href={item.href}
+                className="text-sm text-muted-foreground dark:text-surface-dark-foreground/60 hover:text-foreground dark:hover:text-surface-dark-foreground transition-colors font-medium"
+              >
                 {item.label}
               </a>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">© 2025 BuzzPanel. All rights reserved.</p>
+
+          {/* Copyright */}
+          <div className="pt-6 border-t border-border/40">
+            <p className="text-xs text-muted-foreground dark:text-surface-dark-foreground/40">© 2025 BuzzPanel. All rights reserved.</p>
+          </div>
         </div>
       </div>
     </footer>

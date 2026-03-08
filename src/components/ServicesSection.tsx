@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
-import { Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle } from "lucide-react";
+import { Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle, ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const services = [
   { icon: Instagram, name: "Instagram", items: ["Followers", "Likes", "Views", "Comments"], bg: "bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7]" },
@@ -49,6 +50,12 @@ const ServicesSection = () => {
               </div>
             </motion.div>
           ))}
+        </div>
+
+        <div className="text-center mt-10">
+          <Button size="lg" className="gap-2 rounded-lg font-semibold shadow-professional" asChild>
+            <a href="/services">Browse All Services <ArrowRight className="w-4 h-4" /></a>
+          </Button>
         </div>
       </div>
     </section>

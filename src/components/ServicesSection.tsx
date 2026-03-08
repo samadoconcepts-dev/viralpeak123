@@ -12,7 +12,7 @@ const services = [
 
 const ServicesSection = () => {
   return (
-    <section id="services" className="py-24 gradient-subtle">
+    <section id="services" className="py-24 bg-surface-dark">
       <div className="container mx-auto px-4">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -21,7 +21,7 @@ const ServicesSection = () => {
           className="text-center mb-16"
         >
           <span className="inline-block text-xs font-semibold text-primary uppercase tracking-[0.15em] mb-3">Our Services</span>
-          <h2 className="font-heading text-3xl md:text-4xl font-bold text-foreground tracking-tight">
+          <h2 className="font-heading text-3xl md:text-4xl font-bold text-surface-dark-foreground tracking-tight">
             All Major <span className="text-gradient-primary">Platforms</span> Covered
           </h2>
         </motion.div>
@@ -34,15 +34,15 @@ const ServicesSection = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.06 }}
-              className="bg-card rounded-xl border border-border/80 p-6 hover:shadow-elevated transition-all duration-300 group"
+              className="bg-surface-dark rounded-xl border border-border/10 p-6 hover:border-primary/30 hover:shadow-elevated transition-all duration-300 group"
             >
               <div className={`w-10 h-10 rounded-lg ${s.bg} flex items-center justify-center mb-4 shadow-sm`}>
                 <s.icon className="w-5 h-5 text-white" />
               </div>
-              <h3 className="font-heading font-semibold text-base text-card-foreground mb-3">{s.name}</h3>
+              <h3 className="font-heading font-semibold text-base text-surface-dark-foreground mb-3">{s.name}</h3>
               <div className="flex flex-wrap gap-1.5">
                 {s.items.map((item) => (
-                  <span key={item} className="text-xs px-2.5 py-1 rounded-md bg-muted text-muted-foreground font-medium">
+                  <span key={item} className="text-xs px-2.5 py-1 rounded-md bg-white/5 text-surface-dark-foreground/60 font-medium">
                     {item}
                   </span>
                 ))}

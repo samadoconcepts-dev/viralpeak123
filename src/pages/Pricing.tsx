@@ -184,7 +184,7 @@ const Pricing = () => {
               onClick={() => setAnnual(!annual)}
               className={`relative w-12 h-6 rounded-full transition-colors ${annual ? "bg-primary" : "bg-border"}`}
             >
-              <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${annual ? "translate-x-6" : "translate-x-0.5"}`} />
+              <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-card shadow-sm transition-transform ${annual ? "translate-x-6" : "translate-x-0.5"}`} />
             </button>
             <span className={`text-sm font-medium ${annual ? "text-foreground" : "text-muted-foreground"}`}>
               Annual

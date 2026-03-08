@@ -1,9 +1,9 @@
 import { Zap } from "lucide-react";
 
 const footerLinks = [
-  { label: "About Us", href: "#" },
-  { label: "Contact", href: "#" },
-  { label: "Help & FAQ", href: "#" },
+  { label: "About Us", href: "/about" },
+  { label: "Contact", href: "/contact" },
+  { label: "Help & FAQ", href: "/help" },
   { label: "Privacy Policy", href: "#" },
   { label: "Terms & Conditions", href: "#" },
   { label: "API Docs", href: "/api-docs" },

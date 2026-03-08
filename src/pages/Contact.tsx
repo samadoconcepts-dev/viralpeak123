@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import Footer from "@/components/Footer";
+import PageHeader from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Zap, Mail, MessageCircle, Clock, Send } from "lucide-react";
+import { Mail, MessageCircle, Clock, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const contactMethods = [

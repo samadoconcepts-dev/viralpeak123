@@ -57,7 +57,7 @@ const Navbar = () => {
             variant="ghost"
             size="icon"
             className="w-9 h-9 rounded-lg"
-            onClick={() => setDark(!dark)}
+            onClick={toggle}
             aria-label="Toggle theme"
           >
             {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}

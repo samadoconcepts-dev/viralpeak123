@@ -11,6 +11,7 @@ interface PageHeaderProps {
 const PageHeader = ({ title }: PageHeaderProps) => {
   const { dark, toggle } = useTheme();
   const { user, signOut } = useAuth();
+  const { isAdmin } = useAdmin();
 
   return (
     <header className="bg-card/70 backdrop-blur-xl border-b border-border/50 sticky top-0 z-40">

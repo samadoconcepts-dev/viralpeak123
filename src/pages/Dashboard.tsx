@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,37 +22,105 @@ import {
 } from "@/components/ui/select";
 import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/hooks/use-toast";
 
-const mockOrders = [
-  { id: "#84921", service: "Instagram Followers", quantity: 5000, status: "completed", date: "2025-06-01", cost: "$4.50" },
-  { id: "#84920", service: "YouTube Views", quantity: 10000, status: "in_progress", date: "2025-06-01", cost: "$8.00" },
-  { id: "#84919", service: "TikTok Likes", quantity: 2000, status: "completed", date: "2025-05-31", cost: "$1.80" },
-  { id: "#84918", service: "Twitter Followers", quantity: 1000, status: "pending", date: "2025-05-30", cost: "$3.20" },
-  { id: "#84917", service: "Facebook Page Likes", quantity: 500, status: "completed", date: "2025-05-29", cost: "$2.50" },
-  { id: "#84916", service: "Instagram Likes", quantity: 3000, status: "completed", date: "2025-05-28", cost: "$2.10" },
-];
+const PRICE_PER_UNIT: Record<string, number> = {
+  followers: 0.0009,
+  likes: 0.0007,
+  views: 0.0005,
+  comments: 0.0015,
+};
 
 const statusStyles: Record<string, string> = {
   completed: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  in_progress: "bg-accent text-accent-foreground border-primary/20",
+  processing: "bg-accent text-accent-foreground border-primary/20",
   pending: "bg-amber-50 text-amber-700 border-amber-200",
+  cancelled: "bg-red-50 text-red-700 border-red-200",
 };
 
 const statusLabel: Record<string, string> = {
   completed: "Completed",
-  in_progress: "In Progress",
+  processing: "In Progress",
   pending: "Pending",
+  cancelled: "Cancelled",
 };
 
+interface Order {
+  id: string;
+  service: string;
+  platform: string;
+  link: string;
+  quantity: number;
+  cost: number;
+  status: string;
+  created_at: string;
+}
+
 const Dashboard = () => {
+  const { user } = useAuth();
+  const { toast } = useToast();
   const [link, setLink] = useState("");
   const [quantity, setQuantity] = useState("");
+  const [platform, setPlatform] = useState("");
+  const [service, setService] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [orders, setOrders] = useState<Order[]>([]);
+
+  const estimatedCost = service && quantity ? (PRICE_PER_UNIT[service] ?? 0) * Number(quantity) : 0;
+
+  const loadOrders = useCallback(async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(10);
+    setOrders((data as Order[]) ?? []);
+  }, [user]);
+
+  useEffect(() => { loadOrders(); }, [loadOrders]);
+
+  const placeOrder = async () => {
+    if (!user) return;
+    if (!platform || !service || !link.trim() || !quantity || Number(quantity) < 1) {
+      toast({ title: "Missing fields", description: "Please fill in all fields.", variant: "destructive" });
+      return;
+    }
+    setSubmitting(true);
+    const serviceName = `${platform.charAt(0).toUpperCase() + platform.slice(1)} ${service.charAt(0).toUpperCase() + service.slice(1)}`;
+    const { error } = await supabase.from("orders").insert({
+      user_id: user.id,
+      service: serviceName,
+      platform,
+      link: link.trim(),
+      quantity: Number(quantity),
+      cost: estimatedCost,
+      status: "pending",
+    });
+    if (error) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Order placed!", description: `${serviceName} × ${Number(quantity).toLocaleString()}` });
+      setLink("");
+      setQuantity("");
+      setPlatform("");
+      setService("");
+      loadOrders();
+    }
+    setSubmitting(false);
+  };
+
+  const completedCount = orders.filter((o) => o.status === "completed").length;
+  const totalSpent = orders.reduce((s, o) => s + Number(o.cost), 0);
 
   const statCards = [
     { icon: Wallet, label: "Balance", value: "$124.50", accent: true },
-    { icon: ShoppingCart, label: "Total Orders", value: "348", accent: false },
-    { icon: CheckCircle2, label: "Completed", value: "312", accent: false },
-    { icon: TrendingUp, label: "This Month", value: "$48.20", accent: false },
+    { icon: ShoppingCart, label: "Total Orders", value: String(orders.length), accent: false },
+    { icon: CheckCircle2, label: "Completed", value: String(completedCount), accent: false },
+    { icon: TrendingUp, label: "Spent", value: `$${totalSpent.toFixed(2)}`, accent: false },
   ];
 
   return (
@@ -63,12 +131,7 @@ const Dashboard = () => {
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {statCards.map((s, i) => (
-            <motion.div
-              key={s.label}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.06 }}
-            >
+            <motion.div key={s.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
               <Card className={`shadow-professional ${s.accent ? "border-primary/20" : "border-border/60"}`}>
                 <CardContent className="flex items-center gap-3.5 p-4 md:p-5">
                   <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${s.accent ? "gradient-primary" : "bg-accent"}`}>
@@ -86,11 +149,7 @@ const Dashboard = () => {
 
         <div className="grid lg:grid-cols-3 gap-5">
           {/* Quick Order */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.25 }}
-          >
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
             <Card className="shadow-professional border-border/60">
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-sm font-semibold">
@@ -103,10 +162,8 @@ const Dashboard = () => {
               <CardContent className="space-y-3.5">
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1.5 block uppercase tracking-wide">Platform</label>
-                  <Select>
-                    <SelectTrigger className="h-10">
-                      <SelectValue placeholder="Select platform" />
-                    </SelectTrigger>
+                  <Select value={platform} onValueChange={setPlatform}>
+                    <SelectTrigger className="h-10"><SelectValue placeholder="Select platform" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="instagram">Instagram</SelectItem>
                       <SelectItem value="youtube">YouTube</SelectItem>
@@ -119,10 +176,8 @@ const Dashboard = () => {
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1.5 block uppercase tracking-wide">Service</label>
-                  <Select>
-                    <SelectTrigger className="h-10">
-                      <SelectValue placeholder="Select service" />
-                    </SelectTrigger>
+                  <Select value={service} onValueChange={setService}>
+                    <SelectTrigger className="h-10"><SelectValue placeholder="Select service" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="followers">Followers</SelectItem>
                       <SelectItem value="likes">Likes</SelectItem>
@@ -133,42 +188,26 @@ const Dashboard = () => {
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1.5 block uppercase tracking-wide">Link</label>
-                  <Input
-                    placeholder="https://instagram.com/profile"
-                    value={link}
-                    onChange={(e) => setLink(e.target.value)}
-                    className="h-10"
-                  />
+                  <Input placeholder="https://instagram.com/profile" value={link} onChange={(e) => setLink(e.target.value)} className="h-10" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1.5 block uppercase tracking-wide">Quantity</label>
-                  <Input
-                    type="number"
-                    placeholder="1000"
-                    value={quantity}
-                    onChange={(e) => setQuantity(e.target.value)}
-                    className="h-10"
-                  />
+                  <Input type="number" placeholder="1000" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} className="h-10" />
                 </div>
                 <div className="bg-accent/60 rounded-lg p-3 flex items-center justify-between border border-primary/10">
                   <span className="text-xs text-muted-foreground font-medium">Estimated Cost</span>
-                  <span className="font-heading font-bold text-primary text-sm">$0.90</span>
+                  <span className="font-heading font-bold text-primary text-sm">${estimatedCost.toFixed(2)}</span>
                 </div>
-                <Button className="w-full h-10 gap-2 rounded-lg font-semibold">
+                <Button className="w-full h-10 gap-2 rounded-lg font-semibold" onClick={placeOrder} disabled={submitting}>
                   <ShoppingCart className="w-4 h-4" />
-                  Place Order
+                  {submitting ? "Placing..." : "Place Order"}
                 </Button>
               </CardContent>
             </Card>
           </motion.div>
 
           {/* Order History */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.35 }}
-            className="lg:col-span-2"
-          >
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="lg:col-span-2">
             <Card className="shadow-professional border-border/60">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
@@ -178,7 +217,7 @@ const Dashboard = () => {
                     </div>
                     Order History
                   </CardTitle>
-                  <Badge variant="secondary" className="text-xs font-medium">348 total</Badge>
+                  <Badge variant="secondary" className="text-xs font-medium">{orders.length} total</Badge>
                 </div>
               </CardHeader>
               <CardContent>
@@ -186,7 +225,6 @@ const Dashboard = () => {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-border/60">
-                        <th className="text-left py-2.5 px-2 text-xs text-muted-foreground font-semibold uppercase tracking-wider">ID</th>
                         <th className="text-left py-2.5 px-2 text-xs text-muted-foreground font-semibold uppercase tracking-wider">Service</th>
                         <th className="text-left py-2.5 px-2 text-xs text-muted-foreground font-semibold uppercase tracking-wider hidden sm:table-cell">Qty</th>
                         <th className="text-left py-2.5 px-2 text-xs text-muted-foreground font-semibold uppercase tracking-wider">Status</th>
@@ -195,27 +233,25 @@ const Dashboard = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {mockOrders.map((order, idx) => (
-                        <tr key={order.id} className={`hover:bg-muted/30 transition-colors ${idx < mockOrders.length - 1 ? "border-b border-border/30" : ""}`}>
-                          <td className="py-3 px-2 font-mono text-xs text-muted-foreground">{order.id}</td>
-                          <td className="py-3 px-2 font-medium text-foreground text-sm">{order.service}</td>
-                          <td className="py-3 px-2 text-muted-foreground text-sm hidden sm:table-cell">{order.quantity.toLocaleString()}</td>
-                          <td className="py-3 px-2">
-                            <Badge variant="outline" className={`text-[10px] font-semibold px-2 py-0.5 ${statusStyles[order.status]}`}>
-                              {statusLabel[order.status]}
-                            </Badge>
-                          </td>
-                          <td className="py-3 px-2 text-muted-foreground text-sm hidden md:table-cell">{order.date}</td>
-                          <td className="py-3 px-2 text-right font-semibold text-foreground text-sm">{order.cost}</td>
-                        </tr>
-                      ))}
+                      {orders.length === 0 ? (
+                        <tr><td colSpan={5} className="py-8 text-center text-muted-foreground text-sm">No orders yet. Place your first order!</td></tr>
+                      ) : (
+                        orders.map((order, idx) => (
+                          <tr key={order.id} className={`hover:bg-muted/30 transition-colors ${idx < orders.length - 1 ? "border-b border-border/30" : ""}`}>
+                            <td className="py-3 px-2 font-medium text-foreground text-sm">{order.service}</td>
+                            <td className="py-3 px-2 text-muted-foreground text-sm hidden sm:table-cell">{order.quantity.toLocaleString()}</td>
+                            <td className="py-3 px-2">
+                              <Badge variant="outline" className={`text-[10px] font-semibold px-2 py-0.5 ${statusStyles[order.status] ?? ""}`}>
+                                {statusLabel[order.status] ?? order.status}
+                              </Badge>
+                            </td>
+                            <td className="py-3 px-2 text-muted-foreground text-sm hidden md:table-cell">{new Date(order.created_at).toLocaleDateString()}</td>
+                            <td className="py-3 px-2 text-right font-semibold text-foreground text-sm">${Number(order.cost).toFixed(2)}</td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
-                </div>
-
-                <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/50">
-                  <p className="text-xs text-muted-foreground">Showing 6 of 348 orders</p>
-                  <Button variant="ghost" size="sm" className="text-xs text-primary font-semibold h-8">View All</Button>
                 </div>
               </CardContent>
             </Card>
@@ -223,11 +259,7 @@ const Dashboard = () => {
         </div>
 
         {/* Add Funds */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.45 }}
-        >
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
           <Card className="shadow-professional border-border/60">
             <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5">
               <div className="flex items-center gap-4">

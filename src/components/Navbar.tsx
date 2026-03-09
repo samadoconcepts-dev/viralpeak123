@@ -4,11 +4,13 @@ import { Menu, X, Zap, Moon, Sun } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAdmin } from "@/hooks/use-admin";
 
 const Navbar = () => {
   const [open, setOpen] = useState(false);
   const { dark, toggle } = useTheme();
   const { user, signOut } = useAuth();
+  const { isAdmin } = useAdmin();
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-background/70 backdrop-blur-xl border-b border-border/50">
@@ -53,6 +55,11 @@ const Navbar = () => {
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={signOut}>
                 Sign Out
               </Button>
+              {isAdmin && (
+                <Button size="sm" variant="outline" className="rounded-lg gap-1.5 border-primary/20 text-primary" asChild>
+                  <a href="/admin">Admin</a>
+                </Button>
+              )}
               <Button size="sm" className="rounded-lg shadow-professional" asChild>
                 <a href="/dashboard">Dashboard</a>
               </Button>
@@ -103,6 +110,7 @@ const Navbar = () => {
                 {user ? (
                   <>
                     <Button variant="outline" size="sm" className="flex-1" onClick={signOut}>Sign Out</Button>
+                    {isAdmin && <Button size="sm" variant="outline" className="flex-1 border-primary/20 text-primary" asChild><a href="/admin">Admin</a></Button>}
                     <Button size="sm" className="flex-1" asChild><a href="/dashboard">Dashboard</a></Button>
                   </>
                 ) : (

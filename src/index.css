@@ -149,11 +149,27 @@
   }
   .admin-body {
     background: hsl(224 30% 6%);
+    color: hsl(210 40% 93%);
+  }
+  .admin-card {
+    background: hsl(222 47% 9%);
+    border-color: hsl(217 33% 14%);
+    color: hsl(210 40% 93%);
+  }
+  .admin-card:hover {
+    border-color: hsl(217 33% 20%);
+  }
+  .admin-card .text-muted-foreground {
+    color: hsl(218 11% 50%);
   }
   .dark .admin-sidebar {
     background: hsl(222 47% 5%);
   }
   .dark .admin-body {
     background: hsl(224 71% 3%);
+  }
+  .dark .admin-card {
+    background: hsl(222 47% 6%);
+    border-color: hsl(217 33% 12%);
   }
 }

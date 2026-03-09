@@ -4,6 +4,7 @@ import { Menu, X, Zap, Moon, Sun } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAdmin } from "@/hooks/use-admin";
 
 const Navbar = () => {
   const [open, setOpen] = useState(false);

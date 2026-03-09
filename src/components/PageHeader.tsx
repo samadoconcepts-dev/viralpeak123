@@ -1,7 +1,8 @@
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Zap, Moon, Sun, LogOut } from "lucide-react";
+import { ArrowLeft, Zap, Moon, Sun, LogOut, Shield } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAdmin } from "@/hooks/use-admin";
 
 interface PageHeaderProps {
   title: string;

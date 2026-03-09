@@ -132,4 +132,28 @@
   .shadow-elevated {
     box-shadow: 0 4px 6px -1px hsl(var(--foreground) / 0.05), 0 12px 24px -4px hsl(var(--foreground) / 0.08);
   }
+
+  /* Admin panel distinct theme */
+  .admin-sidebar {
+    background: hsl(222 47% 7%);
+    color: hsl(210 40% 90%);
+  }
+  .admin-sidebar .sidebar-nav-active {
+    background: hsl(217 91% 60% / 0.15);
+    color: hsl(217 91% 70%);
+  }
+  .admin-header {
+    background: hsl(222 47% 5% / 0.85);
+    backdrop-filter: blur(16px);
+    border-color: hsl(217 33% 16%);
+  }
+  .admin-body {
+    background: hsl(224 30% 6%);
+  }
+  .dark .admin-sidebar {
+    background: hsl(222 47% 5%);
+  }
+  .dark .admin-body {
+    background: hsl(224 71% 3%);
+  }
 }

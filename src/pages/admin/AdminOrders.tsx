@@ -4,7 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ShoppingCart, Search, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import AdminLayout from "@/components/admin/AdminLayout";
@@ -31,6 +33,7 @@ const statusStyles: Record<string, string> = {
 export default function AdminOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
   const { toast } = useToast();
 
   const load = async () => {
@@ -48,76 +51,106 @@ export default function AdminOrders() {
     load();
   };
 
+  const filtered = orders.filter((o) =>
+    o.service.toLowerCase().includes(search.toLowerCase()) ||
+    o.platform.toLowerCase().includes(search.toLowerCase()) ||
+    o.id.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const totalRevenue = orders.reduce((s, o) => s + Number(o.cost), 0);
+
   return (
-    <AdminLayout title="Order Management">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Orders ({orders.length})</CardTitle>
-            <Select value={filter} onValueChange={setFilter}>
-              <SelectTrigger className="w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="processing">Processing</SelectItem>
-                <SelectItem value="completed">Completed</SelectItem>
-                <SelectItem value="cancelled">Cancelled</SelectItem>
-              </SelectContent>
-            </Select>
+    <AdminLayout title="Orders" description={`${orders.length} orders · $${totalRevenue.toFixed(2)} revenue`}>
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+        {/* Stat pills */}
+        <div className="flex flex-wrap gap-3">
+          {["all", "pending", "processing", "completed", "cancelled"].map((s) => {
+            const count = s === "all" ? orders.length : orders.filter((o) => o.status === s).length;
+            return (
+              <button
+                key={s}
+                onClick={() => setFilter(s)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all capitalize ${
+                  filter === s
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-card text-muted-foreground border-border/60 hover:border-primary/30"
+                }`}
+              >
+                {s === "all" ? "All" : s} ({count})
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input placeholder="Search orders..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+        </div>
+
+        <Card className="border-border/60">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <ShoppingCart className="w-4 h-4 text-primary" />
+              Orders ({filtered.length})
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Service</TableHead>
-                  <TableHead>Platform</TableHead>
-                  <TableHead>Qty</TableHead>
-                  <TableHead>Cost</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orders.length === 0 ? (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">No orders found</TableCell>
+                    <TableHead>Service</TableHead>
+                    <TableHead>Platform</TableHead>
+                    <TableHead>Link</TableHead>
+                    <TableHead>Qty</TableHead>
+                    <TableHead>Cost</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                ) : (
-                  orders.map((o) => (
-                    <TableRow key={o.id}>
-                      <TableCell className="font-medium">{o.service}</TableCell>
-                      <TableCell className="capitalize">{o.platform}</TableCell>
-                      <TableCell>{o.quantity.toLocaleString()}</TableCell>
-                      <TableCell>${Number(o.cost).toFixed(2)}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={statusStyles[o.status] ?? ""}>
-                          {o.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {new Date(o.created_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Select onValueChange={(v) => updateStatus(o.id, v)}>
-                          <SelectTrigger className="w-32 h-8 text-xs">
-                            <SelectValue placeholder="Change" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="pending">Pending</SelectItem>
-                            <SelectItem value="processing">Processing</SelectItem>
-                            <SelectItem value="completed">Completed</SelectItem>
-                            <SelectItem value="cancelled">Cancelled</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </TableCell>
+                </TableHeader>
+                <TableBody>
+                  {filtered.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center text-muted-foreground py-8">No orders found</TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  ) : (
+                    filtered.map((o) => (
+                      <TableRow key={o.id}>
+                        <TableCell className="font-medium text-sm max-w-[150px] truncate">{o.service}</TableCell>
+                        <TableCell><Badge variant="outline" className="capitalize text-[10px]">{o.platform}</Badge></TableCell>
+                        <TableCell className="max-w-[120px] truncate text-xs text-muted-foreground">
+                          <a href={o.link} target="_blank" rel="noopener noreferrer" className="hover:text-primary">{o.link}</a>
+                        </TableCell>
+                        <TableCell className="text-sm">{o.quantity.toLocaleString()}</TableCell>
+                        <TableCell className="font-semibold text-sm">${Number(o.cost).toFixed(2)}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className={`text-[10px] capitalize ${statusStyles[o.status] ?? ""}`}>
+                            {o.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                          {new Date(o.created_at).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Select onValueChange={(v) => updateStatus(o.id, v)}>
+                            <SelectTrigger className="w-28 h-7 text-[10px]">
+                              <SelectValue placeholder="Change" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="pending">Pending</SelectItem>
+                              <SelectItem value="processing">Processing</SelectItem>
+                              <SelectItem value="completed">Completed</SelectItem>
+                              <SelectItem value="cancelled">Cancelled</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
       </motion.div>

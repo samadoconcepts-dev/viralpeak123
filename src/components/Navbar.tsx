@@ -110,6 +110,7 @@ const Navbar = () => {
                 {user ? (
                   <>
                     <Button variant="outline" size="sm" className="flex-1" onClick={signOut}>Sign Out</Button>
+                    {isAdmin && <Button size="sm" variant="outline" className="flex-1 border-primary/20 text-primary" asChild><a href="/admin">Admin</a></Button>}
                     <Button size="sm" className="flex-1" asChild><a href="/dashboard">Dashboard</a></Button>
                   </>
                 ) : (

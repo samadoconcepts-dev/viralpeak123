@@ -53,6 +53,54 @@ export type Database = {
         }
         Relationships: []
       }
+      pricing_plans: {
+        Row: {
+          badge: string | null
+          created_at: string
+          cta_text: string
+          description: string
+          features: Json
+          id: string
+          is_active: boolean
+          is_highlighted: boolean
+          name: string
+          period: string
+          price: number
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          badge?: string | null
+          created_at?: string
+          cta_text?: string
+          description?: string
+          features?: Json
+          id?: string
+          is_active?: boolean
+          is_highlighted?: boolean
+          name: string
+          period?: string
+          price?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          badge?: string | null
+          created_at?: string
+          cta_text?: string
+          description?: string
+          features?: Json
+          id?: string
+          is_active?: boolean
+          is_highlighted?: boolean
+          name?: string
+          period?: string
+          price?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -77,6 +125,63 @@ export type Database = {
           id?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      services: {
+        Row: {
+          category: string
+          created_at: string
+          description: string
+          id: string
+          is_active: boolean
+          max_order: number
+          min_order: number
+          name: string
+          platform: string
+          price: number
+          quality: string
+          rating: number
+          sort_order: number
+          speed: string
+          unit: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_active?: boolean
+          max_order?: number
+          min_order?: number
+          name: string
+          platform: string
+          price?: number
+          quality?: string
+          rating?: number
+          sort_order?: number
+          speed?: string
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_active?: boolean
+          max_order?: number
+          min_order?: number
+          name?: string
+          platform?: string
+          price?: number
+          quality?: string
+          rating?: number
+          sort_order?: number
+          speed?: string
+          unit?: string
+          updated_at?: string
         }
         Relationships: []
       }

@@ -10,6 +10,7 @@ const Navbar = () => {
   const [open, setOpen] = useState(false);
   const { dark, toggle } = useTheme();
   const { user, signOut } = useAuth();
+  const { isAdmin } = useAdmin();
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-background/70 backdrop-blur-xl border-b border-border/50">

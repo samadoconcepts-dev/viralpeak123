@@ -48,6 +48,11 @@ const PageHeader = ({ title }: PageHeaderProps) => {
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={signOut}>
                 <LogOut className="w-4 h-4" />
               </Button>
+              {isAdmin && (
+                <Button size="sm" variant="outline" className="rounded-lg gap-1.5 border-primary/20 text-primary" asChild>
+                  <a href="/admin"><Shield className="w-3.5 h-3.5" /> Admin</a>
+                </Button>
+              )}
               <Button size="sm" className="rounded-lg shadow-professional" asChild>
                 <a href="/dashboard">Dashboard</a>
               </Button>

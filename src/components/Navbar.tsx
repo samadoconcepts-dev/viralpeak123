@@ -55,6 +55,11 @@ const Navbar = () => {
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={signOut}>
                 Sign Out
               </Button>
+              {isAdmin && (
+                <Button size="sm" variant="outline" className="rounded-lg gap-1.5 border-primary/20 text-primary" asChild>
+                  <a href="/admin">Admin</a>
+                </Button>
+              )}
               <Button size="sm" className="rounded-lg shadow-professional" asChild>
                 <a href="/dashboard">Dashboard</a>
               </Button>

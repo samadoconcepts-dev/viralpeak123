@@ -102,7 +102,7 @@ export default function DashboardWallet() {
     }
 
     setDepositing(true);
-    const { error } = await supabase.from("transactions").insert({
+    const { error } = await (supabase as any).from("transactions").insert({
       user_id: user.id,
       type: "deposit",
       amount,

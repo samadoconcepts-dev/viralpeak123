@@ -12,7 +12,7 @@ const features = [
 
 const FeaturesSection = () => {
   return (
-    <section id="features" className="py-20 bg-[hsl(var(--surface-dark))]">
+    <section id="features" className="py-20 bg-background">
       <div className="container mx-auto px-4">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -21,10 +21,10 @@ const FeaturesSection = () => {
           className="text-center mb-14"
         >
           <span className="inline-block text-[10px] font-semibold text-primary uppercase tracking-[0.2em] mb-3">Why Choose Us</span>
-          <h2 className="font-heading text-2xl md:text-3xl font-bold text-[hsl(var(--surface-dark-foreground))] tracking-tight">
-            Everything You Need to <span className="text-gradient-primary">Grow</span>
+          <h2 className="font-heading text-2xl md:text-3xl font-bold text-foreground tracking-tight">
+            Everything You Need to <span className="text-gradient-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)] dark:drop-shadow-none">Grow</span>
           </h2>
-          <p className="text-[hsl(var(--sidebar-foreground))] mt-3 max-w-md mx-auto text-sm leading-relaxed">
+          <p className="text-muted-foreground mt-3 max-w-md mx-auto text-sm leading-relaxed">
             Powerful features built for creators, brands, agencies and resellers who demand results.
           </p>
         </motion.div>
@@ -37,13 +37,13 @@ const FeaturesSection = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.06 }}
-              className="group p-5 rounded-xl border border-border/20 bg-[hsl(var(--sidebar-accent))] hover:border-primary/25 transition-all duration-300"
+              className="group p-5 rounded-xl border border-border bg-card hover:border-primary/25 transition-all duration-300"
             >
               <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center mb-3 group-hover:bg-primary/15 transition-colors">
                 <f.icon className="w-4 h-4 text-primary" />
               </div>
-              <h3 className="font-heading font-semibold text-sm text-[hsl(var(--surface-dark-foreground))] mb-1">{f.title}</h3>
-              <p className="text-xs text-[hsl(var(--sidebar-foreground))] leading-relaxed">{f.description}</p>
+              <h3 className="font-heading font-semibold text-sm text-foreground mb-1">{f.title}</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">{f.description}</p>
             </motion.div>
           ))}
         </div>

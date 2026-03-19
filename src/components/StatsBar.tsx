@@ -9,7 +9,7 @@ const stats = [
 
 const StatsBar = () => {
   return (
-    <section className="py-8 bg-[hsl(225,30%,5%)] border-y border-border/10">
+    <section className="py-8 bg-muted/50 dark:bg-background border-y border-border">
       <div className="container mx-auto px-4">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
           {stats.map((stat, i) => (
@@ -22,7 +22,7 @@ const StatsBar = () => {
               className="text-center"
             >
               <p className="font-heading text-xl md:text-2xl font-bold text-primary tracking-tight">{stat.value}</p>
-              <p className="text-[10px] text-[hsl(var(--sidebar-foreground))] mt-1 font-medium">{stat.label}</p>
+              <p className="text-[10px] text-muted-foreground mt-1 font-medium">{stat.label}</p>
             </motion.div>
           ))}
         </div>

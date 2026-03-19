@@ -13,7 +13,7 @@ const HeroSection = () => {
   const navigate = useNavigate();
 
   return (
-    <section className="relative pt-14 min-h-[85vh] flex items-center overflow-hidden bg-[hsl(var(--surface-dark))]">
+    <section className="relative pt-14 min-h-[85vh] flex items-center overflow-hidden bg-background">
       {/* Background effects */}
       <div className="absolute inset-0 -z-10">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,hsl(var(--primary)/0.08)_0%,transparent_60%)]" />

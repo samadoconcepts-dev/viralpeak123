@@ -97,11 +97,11 @@ const HeroSection = () => {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.4 + i * 0.1 }}
-                className="text-center p-4 rounded-xl border border-border/30 bg-[hsl(var(--sidebar-accent))/0.5] backdrop-blur-sm"
+                className="text-center p-4 rounded-xl border border-border bg-card/50 backdrop-blur-sm"
               >
                 <stat.icon className="w-4 h-4 text-primary mx-auto mb-2" />
                 <p className="font-heading text-lg sm:text-xl font-bold text-primary">{stat.value}</p>
-                <p className="text-[10px] text-[hsl(var(--sidebar-foreground))] font-medium">{stat.label}</p>
+                <p className="text-[10px] text-muted-foreground font-medium">{stat.label}</p>
               </motion.div>
             ))}
           </motion.div>

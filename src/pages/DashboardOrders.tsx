@@ -80,6 +80,7 @@ function detectPlatform(link: string): string {
 
 export default function DashboardOrders() {
   const { user } = useAuth();
+  const { balance, refresh: refreshWallet } = useWallet();
   const { toast } = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
   const [link, setLink] = useState("");

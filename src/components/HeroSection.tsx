@@ -62,7 +62,7 @@ const HeroSection = () => {
               <Button
                 size="lg"
                 variant="outline"
-                className="h-11 px-6 text-sm font-semibold rounded-lg border-border/40 text-[hsl(var(--surface-dark-foreground))] hover:bg-[hsl(var(--sidebar-accent))]"
+                className="h-11 px-6 text-sm font-semibold rounded-lg border-border text-foreground hover:bg-accent"
                 onClick={() => navigate("/pricing")}
               >
                 View Pricing

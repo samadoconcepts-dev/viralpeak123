@@ -33,7 +33,7 @@ const defaultConfig: SiteConfig = {
   hero_title: "Elevate Your Digital Presence With Confidence",
   hero_subtitle: "Empowering creators, brands, and resellers to amplify engagement instantly.",
   hero_badge: "Supercharge Your Socials",
-  footer_text: "© 2025 BuzzPanel. All rights reserved.",
+  footer_text: "© 2025 ViralPeak. All rights reserved.",
   stats_orders: "72M+",
   stats_delivery: "0.12s",
   contact_email: "",

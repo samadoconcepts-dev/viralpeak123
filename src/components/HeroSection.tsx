@@ -13,7 +13,7 @@ const HeroSection = () => {
   const navigate = useNavigate();
 
   return (
-    <section className="relative pt-14 min-h-[85vh] flex items-center overflow-hidden bg-[hsl(var(--surface-dark))]">
+    <section className="relative pt-14 min-h-[85vh] flex items-center overflow-hidden bg-background">
       {/* Background effects */}
       <div className="absolute inset-0 -z-10">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,hsl(var(--primary)/0.08)_0%,transparent_60%)]" />
@@ -40,13 +40,13 @@ const HeroSection = () => {
             </motion.div>
 
             {/* Heading */}
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading font-bold leading-[1.1] mb-5 text-[hsl(var(--surface-dark-foreground))]">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading font-bold leading-[1.1] mb-5 text-foreground">
               Institutional-Grade{" "}
-              <span className="text-gradient-primary">Social Growth</span>
+              <span className="text-gradient-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)] dark:drop-shadow-none">Social Growth</span>
               {" "}Infrastructure
             </h1>
 
-            <p className="text-sm sm:text-base text-[hsl(var(--sidebar-foreground))] mb-8 max-w-xl mx-auto leading-relaxed">
+            <p className="text-sm sm:text-base text-muted-foreground mb-8 max-w-xl mx-auto leading-relaxed">
               AI-driven engagement engine trusted by 140K+ creators and agencies. Real-time analytics, smart delivery, and enterprise-grade reliability.
             </p>
 
@@ -62,7 +62,7 @@ const HeroSection = () => {
               <Button
                 size="lg"
                 variant="outline"
-                className="h-11 px-6 text-sm font-semibold rounded-lg border-border/40 text-[hsl(var(--surface-dark-foreground))] hover:bg-[hsl(var(--sidebar-accent))]"
+                className="h-11 px-6 text-sm font-semibold rounded-lg border-border text-foreground hover:bg-accent"
                 onClick={() => navigate("/pricing")}
               >
                 View Pricing
@@ -76,7 +76,7 @@ const HeroSection = () => {
                 { icon: Award, text: "Since 2020" },
                 { icon: Zap, text: "0.12s Avg. Delivery" },
               ].map((item) => (
-                <div key={item.text} className="flex items-center gap-1.5 text-xs text-[hsl(var(--sidebar-foreground))]">
+                <div key={item.text} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <item.icon className="w-3.5 h-3.5 text-primary" />
                   <span className="font-medium">{item.text}</span>
                 </div>
@@ -97,11 +97,11 @@ const HeroSection = () => {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.4 + i * 0.1 }}
-                className="text-center p-4 rounded-xl border border-border/30 bg-[hsl(var(--sidebar-accent))/0.5] backdrop-blur-sm"
+                className="text-center p-4 rounded-xl border border-border bg-card/50 backdrop-blur-sm"
               >
                 <stat.icon className="w-4 h-4 text-primary mx-auto mb-2" />
                 <p className="font-heading text-lg sm:text-xl font-bold text-primary">{stat.value}</p>
-                <p className="text-[10px] text-[hsl(var(--sidebar-foreground))] font-medium">{stat.label}</p>
+                <p className="text-[10px] text-muted-foreground font-medium">{stat.label}</p>
               </motion.div>
             ))}
           </motion.div>

@@ -27,7 +27,7 @@ interface SiteConfig {
 }
 
 const defaultConfig: SiteConfig = {
-  site_name: "BuzzPanel",
+  site_name: "ViralPeak",
   site_description: "",
   announcement: "",
   hero_title: "Elevate Your Digital Presence With Confidence",

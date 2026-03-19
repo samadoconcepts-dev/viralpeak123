@@ -101,7 +101,8 @@ export default function DashboardWallet() {
       toast({ title: "Deposit successful!", description: `$${amount.toFixed(2)} added to your wallet.` });
       setDepositAmount("");
       setDialogOpen(false);
-      loadData();
+      loadTransactions();
+      refreshWallet();
     }
   };
 

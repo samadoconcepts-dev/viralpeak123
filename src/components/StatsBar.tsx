@@ -9,9 +9,8 @@ const stats = [
 
 const StatsBar = () => {
   return (
-    <section className="py-10 bg-muted/70 dark:bg-surface-dark relative overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,hsl(var(--primary)/0.04),transparent_70%)]" />
-      <div className="container mx-auto px-4 relative">
+    <section className="py-8 bg-[hsl(225,30%,5%)] border-y border-border/10">
+      <div className="container mx-auto px-4">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
           {stats.map((stat, i) => (
             <motion.div
@@ -22,8 +21,8 @@ const StatsBar = () => {
               transition={{ delay: i * 0.08 }}
               className="text-center"
             >
-              <p className="font-heading text-2xl md:text-3xl font-bold text-primary tracking-tight">{stat.value}</p>
-              <p className="text-xs md:text-sm text-muted-foreground dark:text-surface-dark-foreground/60 mt-1 font-medium">{stat.label}</p>
+              <p className="font-heading text-xl md:text-2xl font-bold text-primary tracking-tight">{stat.value}</p>
+              <p className="text-[10px] text-[hsl(var(--sidebar-foreground))] mt-1 font-medium">{stat.label}</p>
             </motion.div>
           ))}
         </div>

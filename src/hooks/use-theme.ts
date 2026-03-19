@@ -3,14 +3,12 @@ import { useState, useEffect } from "react";
 export function useTheme() {
   const [dark, setDark] = useState(() => {
     if (typeof window !== "undefined") {
-      return (
-        document.documentElement.classList.contains("dark") ||
-        localStorage.getItem("theme") === "dark" ||
-        (!localStorage.getItem("theme") &&
-          window.matchMedia("(prefers-color-scheme: dark)").matches)
-      );
+      const stored = localStorage.getItem("theme");
+      if (stored) return stored === "dark";
+      // Default to dark mode
+      return true;
     }
-    return false;
+    return true;
   });
 
   useEffect(() => {

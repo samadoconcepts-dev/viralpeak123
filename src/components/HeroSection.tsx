@@ -1,115 +1,109 @@
 import { motion } from "framer-motion";
-import { Shield, Zap, Award, Rocket, ArrowRight } from "lucide-react";
+import { Shield, Zap, Award, TrendingUp, ArrowRight, BarChart3, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import heroImg from "@/assets/hero-creator.jpg";
+import { useNavigate } from "react-router-dom";
+
+const stats = [
+  { icon: BarChart3, value: "72M+", label: "Orders Processed" },
+  { icon: Users, value: "140K+", label: "Active Users" },
+  { icon: TrendingUp, value: "99.8%", label: "Uptime SLA" },
+];
 
 const HeroSection = () => {
-  return (
-    <section className="relative pt-28 pb-20 overflow-hidden">
-      {/* Subtle grid background */}
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(hsl(var(--primary)/0.06)_1px,transparent_1px)] bg-[length:24px_24px]" />
-      <div className="absolute top-0 right-0 w-1/3 h-2/3 bg-accent/40 rounded-bl-[120px] -z-10 blur-sm" />
-      <div className="absolute bottom-0 left-0 w-96 h-96 bg-primary/3 rounded-full blur-3xl -z-10" />
+  const navigate = useNavigate();
 
-      <div className="container mx-auto px-4">
-        <div className="grid lg:grid-cols-2 gap-16 items-center">
+  return (
+    <section className="relative pt-14 min-h-[85vh] flex items-center overflow-hidden bg-[hsl(var(--surface-dark))]">
+      {/* Background effects */}
+      <div className="absolute inset-0 -z-10">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,hsl(var(--primary)/0.08)_0%,transparent_60%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,hsl(var(--primary)/0.04)_0%,transparent_60%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(hsl(var(--primary)/0.03)_1px,transparent_1px)] bg-[length:32px_32px]" />
+      </div>
+
+      <div className="container mx-auto px-4 py-16">
+        <div className="max-w-3xl mx-auto text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
           >
+            {/* Badge */}
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.1 }}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary/20 bg-accent text-accent-foreground text-sm font-medium mb-8"
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium mb-6"
             >
-              <Rocket className="w-3.5 h-3.5" />
-              Supercharge Your Socials
+              <Zap className="w-3 h-3" />
+              AI-Powered Social Growth Platform
             </motion.div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-heading font-bold leading-[1.1] mb-6 tracking-tight">
-              Elevate Your{" "}
-              <span className="text-gradient-primary">Digital Presence</span>
-              {" "}With Confidence
+            {/* Heading */}
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading font-bold leading-[1.1] mb-5 text-[hsl(var(--surface-dark-foreground))]">
+              Institutional-Grade{" "}
+              <span className="text-gradient-primary">Social Growth</span>
+              {" "}Infrastructure
             </h1>
 
-            <p className="text-base text-muted-foreground mb-8 max-w-lg leading-relaxed">
-              Empowering creators, brands, and resellers to amplify engagement instantly with tools built for sustainable growth and complete account safety.
+            <p className="text-sm sm:text-base text-[hsl(var(--sidebar-foreground))] mb-8 max-w-xl mx-auto leading-relaxed">
+              AI-driven engagement engine trusted by 140K+ creators and agencies. Real-time analytics, smart delivery, and enterprise-grade reliability.
             </p>
 
-            <div className="flex flex-wrap gap-6 mb-10">
+            {/* CTA Buttons */}
+            <div className="flex flex-col sm:flex-row gap-3 justify-center mb-12">
+              <Button
+                size="lg"
+                className="h-11 px-6 text-sm font-semibold rounded-lg gradient-primary text-primary-foreground border-0 gap-2"
+                onClick={() => navigate("/auth")}
+              >
+                Start Growing <ArrowRight className="w-4 h-4" />
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="h-11 px-6 text-sm font-semibold rounded-lg border-border/40 text-[hsl(var(--surface-dark-foreground))] hover:bg-[hsl(var(--sidebar-accent))]"
+                onClick={() => navigate("/pricing")}
+              >
+                View Pricing
+              </Button>
+            </div>
+
+            {/* Trust badges */}
+            <div className="flex flex-wrap gap-5 justify-center mb-12">
               {[
-                { icon: Zap, text: "72M+ Orders" },
-                { icon: Shield, text: "Safe & Automated" },
+                { icon: Shield, text: "Bank-Grade Security" },
                 { icon: Award, text: "Since 2020" },
+                { icon: Zap, text: "0.12s Avg. Delivery" },
               ].map((item) => (
-                <div key={item.text} className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <div className="w-7 h-7 rounded-md bg-accent flex items-center justify-center">
-                    <item.icon className="w-3.5 h-3.5 text-primary" />
-                  </div>
+                <div key={item.text} className="flex items-center gap-1.5 text-xs text-[hsl(var(--sidebar-foreground))]">
+                  <item.icon className="w-3.5 h-3.5 text-primary" />
                   <span className="font-medium">{item.text}</span>
                 </div>
               ))}
             </div>
-
-            {/* Login card */}
-            <div className="bg-card rounded-2xl border border-border p-6 max-w-sm shadow-elevated">
-              <h3 className="font-heading font-semibold text-base mb-4 text-card-foreground">Sign in to your account</h3>
-              <div className="flex flex-col gap-3">
-                <Input placeholder="Email address" className="h-11" />
-                <Input type="password" placeholder="Password" className="h-11" />
-                <Button className="h-11 w-full gap-2 font-semibold rounded-lg">
-                  Sign In <ArrowRight className="w-4 h-4" />
-                </Button>
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 h-px bg-border" />
-                  <span className="text-xs text-muted-foreground">or</span>
-                  <div className="flex-1 h-px bg-border" />
-                </div>
-                <Button variant="outline" className="h-11 w-full rounded-lg">
-                  Create Free Account
-                </Button>
-              </div>
-            </div>
           </motion.div>
 
-          {/* Right column */}
+          {/* Stats bar */}
           <motion.div
-            initial={{ opacity: 0, x: 30 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            className="relative hidden lg:block"
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.3 }}
+            className="grid grid-cols-3 gap-4 max-w-lg mx-auto"
           >
-            <div className="relative">
-              <div className="absolute -inset-1 gradient-primary rounded-2xl opacity-15 blur-xl" />
-              <img
-                src={heroImg}
-                alt="Social media creator checking engagement on phone"
-                className="relative rounded-2xl shadow-elevated w-full object-cover max-h-[560px]"
-              />
-              {/* Overlay gradient */}
-              <div className="absolute inset-0 bg-gradient-to-t from-surface-dark/40 via-transparent to-transparent rounded-2xl" />
-            </div>
-
-            {/* Floating cards */}
-            <motion.div
-              animate={{ y: [0, -6, 0] }}
-              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-              className="absolute -left-4 top-1/4 glass-card rounded-xl border border-border/60 p-4 shadow-elevated"
-            >
-              <p className="font-heading text-2xl font-bold text-primary">0.12s</p>
-              <p className="text-xs text-muted-foreground font-medium">Avg. Delivery</p>
-            </motion.div>
-            <motion.div
-              animate={{ y: [0, 6, 0] }}
-              transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-              className="absolute -right-2 bottom-1/3 glass-card rounded-xl border border-border/60 p-4 shadow-elevated"
-            >
-              <p className="font-heading text-2xl font-bold text-primary">72M+</p>
-              <p className="text-xs text-muted-foreground font-medium">Orders Done</p>
-            </motion.div>
+            {stats.map((stat, i) => (
+              <motion.div
+                key={stat.label}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.4 + i * 0.1 }}
+                className="text-center p-4 rounded-xl border border-border/30 bg-[hsl(var(--sidebar-accent))/0.5] backdrop-blur-sm"
+              >
+                <stat.icon className="w-4 h-4 text-primary mx-auto mb-2" />
+                <p className="font-heading text-lg sm:text-xl font-bold text-primary">{stat.value}</p>
+                <p className="text-[10px] text-[hsl(var(--sidebar-foreground))] font-medium">{stat.label}</p>
+              </motion.div>
+            ))}
           </motion.div>
         </div>
       </div>

@@ -252,9 +252,17 @@ export default function DashboardOrders() {
             <div className="flex flex-col">
               <label className="text-[10px] text-muted-foreground mb-1 block">Cost</label>
               <div className="flex items-center gap-2 flex-1">
-                <span className="text-lg font-heading font-bold text-primary">${cost.toFixed(2)}</span>
-                <Button size="sm" onClick={placeOrder} disabled={submitting} className="ml-auto">
-                  {submitting ? "Placing..." : "Place Order"}
+                <div>
+                  <span className="text-lg font-heading font-bold text-primary">${cost.toFixed(2)}</span>
+                  <div className="flex items-center gap-1 mt-0.5">
+                    <Wallet className="w-2.5 h-2.5 text-muted-foreground" />
+                    <span className={`text-[9px] font-medium ${balance >= cost ? "text-success" : "text-destructive"}`}>
+                      Balance: ${balance.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+                <Button size="sm" onClick={placeOrder} disabled={submitting || balance < cost} className="ml-auto">
+                  {submitting ? "Placing..." : balance < cost ? "Insufficient" : "Place Order"}
                 </Button>
               </div>
             </div>

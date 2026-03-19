@@ -56,11 +56,9 @@ const depositMethods = [
 
 export default function DashboardWallet() {
   const { user } = useAuth();
+  const { balance, totalDeposited, totalSpent, refresh: refreshWallet } = useWallet();
   const { toast } = useToast();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [balance, setBalance] = useState(0);
-  const [totalSpent, setTotalSpent] = useState(0);
-  const [totalDeposited, setTotalDeposited] = useState(0);
   const [depositAmount, setDepositAmount] = useState("");
   const [depositMethod, setDepositMethod] = useState("card");
   const [depositing, setDepositing] = useState(false);

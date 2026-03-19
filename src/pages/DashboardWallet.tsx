@@ -4,7 +4,7 @@ import { useWallet } from "@/contexts/WalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Wallet, ArrowDownLeft, ArrowUpRight, CreditCard, Bitcoin, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { Wallet, ArrowDownLeft, ArrowUpRight, CreditCard, Bitcoin, Clock, CheckCircle2, XCircle, Shield, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -17,13 +17,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+
+const PAYSTACK_PUBLIC_KEY = "pk_live_be66bbbba214c5f9b22d736a84b2ec5c7c6cab98";
 
 interface Transaction {
   id: string;
@@ -48,11 +43,23 @@ const statusStyle: Record<string, string> = {
   failed: "text-destructive bg-destructive/10 border-destructive/20",
 };
 
-const depositMethods = [
-  { value: "card", icon: CreditCard, label: "Credit Card", desc: "Visa, Mastercard" },
-  { value: "crypto", icon: Bitcoin, label: "Crypto", desc: "BTC, ETH, USDT" },
-  { value: "bank", icon: Wallet, label: "Bank Transfer", desc: "Local bank" },
-];
+// Load Paystack inline script
+function usePaystackScript() {
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (document.getElementById("paystack-script")) {
+      setLoaded(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.id = "paystack-script";
+    script.src = "https://js.paystack.co/v1/inline.js";
+    script.async = true;
+    script.onload = () => setLoaded(true);
+    document.head.appendChild(script);
+  }, []);
+  return loaded;
+}
 
 export default function DashboardWallet() {
   const { user } = useAuth();
@@ -60,9 +67,9 @@ export default function DashboardWallet() {
   const { toast } = useToast();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [depositAmount, setDepositAmount] = useState("");
-  const [depositMethod, setDepositMethod] = useState("card");
   const [depositing, setDepositing] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const paystackLoaded = usePaystackScript();
 
   const loadTransactions = useCallback(async () => {
     if (!user) return;
@@ -76,33 +83,94 @@ export default function DashboardWallet() {
 
   useEffect(() => { loadTransactions(); }, [loadTransactions]);
 
-  const handleDeposit = async () => {
+  // Realtime refresh for transactions list
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel("wallet-page-txns")
+      .on("postgres_changes", { event: "*", schema: "public", table: "transactions", filter: `user_id=eq.${user.id}` }, () => {
+        loadTransactions();
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user, loadTransactions]);
+
+  const handlePaystackDeposit = async () => {
     const amount = parseFloat(depositAmount);
-    if (!user || isNaN(amount) || amount <= 0) {
-      toast({ title: "Enter a valid amount", variant: "destructive" });
+    if (!user || isNaN(amount) || amount < 1) {
+      toast({ title: "Minimum deposit is $1.00", variant: "destructive" });
+      return;
+    }
+
+    if (!paystackLoaded) {
+      toast({ title: "Payment system loading, please wait...", variant: "destructive" });
       return;
     }
 
     setDepositing(true);
-    const { error } = await (supabase as any).from("transactions").insert({
-      user_id: user.id,
-      type: "deposit",
-      amount,
-      method: depositMethod,
-      status: "completed",
-      description: `Deposit via ${depositMethod}`,
-      reference: `DEP-${Date.now()}`,
-    });
-    setDepositing(false);
 
-    if (error) {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
-    } else {
-      toast({ title: "Deposit successful!", description: `$${amount.toFixed(2)} added to your wallet.` });
-      setDepositAmount("");
+    try {
+      // Initialize transaction on backend
+      const { data, error } = await supabase.functions.invoke("paystack-payment", {
+        body: {
+          action: "initialize",
+          amount: Math.round(amount * 100), // convert to kobo/cents
+          email: user.email,
+          callback_url: window.location.href,
+        },
+      });
+
+      if (error || data?.error) {
+        throw new Error(data?.error || error?.message || "Failed to initialize payment");
+      }
+
       setDialogOpen(false);
-      loadTransactions();
-      refreshWallet();
+
+      // Open Paystack inline popup
+      const handler = (window as any).PaystackPop.setup({
+        key: PAYSTACK_PUBLIC_KEY,
+        email: user.email,
+        amount: Math.round(amount * 100),
+        currency: "USD",
+        ref: data.reference,
+        onClose: () => {
+          setDepositing(false);
+          toast({ title: "Payment cancelled", description: "You closed the payment window." });
+          loadTransactions();
+        },
+        callback: async (response: { reference: string }) => {
+          // Verify payment on backend
+          try {
+            const { data: verifyData, error: verifyError } = await supabase.functions.invoke("paystack-payment", {
+              body: { action: "verify", reference: response.reference },
+            });
+
+            if (verifyError || verifyData?.error) {
+              throw new Error(verifyData?.error || verifyError?.message);
+            }
+
+            if (verifyData.status === "success") {
+              toast({
+                title: "Payment successful! 🎉",
+                description: `$${verifyData.amount.toFixed(2)} has been added to your wallet.`,
+              });
+            } else {
+              toast({ title: "Payment not completed", description: `Status: ${verifyData.status}`, variant: "destructive" });
+            }
+          } catch (err: any) {
+            toast({ title: "Verification failed", description: err.message, variant: "destructive" });
+          } finally {
+            setDepositing(false);
+            setDepositAmount("");
+            loadTransactions();
+            refreshWallet();
+          }
+        },
+      });
+      handler.openIframe();
+    } catch (err: any) {
+      setDepositing(false);
+      toast({ title: "Payment error", description: err.message, variant: "destructive" });
     }
   };
 
@@ -135,17 +203,6 @@ export default function DashboardWallet() {
                         step={0.01}
                       />
                     </div>
-                    <div>
-                      <label className="text-xs text-muted-foreground mb-1.5 block">Payment Method</label>
-                      <Select value={depositMethod} onValueChange={setDepositMethod}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {depositMethods.map((m) => (
-                            <SelectItem key={m.value} value={m.value}>{m.label} — {m.desc}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
                     <div className="flex gap-2">
                       {[10, 25, 50, 100].map((preset) => (
                         <Button
@@ -159,9 +216,21 @@ export default function DashboardWallet() {
                         </Button>
                       ))}
                     </div>
-                    <Button onClick={handleDeposit} disabled={depositing} className="w-full">
-                      {depositing ? "Processing..." : `Deposit $${parseFloat(depositAmount || "0").toFixed(2)}`}
+                    <Button
+                      onClick={handlePaystackDeposit}
+                      disabled={depositing || !paystackLoaded}
+                      className="w-full gap-2"
+                    >
+                      {depositing ? (
+                        <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
+                      ) : (
+                        <><CreditCard className="w-4 h-4" /> Pay ${parseFloat(depositAmount || "0").toFixed(2)} with Paystack</>
+                      )}
                     </Button>
+                    <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
+                      <Shield className="w-3 h-3" />
+                      Secured by Paystack · Card, Bank, USSD, Mobile Money
+                    </div>
                   </div>
                 </DialogContent>
               </Dialog>
@@ -193,10 +262,14 @@ export default function DashboardWallet() {
         <CardHeader><CardTitle className="text-sm">Quick Deposit</CardTitle></CardHeader>
         <CardContent>
           <div className="grid sm:grid-cols-3 gap-3">
-            {depositMethods.map((m) => (
+            {[
+              { icon: CreditCard, label: "Card Payment", desc: "Visa, Mastercard, Verve", amount: "10" },
+              { icon: Wallet, label: "Bank Transfer", desc: "Direct bank payment", amount: "25" },
+              { icon: Bitcoin, label: "USSD / Mobile", desc: "USSD, Mobile Money", amount: "50" },
+            ].map((m) => (
               <button
-                key={m.value}
-                onClick={() => { setDepositMethod(m.value); setDialogOpen(true); }}
+                key={m.label}
+                onClick={() => { setDepositAmount(m.amount); setDialogOpen(true); }}
                 className="p-4 rounded-lg border border-border bg-muted/30 hover:border-primary/30 transition-colors text-left"
               >
                 <m.icon className="w-5 h-5 text-primary mb-2" />

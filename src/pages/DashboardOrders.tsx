@@ -7,9 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShoppingCart, Plus, ExternalLink } from "lucide-react";
+import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 
 interface Order {
   id: string;
@@ -22,11 +22,41 @@ interface Order {
   created_at: string;
 }
 
+interface AIRecommendation {
+  service: string;
+  quantity: number;
+  price: number;
+  reason: string;
+  quality: string;
+  deliveryTime: string;
+  refillPolicy: string;
+  dropRate: string;
+}
+
+interface AIInsights {
+  riskLevel: string;
+  explanation: string;
+  growthTip: string;
+}
+
+interface AIResponse {
+  platform: string;
+  linkType: string;
+  recommendations: AIRecommendation[];
+  insights: AIInsights;
+}
+
 const statusStyles: Record<string, string> = {
   pending: "bg-warning/15 text-warning border-warning/25",
-  processing: "bg-[hsl(210,92%,55%)]/15 text-[hsl(210,92%,55%)] border-[hsl(210,92%,55%)]/25",
+  processing: "bg-info/15 text-info border-info/25",
   completed: "bg-success/15 text-success border-success/25",
   cancelled: "bg-destructive/15 text-destructive border-destructive/25",
+};
+
+const riskColors: Record<string, string> = {
+  low: "text-success",
+  medium: "text-warning",
+  high: "text-destructive",
 };
 
 const PRICE_PER_UNIT: Record<string, number> = {
@@ -57,6 +87,11 @@ export default function DashboardOrders() {
   const [submitting, setSubmitting] = useState(false);
   const [filter, setFilter] = useState("all");
 
+  // AI state
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiData, setAiData] = useState<AIResponse | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+
   const loadOrders = useCallback(async () => {
     if (!user) return;
     const { data } = await supabase
@@ -68,6 +103,33 @@ export default function DashboardOrders() {
   }, [user]);
 
   useEffect(() => { loadOrders(); }, [loadOrders]);
+
+  // Debounced AI recommendation fetch
+  useEffect(() => {
+    if (!link.trim() || link.length < 15) {
+      setAiData(null);
+      setAiError(null);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setAiLoading(true);
+      setAiError(null);
+      try {
+        const { data, error } = await supabase.functions.invoke("ai-order-recommend", {
+          body: { link },
+        });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        setAiData(data as AIResponse);
+      } catch (err: any) {
+        setAiError(err.message || "AI analysis failed");
+        setAiData(null);
+      } finally {
+        setAiLoading(false);
+      }
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [link]);
 
   const platform = detectPlatform(link);
   const cost = (PRICE_PER_UNIT[service] || 0.5) * (quantity / 1000);
@@ -93,26 +155,35 @@ export default function DashboardOrders() {
       toast({ title: "Order placed!" });
       setLink("");
       setQuantity(1000);
+      setAiData(null);
       loadOrders();
     }
+  };
+
+  const applyRecommendation = (rec: AIRecommendation) => {
+    setService(rec.service in PRICE_PER_UNIT ? rec.service : service);
+    setQuantity(rec.quantity);
   };
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
 
   return (
     <DashboardLayout title="Orders">
-      {/* New Order Form */}
+      {/* Smart Order Form */}
       <Card className="dash-card mb-6">
         <CardHeader className="pb-2">
           <div className="flex items-center gap-2">
             <Plus className="w-4 h-4 text-primary" />
-            <CardTitle className="text-sm">New Order</CardTitle>
+            <CardTitle className="text-sm">Smart Order</CardTitle>
+            <Badge variant="outline" className="text-[10px] border-primary/30 text-primary gap-1">
+              <Sparkles className="w-2.5 h-2.5" /> AI-Powered
+            </Badge>
           </div>
         </CardHeader>
         <CardContent>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="text-[10px] text-muted-foreground mb-1 block">Link</label>
+              <label className="text-[10px] text-muted-foreground mb-1 block">Paste your link</label>
               <Input
                 placeholder="https://instagram.com/user"
                 value={link}
@@ -120,7 +191,11 @@ export default function DashboardOrders() {
                 className="text-xs"
               />
               {link && (
-                <p className="text-[10px] text-primary mt-1">Detected: {platform}</p>
+                <div className="flex items-center gap-1 mt-1">
+                  <div className="w-1.5 h-1.5 rounded-full bg-primary" />
+                  <p className="text-[10px] text-primary font-medium">Detected: {platform}</p>
+                  {aiLoading && <Loader2 className="w-2.5 h-2.5 text-primary animate-spin ml-1" />}
+                </div>
               )}
             </div>
             <div>
@@ -154,6 +229,88 @@ export default function DashboardOrders() {
               </div>
             </div>
           </div>
+
+          {/* AI Recommendations Panel */}
+          <AnimatePresence>
+            {(aiData || aiLoading || aiError) && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="mt-4 pt-4 border-t border-border/40 overflow-hidden"
+              >
+                {aiLoading && (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                    Analyzing link with AI...
+                  </div>
+                )}
+
+                {aiError && (
+                  <div className="flex items-center gap-2 text-xs text-destructive">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    {aiError}
+                  </div>
+                )}
+
+                {aiData && (
+                  <div className="space-y-3">
+                    {/* AI Insights */}
+                    <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/30 border border-border/30">
+                      <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-xs font-semibold">AI Analysis</span>
+                          <Badge variant="outline" className={`text-[9px] ${riskColors[aiData.insights?.riskLevel || "low"]}`}>
+                            {aiData.insights?.riskLevel || "low"} risk
+                          </Badge>
+                          <Badge variant="outline" className="text-[9px] text-muted-foreground">{aiData.linkType}</Badge>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">{aiData.insights?.explanation}</p>
+                        {aiData.insights?.growthTip && (
+                          <p className="text-[11px] text-primary mt-1 font-medium">💡 {aiData.insights.growthTip}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Recommendations */}
+                    <div>
+                      <p className="text-[10px] text-muted-foreground font-medium mb-2">Recommended Services</p>
+                      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {aiData.recommendations?.map((rec, i) => (
+                          <button
+                            key={i}
+                            onClick={() => applyRecommendation(rec)}
+                            className="text-left p-3 rounded-lg border border-border/30 bg-card/50 hover:border-primary/40 hover:bg-primary/5 transition-all group"
+                          >
+                            <div className="flex items-center justify-between mb-1.5">
+                              <span className="text-xs font-semibold truncate">{rec.service}</span>
+                              <span className="text-xs font-bold text-primary">${rec.price}</span>
+                            </div>
+                            <p className="text-[10px] text-muted-foreground mb-2 line-clamp-2">{rec.reason}</p>
+                            <div className="flex flex-wrap gap-1.5">
+                              <span className="inline-flex items-center gap-0.5 text-[9px] text-muted-foreground">
+                                <Clock className="w-2.5 h-2.5" /> {rec.deliveryTime}
+                              </span>
+                              <span className="inline-flex items-center gap-0.5 text-[9px] text-muted-foreground">
+                                <Shield className="w-2.5 h-2.5" /> {rec.refillPolicy}
+                              </span>
+                              <span className="inline-flex items-center gap-0.5 text-[9px] text-muted-foreground">
+                                <TrendingDown className="w-2.5 h-2.5" /> {rec.dropRate}
+                              </span>
+                            </div>
+                            <div className="mt-2 flex items-center gap-1 text-[9px] text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                              <CheckCircle2 className="w-2.5 h-2.5" /> Click to apply
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </CardContent>
       </Card>
 

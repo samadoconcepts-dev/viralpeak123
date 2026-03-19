@@ -182,7 +182,7 @@ const ApiDocs = () => {
             API <span className="text-gradient-primary">Documentation</span>
           </h1>
           <p className="text-sm text-muted-foreground max-w-lg leading-relaxed">
-            Integrate BuzzPanel into your own platform, panel, or workflow. Our RESTful API supports all services with simple JSON requests.
+            Integrate ViralPeak into your own platform, panel, or workflow. Our RESTful API supports all services with simple JSON requests.
           </p>
         </motion.div>
 

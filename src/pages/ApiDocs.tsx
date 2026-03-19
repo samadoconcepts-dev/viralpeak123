@@ -389,7 +389,7 @@ const ApiDocs = () => {
               Start Building Today
             </h2>
             <p className="text-primary-foreground/75 text-sm mb-6 leading-relaxed">
-              Generate your API key and start integrating BuzzPanel services into your platform in minutes.
+              Generate your API key and start integrating ViralPeak services into your platform in minutes.
             </p>
             <Button size="lg" variant="secondary" className="gap-2 font-semibold rounded-lg shadow-elevated" asChild>
               <a href="/dashboard">Go to Dashboard</a>

@@ -47,7 +47,7 @@ const categories = [
     title: "API & Resellers",
     faqs: [
       { q: "How do I get API access?", a: "API access is available on all plans. Generate your API key in Dashboard > Settings > API. See our API Documentation for integration details." },
-      { q: "What is a child panel?", a: "A child panel is a white-labeled version of BuzzPanel that you can brand and resell as your own. Available on Agency and Enterprise plans." },
+      { q: "What is a child panel?", a: "A child panel is a white-labeled version of ViralPeak that you can brand and resell as your own. Available on Agency and Enterprise plans." },
       { q: "Do bulk discounts apply to API orders?", a: "Yes! Volume discounts apply equally to orders placed via the API and the web dashboard." },
     ],
   },

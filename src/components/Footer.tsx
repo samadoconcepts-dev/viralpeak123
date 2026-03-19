@@ -54,7 +54,7 @@ const Footer = () => {
         </div>
 
         <div className="pt-6 border-t border-border/10">
-          <p className="text-[10px] text-[hsl(var(--sidebar-foreground))]">© 2025 BuzzPanel. All rights reserved.</p>
+          <p className="text-[10px] text-[hsl(var(--sidebar-foreground))]">© 2025 ViralPeak. All rights reserved.</p>
         </div>
       </div>
     </footer>

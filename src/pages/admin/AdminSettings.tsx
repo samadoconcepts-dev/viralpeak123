@@ -37,8 +37,8 @@ const defaultConfig: SiteConfig = {
   stats_orders: "72M+",
   stats_delivery: "0.12s",
   contact_email: "",
-  meta_title: "BuzzPanel - Social Media Growth Platform",
-  meta_description: "Grow your social media presence with BuzzPanel.",
+  meta_title: "ViralPeak - Social Media Growth Platform",
+  meta_description: "Grow your social media presence with ViralPeak.",
 };
 
 export default function AdminSettings() {

@@ -87,7 +87,7 @@ const Auth = () => {
                 ? "Enter your email to receive a reset link"
                 : isLogin
                 ? "Sign in to access your dashboard"
-                : "Get started with BuzzPanel today"}
+                : "Get started with ViralPeak today"}
             </p>
           </CardHeader>
           <CardContent>

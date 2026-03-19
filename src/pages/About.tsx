@@ -20,7 +20,7 @@ const About = () => (
           About <span className="text-gradient-primary">ViralPeak</span>
         </h1>
         <p className="text-sm text-muted-foreground leading-relaxed max-w-xl">
-          BuzzPanel was founded in 2020 with a simple mission: make social media growth accessible, safe, and affordable for everyone. From solo creators to enterprise resellers, we provide the tools and services needed to amplify digital presence with confidence.
+          ViralPeak was founded in 2020 with a simple mission: make social media growth accessible, safe, and affordable for everyone. From solo creators to enterprise resellers, we provide the tools and services needed to amplify digital presence with confidence.
         </p>
       </motion.div>
 

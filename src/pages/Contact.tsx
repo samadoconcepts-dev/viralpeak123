@@ -10,7 +10,7 @@ import { Mail, MessageCircle, Clock, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const contactMethods = [
-  { icon: Mail, title: "Email", value: "support@buzzpanel.com", desc: "We respond within 2 hours" },
+  { icon: Mail, title: "Email", value: "support@viralpeak.com", desc: "We respond within 2 hours" },
   { icon: MessageCircle, title: "Live Chat", value: "Available 24/7", desc: "Instant help from our team" },
   { icon: Clock, title: "Response Time", value: "Under 30 min", desc: "Average first response" },
 ];

@@ -48,7 +48,7 @@ export default function DashboardApi() {
         <CardHeader><CardTitle className="text-sm">Quick Start</CardTitle></CardHeader>
         <CardContent>
           <pre className="p-4 rounded-lg bg-muted/50 border border-border text-[11px] font-mono overflow-x-auto">
-{`curl -X POST https://api.buzzpanel.com/v1/orders \\
+{`curl -X POST https://api.viralpeak.com/v1/orders \\
   -H "Authorization: Bearer YOUR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{

@@ -32,7 +32,7 @@ const categories = [
     faqs: [
       { q: "What payment methods do you accept?", a: "We accept Visa, Mastercard, PayPal, Bitcoin (BTC), Ethereum (ETH), USDT, and bank transfers for Enterprise accounts." },
       { q: "Are there any hidden fees?", a: "No hidden fees. The price shown at checkout is exactly what you pay. Volume discounts are applied automatically." },
-      { q: "How do refunds work?", a: "Refunds are credited to your BuzzPanel wallet balance. Processing takes 0-24 hours depending on the service." },
+      { q: "How do refunds work?", a: "Refunds are credited to your ViralPeak wallet balance. Processing takes 0-24 hours depending on the service." },
     ],
   },
   {

@@ -66,6 +66,7 @@ const aiInsights = [
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { balance } = useWallet();
   const [orders, setOrders] = useState<Order[]>([]);
 
   const loadOrders = useCallback(async () => {

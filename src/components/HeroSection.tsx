@@ -40,13 +40,13 @@ const HeroSection = () => {
             </motion.div>
 
             {/* Heading */}
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading font-bold leading-[1.1] mb-5 text-[hsl(var(--surface-dark-foreground))]">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading font-bold leading-[1.1] mb-5 text-foreground">
               Institutional-Grade{" "}
-              <span className="text-gradient-primary">Social Growth</span>
+              <span className="text-gradient-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)] dark:drop-shadow-none">Social Growth</span>
               {" "}Infrastructure
             </h1>
 
-            <p className="text-sm sm:text-base text-[hsl(var(--sidebar-foreground))] mb-8 max-w-xl mx-auto leading-relaxed">
+            <p className="text-sm sm:text-base text-muted-foreground mb-8 max-w-xl mx-auto leading-relaxed">
               AI-driven engagement engine trusted by 140K+ creators and agencies. Real-time analytics, smart delivery, and enterprise-grade reliability.
             </p>
 

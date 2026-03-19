@@ -141,7 +141,34 @@ export default function DashboardOrders() {
       toast({ title: "Please enter a link", variant: "destructive" });
       return;
     }
+    if (balance < cost) {
+      toast({
+        title: "Insufficient balance",
+        description: `You need $${cost.toFixed(2)} but only have $${balance.toFixed(2)}. Please deposit funds first.`,
+        variant: "destructive",
+      });
+      return;
+    }
     setSubmitting(true);
+
+    // Create spend transaction
+    const { error: txError } = await (supabase as any).from("transactions").insert({
+      user_id: user.id,
+      type: "spend",
+      amount: cost,
+      method: "wallet",
+      status: "completed",
+      description: `Order: ${service} (${quantity} units)`,
+      reference: `ORD-${Date.now()}`,
+    });
+
+    if (txError) {
+      setSubmitting(false);
+      toast({ title: "Payment failed", description: txError.message, variant: "destructive" });
+      return;
+    }
+
+    // Create the order
     const { error } = await supabase.from("orders").insert({
       user_id: user.id,
       service,
@@ -154,11 +181,12 @@ export default function DashboardOrders() {
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } else {
-      toast({ title: "Order placed!" });
+      toast({ title: "Order placed!", description: `$${cost.toFixed(2)} deducted from wallet.` });
       setLink("");
       setQuantity(1000);
       setAiData(null);
       loadOrders();
+      refreshWallet();
     }
   };
 

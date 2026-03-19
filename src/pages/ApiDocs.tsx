@@ -21,7 +21,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-const baseUrl = "https://api.buzzpanel.com/v1";
+const baseUrl = "https://api.viralpeak.com/v1";
 
 const endpoints = [
   {

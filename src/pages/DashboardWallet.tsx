@@ -69,7 +69,7 @@ export default function DashboardWallet() {
     if (!user) return;
 
     // Load transactions
-    const { data: txns } = await supabase
+    const { data: txns } = await (supabase as any)
       .from("transactions")
       .select("*")
       .eq("user_id", user.id)

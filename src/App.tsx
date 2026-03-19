@@ -8,6 +8,13 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import AdminRoute from "@/components/AdminRoute";
 import Index from "./pages/Index";
 import Dashboard from "./pages/Dashboard";
+import DashboardOrders from "./pages/DashboardOrders";
+import DashboardServicesPage from "./pages/DashboardServicesPage";
+import DashboardAnalytics from "./pages/DashboardAnalytics";
+import DashboardWallet from "./pages/DashboardWallet";
+import DashboardAffiliate from "./pages/DashboardAffiliate";
+import DashboardApiPage from "./pages/DashboardApiPage";
+import DashboardSettingsPage from "./pages/DashboardSettingsPage";
 import Services from "./pages/Services";
 import Pricing from "./pages/Pricing";
 import ApiDocs from "./pages/ApiDocs";
@@ -39,22 +46,15 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/reset-password" element={<ResetPassword />} />
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute>
-                  <Dashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/profile"
-              element={
-                <ProtectedRoute>
-                  <Profile />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route path="/dashboard/orders" element={<ProtectedRoute><DashboardOrders /></ProtectedRoute>} />
+            <Route path="/dashboard/services" element={<ProtectedRoute><DashboardServicesPage /></ProtectedRoute>} />
+            <Route path="/dashboard/analytics" element={<ProtectedRoute><DashboardAnalytics /></ProtectedRoute>} />
+            <Route path="/dashboard/wallet" element={<ProtectedRoute><DashboardWallet /></ProtectedRoute>} />
+            <Route path="/dashboard/affiliate" element={<ProtectedRoute><DashboardAffiliate /></ProtectedRoute>} />
+            <Route path="/dashboard/api" element={<ProtectedRoute><DashboardApiPage /></ProtectedRoute>} />
+            <Route path="/dashboard/settings" element={<ProtectedRoute><DashboardSettingsPage /></ProtectedRoute>} />
+            <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
             <Route path="/services" element={<Services />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/api-docs" element={<ApiDocs />} />
@@ -68,7 +68,6 @@ const App = () => (
             <Route path="/admin/services" element={<AdminRoute><AdminServices /></AdminRoute>} />
             <Route path="/admin/pricing" element={<AdminRoute><AdminPricing /></AdminRoute>} />
             <Route path="/admin/settings" element={<AdminRoute><AdminSettings /></AdminRoute>} />
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>

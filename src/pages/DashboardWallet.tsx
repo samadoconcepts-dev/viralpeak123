@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useWallet } from "@/contexts/WalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,44 +56,25 @@ const depositMethods = [
 
 export default function DashboardWallet() {
   const { user } = useAuth();
+  const { balance, totalDeposited, totalSpent, refresh: refreshWallet } = useWallet();
   const { toast } = useToast();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [balance, setBalance] = useState(0);
-  const [totalSpent, setTotalSpent] = useState(0);
-  const [totalDeposited, setTotalDeposited] = useState(0);
   const [depositAmount, setDepositAmount] = useState("");
   const [depositMethod, setDepositMethod] = useState("card");
   const [depositing, setDepositing] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadTransactions = useCallback(async () => {
     if (!user) return;
-
-    // Load transactions
     const { data: txns } = await (supabase as any)
       .from("transactions")
       .select("*")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
-
-    if (txns) {
-      setTransactions(txns as Transaction[]);
-
-      const deposits = txns
-        .filter((t: any) => t.type === "deposit" && t.status === "completed")
-        .reduce((sum: number, t: any) => sum + Number(t.amount), 0);
-
-      const spent = txns
-        .filter((t: any) => t.type === "spend" && t.status === "completed")
-        .reduce((sum: number, t: any) => sum + Math.abs(Number(t.amount)), 0);
-
-      setTotalDeposited(deposits);
-      setTotalSpent(spent);
-      setBalance(deposits - spent);
-    }
+    if (txns) setTransactions(txns as Transaction[]);
   }, [user]);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => { loadTransactions(); }, [loadTransactions]);
 
   const handleDeposit = async () => {
     const amount = parseFloat(depositAmount);
@@ -119,7 +101,8 @@ export default function DashboardWallet() {
       toast({ title: "Deposit successful!", description: `$${amount.toFixed(2)} added to your wallet.` });
       setDepositAmount("");
       setDialogOpen(false);
-      loadData();
+      loadTransactions();
+      refreshWallet();
     }
   };
 

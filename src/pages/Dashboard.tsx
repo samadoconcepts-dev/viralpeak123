@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useWallet } from "@/contexts/WalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,6 +66,7 @@ const aiInsights = [
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { balance } = useWallet();
   const [orders, setOrders] = useState<Order[]>([]);
 
   const loadOrders = useCallback(async () => {
@@ -90,7 +92,7 @@ export default function Dashboard() {
     { label: "Total Orders", value: totalOrders.toString(), icon: ShoppingCart, change: "+12%", up: true },
     { label: "Active Orders", value: activeOrders.toString(), icon: Clock, change: activeOrders > 0 ? "In progress" : "None", up: true },
     { label: "Spent Today", value: `$${totalSpent.toFixed(2)}`, icon: DollarSign, change: "+8%", up: true },
-    { label: "Wallet Balance", value: "$0.00", icon: Wallet, change: "Top up", up: false },
+    { label: "Wallet Balance", value: `$${balance.toFixed(2)}`, icon: Wallet, change: "Top up", up: false },
   ];
 
   return (

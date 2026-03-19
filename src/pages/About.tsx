@@ -17,10 +17,10 @@ const About = () => (
     <main className="container mx-auto px-4 py-12 max-w-3xl">
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-12">
         <h1 className="font-heading text-3xl md:text-4xl font-bold text-foreground tracking-tight mb-4">
-          About <span className="text-gradient-primary">BuzzPanel</span>
+          About <span className="text-gradient-primary">ViralPeak</span>
         </h1>
         <p className="text-sm text-muted-foreground leading-relaxed max-w-xl">
-          BuzzPanel was founded in 2020 with a simple mission: make social media growth accessible, safe, and affordable for everyone. From solo creators to enterprise resellers, we provide the tools and services needed to amplify digital presence with confidence.
+          ViralPeak was founded in 2020 with a simple mission: make social media growth accessible, safe, and affordable for everyone. From solo creators to enterprise resellers, we provide the tools and services needed to amplify digital presence with confidence.
         </p>
       </motion.div>
 

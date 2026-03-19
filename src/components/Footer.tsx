@@ -28,7 +28,7 @@ const Footer = () => {
               <div className="w-6 h-6 rounded-md gradient-primary flex items-center justify-center">
                 <Zap className="w-3 h-3 text-primary-foreground" />
               </div>
-              <span className="font-heading font-bold text-sm text-[hsl(var(--surface-dark-foreground))] tracking-tight">BuzzPanel</span>
+              <span className="font-heading font-bold text-sm text-[hsl(var(--surface-dark-foreground))] tracking-tight">ViralPeak</span>
             </div>
             <p className="text-[10px] text-[hsl(var(--sidebar-foreground))] leading-relaxed">
               AI-powered social growth platform trusted by 140K+ users worldwide.
@@ -54,7 +54,7 @@ const Footer = () => {
         </div>
 
         <div className="pt-6 border-t border-border/10">
-          <p className="text-[10px] text-[hsl(var(--sidebar-foreground))]">© 2025 BuzzPanel. All rights reserved.</p>
+          <p className="text-[10px] text-[hsl(var(--sidebar-foreground))]">© 2025 ViralPeak. All rights reserved.</p>
         </div>
       </div>
     </footer>

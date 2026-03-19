@@ -28,7 +28,7 @@ const Navbar = () => {
             <Zap className="w-3.5 h-3.5 text-primary-foreground" />
           </div>
           <span className="font-heading text-base font-bold text-surface-dark-foreground tracking-tight">
-            BuzzPanel
+            ViralPeak
           </span>
         </a>
 

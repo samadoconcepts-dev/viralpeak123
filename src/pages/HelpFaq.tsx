@@ -32,14 +32,14 @@ const categories = [
     faqs: [
       { q: "What payment methods do you accept?", a: "We accept Visa, Mastercard, PayPal, Bitcoin (BTC), Ethereum (ETH), USDT, and bank transfers for Enterprise accounts." },
       { q: "Are there any hidden fees?", a: "No hidden fees. The price shown at checkout is exactly what you pay. Volume discounts are applied automatically." },
-      { q: "How do refunds work?", a: "Refunds are credited to your BuzzPanel wallet balance. Processing takes 0-24 hours depending on the service." },
+      { q: "How do refunds work?", a: "Refunds are credited to your ViralPeak wallet balance. Processing takes 0-24 hours depending on the service." },
     ],
   },
   {
     title: "Account & Security",
     faqs: [
       { q: "Is my account information safe?", a: "Yes. We use SSL encryption, never store passwords in plain text, and don't share your data with third parties." },
-      { q: "Will using BuzzPanel get my social media account banned?", a: "Our services are designed with account safety in mind. We use gradual delivery and real engagement sources to minimize any risk." },
+      { q: "Will using ViralPeak get my social media account banned?", a: "Our services are designed with account safety in mind. We use gradual delivery and real engagement sources to minimize any risk." },
       { q: "How do I reset my password?", a: "Click 'Forgot Password' on the sign-in form. You'll receive a reset link via email within minutes." },
     ],
   },
@@ -47,7 +47,7 @@ const categories = [
     title: "API & Resellers",
     faqs: [
       { q: "How do I get API access?", a: "API access is available on all plans. Generate your API key in Dashboard > Settings > API. See our API Documentation for integration details." },
-      { q: "What is a child panel?", a: "A child panel is a white-labeled version of BuzzPanel that you can brand and resell as your own. Available on Agency and Enterprise plans." },
+      { q: "What is a child panel?", a: "A child panel is a white-labeled version of ViralPeak that you can brand and resell as your own. Available on Agency and Enterprise plans." },
       { q: "Do bulk discounts apply to API orders?", a: "Yes! Volume discounts apply equally to orders placed via the API and the web dashboard." },
     ],
   },

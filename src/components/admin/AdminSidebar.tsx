@@ -64,7 +64,7 @@ export function AdminSidebar() {
           {!collapsed && (
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-heading font-bold text-sm text-white block">BuzzPanel</span>
+                <span className="font-heading font-bold text-sm text-white block">ViralPeak</span>
                 <Shield className="w-3 h-3 text-blue-400" />
               </div>
               <span className="text-[10px] text-slate-500 font-medium">Administration</span>

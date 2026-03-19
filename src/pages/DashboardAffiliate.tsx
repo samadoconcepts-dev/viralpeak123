@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function DashboardAffiliate() {
   const { toast } = useToast();
-  const refLink = "https://buzzpanel.com/ref/your-code";
+  const refLink = "https://viralpeak.com/ref/your-code";
 
   return (
     <DashboardLayout title="Affiliate">

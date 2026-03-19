@@ -19,7 +19,7 @@ const CTASection = () => {
               Ready to Grow Your Audience?
             </h2>
             <p className="text-primary-foreground/70 mb-6 text-sm leading-relaxed">
-              Join thousands of creators and brands who trust BuzzPanel to amplify their social presence every day.
+              Join thousands of creators and brands who trust ViralPeak to amplify their social presence every day.
             </p>
             <Button size="lg" variant="secondary" className="gap-2 text-sm font-semibold rounded-lg shadow-elevated" asChild>
               <a href="/auth">Get Started Now <ArrowRight className="w-4 h-4" /></a>

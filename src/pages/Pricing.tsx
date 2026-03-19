@@ -135,7 +135,7 @@ const faqs = [
   },
   {
     q: "What is a child panel?",
-    a: "A child panel is a white-labeled version of BuzzPanel that you can resell under your own brand. Available on Agency and Enterprise plans.",
+    a: "A child panel is a white-labeled version of ViralPeak that you can resell under your own brand. Available on Agency and Enterprise plans.",
   },
 ];
 

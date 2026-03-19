@@ -76,7 +76,7 @@ export function DashboardSidebar() {
           </div>
           {!collapsed && (
             <span className="font-heading font-bold text-sm text-sidebar-accent-foreground tracking-tight">
-              BuzzPanel
+              ViralPeak
             </span>
           )}
         </a>

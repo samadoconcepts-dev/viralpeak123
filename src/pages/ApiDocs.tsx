@@ -21,7 +21,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-const baseUrl = "https://api.buzzpanel.com/v1";
+const baseUrl = "https://api.viralpeak.com/v1";
 
 const endpoints = [
   {
@@ -182,7 +182,7 @@ const ApiDocs = () => {
             API <span className="text-gradient-primary">Documentation</span>
           </h1>
           <p className="text-sm text-muted-foreground max-w-lg leading-relaxed">
-            Integrate BuzzPanel into your own platform, panel, or workflow. Our RESTful API supports all services with simple JSON requests.
+            Integrate ViralPeak into your own platform, panel, or workflow. Our RESTful API supports all services with simple JSON requests.
           </p>
         </motion.div>
 
@@ -389,7 +389,7 @@ const ApiDocs = () => {
               Start Building Today
             </h2>
             <p className="text-primary-foreground/75 text-sm mb-6 leading-relaxed">
-              Generate your API key and start integrating BuzzPanel services into your platform in minutes.
+              Generate your API key and start integrating ViralPeak services into your platform in minutes.
             </p>
             <Button size="lg" variant="secondary" className="gap-2 font-semibold rounded-lg shadow-elevated" asChild>
               <a href="/dashboard">Go to Dashboard</a>

@@ -46,7 +46,7 @@ const ResetPassword = () => {
             <div className="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center shadow-professional">
               <Zap className="w-5 h-5 text-primary-foreground" />
             </div>
-            <span className="font-heading text-2xl font-bold text-foreground tracking-tight">BuzzPanel</span>
+            <span className="font-heading text-2xl font-bold text-foreground tracking-tight">ViralPeak</span>
           </a>
         </div>
 

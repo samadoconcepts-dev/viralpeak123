@@ -64,34 +64,17 @@ export default function DashboardWallet() {
   const [depositing, setDepositing] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadTransactions = useCallback(async () => {
     if (!user) return;
-
-    // Load transactions
     const { data: txns } = await (supabase as any)
       .from("transactions")
       .select("*")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
-
-    if (txns) {
-      setTransactions(txns as Transaction[]);
-
-      const deposits = txns
-        .filter((t: any) => t.type === "deposit" && t.status === "completed")
-        .reduce((sum: number, t: any) => sum + Number(t.amount), 0);
-
-      const spent = txns
-        .filter((t: any) => t.type === "spend" && t.status === "completed")
-        .reduce((sum: number, t: any) => sum + Math.abs(Number(t.amount)), 0);
-
-      setTotalDeposited(deposits);
-      setTotalSpent(spent);
-      setBalance(deposits - spent);
-    }
+    if (txns) setTransactions(txns as Transaction[]);
   }, [user]);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => { loadTransactions(); }, [loadTransactions]);
 
   const handleDeposit = async () => {
     const amount = parseFloat(depositAmount);

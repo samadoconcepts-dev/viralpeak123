@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 
 const CTASection = () => {
   return (
-    <section className="py-20 bg-[hsl(225,30%,5%)]">
+    <section className="py-20 bg-muted/50 dark:bg-background">
       <div className="container mx-auto px-4">
         <motion.div
           initial={{ opacity: 0, scale: 0.97 }}

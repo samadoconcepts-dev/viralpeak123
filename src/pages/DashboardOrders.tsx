@@ -323,7 +323,7 @@ export default function DashboardOrders() {
                           >
                             <div className="flex items-center justify-between mb-1.5">
                               <span className="text-xs font-semibold truncate">{rec.service}</span>
-                              <span className="text-xs font-bold text-primary">${rec.price}</span>
+                              <span className="text-xs font-bold text-primary">₦{rec.price}</span>
                             </div>
                             <p className="text-[10px] text-muted-foreground mb-2 line-clamp-2">{rec.reason}</p>
                             <div className="flex flex-wrap gap-1.5">

@@ -224,7 +224,7 @@ export default function DashboardWallet() {
                       {depositing ? (
                         <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
                       ) : (
-                        <><CreditCard className="w-4 h-4" /> Pay ${parseFloat(depositAmount || "0").toFixed(2)} with Paystack</>
+                        <><CreditCard className="w-4 h-4" /> Pay ₦{parseFloat(depositAmount || "0").toLocaleString()} with Paystack</>
                       )}
                     </Button>
                     <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">

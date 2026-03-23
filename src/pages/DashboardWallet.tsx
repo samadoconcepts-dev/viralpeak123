@@ -152,7 +152,7 @@ export default function DashboardWallet() {
             if (verifyData.status === "success") {
               toast({
                 title: "Payment successful! 🎉",
-                description: `$${verifyData.amount.toFixed(2)} has been added to your wallet.`,
+                description: `₦${verifyData.amount.toFixed(2)} has been added to your wallet.`,
               });
             } else {
               toast({ title: "Payment not completed", description: `Status: ${verifyData.status}`, variant: "destructive" });

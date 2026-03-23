@@ -204,7 +204,7 @@ export default function DashboardWallet() {
                       />
                     </div>
                     <div className="flex gap-2">
-                      {[10, 25, 50, 100].map((preset) => (
+                      {[500, 1000, 2000, 5000].map((preset) => (
                         <Button
                           key={preset}
                           size="sm"
@@ -212,7 +212,7 @@ export default function DashboardWallet() {
                           className="flex-1 text-xs"
                           onClick={() => setDepositAmount(String(preset))}
                         >
-                          ${preset}
+                          ₦{preset.toLocaleString()}
                         </Button>
                       ))}
                     </div>

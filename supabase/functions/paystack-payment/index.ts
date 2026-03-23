@@ -55,9 +55,9 @@ serve(async (req) => {
         },
         body: JSON.stringify({
           email: email || user.email,
-          amount, // amount in kobo/cents
+          amount, // amount in kobo
           reference,
-          currency: "USD",
+          currency: "NGN",
           callback_url: body.callback_url,
         }),
       });

@@ -97,8 +97,8 @@ export default function DashboardWallet() {
 
   const handlePaystackDeposit = async () => {
     const amount = parseFloat(depositAmount);
-    if (!user || isNaN(amount) || amount < 1) {
-      toast({ title: "Minimum deposit is $1.00", variant: "destructive" });
+    if (!user || isNaN(amount) || amount < 100) {
+      toast({ title: "Minimum deposit is ₦100", variant: "destructive" });
       return;
     }
 
@@ -114,7 +114,7 @@ export default function DashboardWallet() {
       const { data, error } = await supabase.functions.invoke("paystack-payment", {
         body: {
           action: "initialize",
-          amount: Math.round(amount * 100), // convert to kobo/cents
+          amount: Math.round(amount * 100), // convert to kobo
           email: user.email,
           callback_url: window.location.href,
         },
@@ -131,7 +131,7 @@ export default function DashboardWallet() {
         key: PAYSTACK_PUBLIC_KEY,
         email: user.email,
         amount: Math.round(amount * 100),
-        currency: "USD",
+        currency: "NGN",
         ref: data.reference,
         onClose: () => {
           setDepositing(false);
@@ -152,7 +152,7 @@ export default function DashboardWallet() {
             if (verifyData.status === "success") {
               toast({
                 title: "Payment successful! 🎉",
-                description: `$${verifyData.amount.toFixed(2)} has been added to your wallet.`,
+                description: `₦${verifyData.amount.toFixed(2)} has been added to your wallet.`,
               });
             } else {
               toast({ title: "Payment not completed", description: `Status: ${verifyData.status}`, variant: "destructive" });
@@ -181,7 +181,7 @@ export default function DashboardWallet() {
         <Card className="dash-card sm:col-span-2">
           <CardContent className="p-6">
             <p className="text-xs text-muted-foreground mb-1">Available Balance</p>
-            <p className="text-3xl font-heading font-bold text-foreground">${balance.toFixed(2)}</p>
+            <p className="text-3xl font-heading font-bold text-foreground">₦{balance.toFixed(2)}</p>
             <div className="flex gap-2 mt-4">
               <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogTrigger asChild>
@@ -193,18 +193,18 @@ export default function DashboardWallet() {
                   </DialogHeader>
                   <div className="space-y-4 mt-2">
                     <div>
-                      <label className="text-xs text-muted-foreground mb-1.5 block">Amount (USD)</label>
+                      <label className="text-xs text-muted-foreground mb-1.5 block">Amount (NGN)</label>
                       <Input
                         type="number"
-                        placeholder="50.00"
+                        placeholder="1000"
                         value={depositAmount}
                         onChange={(e) => setDepositAmount(e.target.value)}
-                        min={1}
-                        step={0.01}
+                        min={100}
+                        step={1}
                       />
                     </div>
                     <div className="flex gap-2">
-                      {[10, 25, 50, 100].map((preset) => (
+                      {[500, 1000, 2000, 5000].map((preset) => (
                         <Button
                           key={preset}
                           size="sm"
@@ -212,7 +212,7 @@ export default function DashboardWallet() {
                           className="flex-1 text-xs"
                           onClick={() => setDepositAmount(String(preset))}
                         >
-                          ${preset}
+                          ₦{preset.toLocaleString()}
                         </Button>
                       ))}
                     </div>
@@ -224,7 +224,7 @@ export default function DashboardWallet() {
                       {depositing ? (
                         <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
                       ) : (
-                        <><CreditCard className="w-4 h-4" /> Pay ${parseFloat(depositAmount || "0").toFixed(2)} with Paystack</>
+                        <><CreditCard className="w-4 h-4" /> Pay ₦{parseFloat(depositAmount || "0").toLocaleString()} with Paystack</>
                       )}
                     </Button>
                     <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
@@ -245,13 +245,13 @@ export default function DashboardWallet() {
           <Card className="dash-card">
             <CardContent className="p-4">
               <p className="text-[10px] text-muted-foreground mb-0.5">Total Deposited</p>
-              <p className="text-lg font-heading font-bold text-success">${totalDeposited.toFixed(2)}</p>
+              <p className="text-lg font-heading font-bold text-success">₦{totalDeposited.toFixed(2)}</p>
             </CardContent>
           </Card>
           <Card className="dash-card">
             <CardContent className="p-4">
               <p className="text-[10px] text-muted-foreground mb-0.5">Total Spent</p>
-              <p className="text-lg font-heading font-bold text-foreground">${totalSpent.toFixed(2)}</p>
+              <p className="text-lg font-heading font-bold text-foreground">₦{totalSpent.toFixed(2)}</p>
             </CardContent>
           </Card>
         </div>
@@ -263,9 +263,9 @@ export default function DashboardWallet() {
         <CardContent>
           <div className="grid sm:grid-cols-3 gap-3">
             {[
-              { icon: CreditCard, label: "Card Payment", desc: "Visa, Mastercard, Verve", amount: "10" },
-              { icon: Wallet, label: "Bank Transfer", desc: "Direct bank payment", amount: "25" },
-              { icon: Bitcoin, label: "USSD / Mobile", desc: "USSD, Mobile Money", amount: "50" },
+              { icon: CreditCard, label: "Card Payment", desc: "Visa, Mastercard, Verve", amount: "1000" },
+              { icon: Wallet, label: "Bank Transfer", desc: "Direct bank payment", amount: "2000" },
+              { icon: Bitcoin, label: "USSD / Mobile", desc: "USSD, Mobile Money", amount: "5000" },
             ].map((m) => (
               <button
                 key={m.label}
@@ -324,7 +324,7 @@ export default function DashboardWallet() {
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     <span className={`text-sm font-semibold ${tx.type === "deposit" ? "text-success" : "text-foreground"}`}>
-                      {tx.type === "deposit" ? "+" : "-"}${Math.abs(Number(tx.amount)).toFixed(2)}
+                      {tx.type === "deposit" ? "+" : "-"}₦{Math.abs(Number(tx.amount)).toFixed(2)}
                     </span>
                     <Badge variant="outline" className={`text-[9px] ${statusStyle[tx.status] || ""}`}>
                       {statusIcon[tx.status]} {tx.status}

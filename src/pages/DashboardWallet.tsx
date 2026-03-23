@@ -251,7 +251,7 @@ export default function DashboardWallet() {
           <Card className="dash-card">
             <CardContent className="p-4">
               <p className="text-[10px] text-muted-foreground mb-0.5">Total Spent</p>
-              <p className="text-lg font-heading font-bold text-foreground">${totalSpent.toFixed(2)}</p>
+              <p className="text-lg font-heading font-bold text-foreground">₦{totalSpent.toFixed(2)}</p>
             </CardContent>
           </Card>
         </div>

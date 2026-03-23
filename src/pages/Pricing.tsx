@@ -46,7 +46,7 @@ const plans = [
     icon: Star,
     description: "For serious creators and small agencies scaling their growth.",
     price: 29,
-    priceLabel: "$29",
+    priceLabel: "₦29",
     period: "/mo",
     highlight: true,
     badge: "Most Popular",

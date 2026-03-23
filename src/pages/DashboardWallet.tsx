@@ -193,14 +193,14 @@ export default function DashboardWallet() {
                   </DialogHeader>
                   <div className="space-y-4 mt-2">
                     <div>
-                      <label className="text-xs text-muted-foreground mb-1.5 block">Amount (USD)</label>
+                      <label className="text-xs text-muted-foreground mb-1.5 block">Amount (NGN)</label>
                       <Input
                         type="number"
-                        placeholder="50.00"
+                        placeholder="1000"
                         value={depositAmount}
                         onChange={(e) => setDepositAmount(e.target.value)}
-                        min={1}
-                        step={0.01}
+                        min={100}
+                        step={1}
                       />
                     </div>
                     <div className="flex gap-2">

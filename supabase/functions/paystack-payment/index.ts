@@ -112,7 +112,7 @@ serve(async (req) => {
       }
 
       const txStatus = psData.data.status; // "success", "failed", "abandoned"
-      const amountPaid = psData.data.amount / 100; // kobo to dollars
+      const amountPaid = psData.data.amount / 100; // kobo to naira
 
       if (txStatus === "success") {
         // Update transaction to completed

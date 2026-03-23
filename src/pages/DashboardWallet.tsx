@@ -181,7 +181,7 @@ export default function DashboardWallet() {
         <Card className="dash-card sm:col-span-2">
           <CardContent className="p-6">
             <p className="text-xs text-muted-foreground mb-1">Available Balance</p>
-            <p className="text-3xl font-heading font-bold text-foreground">${balance.toFixed(2)}</p>
+            <p className="text-3xl font-heading font-bold text-foreground">₦{balance.toFixed(2)}</p>
             <div className="flex gap-2 mt-4">
               <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogTrigger asChild>

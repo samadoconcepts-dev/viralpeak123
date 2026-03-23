@@ -74,7 +74,7 @@ serve(async (req) => {
       await supabaseClient.from("transactions").insert({
         user_id: user.id,
         type: "deposit",
-        amount: amount / 100, // convert from kobo to dollars
+        amount: amount / 100, // convert from kobo to naira
         method: "paystack",
         status: "pending",
         description: "Paystack deposit (pending)",

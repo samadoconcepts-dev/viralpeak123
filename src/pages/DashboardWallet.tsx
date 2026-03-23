@@ -263,9 +263,9 @@ export default function DashboardWallet() {
         <CardContent>
           <div className="grid sm:grid-cols-3 gap-3">
             {[
-              { icon: CreditCard, label: "Card Payment", desc: "Visa, Mastercard, Verve", amount: "10" },
-              { icon: Wallet, label: "Bank Transfer", desc: "Direct bank payment", amount: "25" },
-              { icon: Bitcoin, label: "USSD / Mobile", desc: "USSD, Mobile Money", amount: "50" },
+              { icon: CreditCard, label: "Card Payment", desc: "Visa, Mastercard, Verve", amount: "1000" },
+              { icon: Wallet, label: "Bank Transfer", desc: "Direct bank payment", amount: "2000" },
+              { icon: Bitcoin, label: "USSD / Mobile", desc: "USSD, Mobile Money", amount: "5000" },
             ].map((m) => (
               <button
                 key={m.label}

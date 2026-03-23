@@ -60,7 +60,7 @@ export default function AdminOrders() {
   const totalRevenue = orders.reduce((s, o) => s + Number(o.cost), 0);
 
   return (
-    <AdminLayout title="Orders" description={`${orders.length} orders · $${totalRevenue.toFixed(2)} revenue`}>
+    <AdminLayout title="Orders" description={`${orders.length} orders · ₦${totalRevenue.toFixed(2)} revenue`}>
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
         {/* Stat pills */}
         <div className="flex flex-wrap gap-3">

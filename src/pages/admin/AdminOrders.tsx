@@ -60,7 +60,7 @@ export default function AdminOrders() {
   const totalRevenue = orders.reduce((s, o) => s + Number(o.cost), 0);
 
   return (
-    <AdminLayout title="Orders" description={`${orders.length} orders · $${totalRevenue.toFixed(2)} revenue`}>
+    <AdminLayout title="Orders" description={`${orders.length} orders · ₦${totalRevenue.toFixed(2)} revenue`}>
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
         {/* Stat pills */}
         <div className="flex flex-wrap gap-3">
@@ -123,7 +123,7 @@ export default function AdminOrders() {
                           <a href={o.link} target="_blank" rel="noopener noreferrer" className="hover:text-primary">{o.link}</a>
                         </TableCell>
                         <TableCell className="text-sm">{o.quantity.toLocaleString()}</TableCell>
-                        <TableCell className="font-semibold text-sm">${Number(o.cost).toFixed(2)}</TableCell>
+                        <TableCell className="font-semibold text-sm">₦{Number(o.cost).toFixed(2)}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className={`text-[10px] capitalize ${statusStyles[o.status] ?? ""}`}>
                             {o.status}

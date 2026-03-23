@@ -150,7 +150,7 @@ export default function AdminServices() {
                         <TableCell className="font-medium max-w-[200px] truncate">{s.name}</TableCell>
                         <TableCell><Badge variant="outline" className="capitalize text-[10px]">{s.platform}</Badge></TableCell>
                         <TableCell className="text-sm text-muted-foreground">{s.category}</TableCell>
-                        <TableCell className="font-semibold text-sm">${Number(s.price).toFixed(2)}/{s.unit}</TableCell>
+                        <TableCell className="font-semibold text-sm">₦{Number(s.price).toFixed(2)}/{s.unit}</TableCell>
                         <TableCell>
                           <Badge variant={s.quality === "Premium" ? "default" : "secondary"} className="text-[10px]">{s.quality}</Badge>
                         </TableCell>

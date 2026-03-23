@@ -46,7 +46,7 @@ const plans = [
     icon: Star,
     description: "For serious creators and small agencies scaling their growth.",
     price: 29,
-    priceLabel: "$29",
+    priceLabel: "₦29",
     period: "/mo",
     highlight: true,
     badge: "Most Popular",
@@ -66,7 +66,7 @@ const plans = [
     icon: Users,
     description: "Built for agencies managing multiple client accounts at scale.",
     price: 99,
-    priceLabel: "$99",
+    priceLabel: "₦99",
     period: "/mo",
     highlight: false,
     features: [
@@ -104,12 +104,12 @@ const plans = [
 ];
 
 const bulkTiers = [
-  { volume: "$0 - $99", discount: "0%", label: "Standard" },
-  { volume: "$100 - $499", discount: "5%", label: "Bronze" },
-  { volume: "$500 - $1,999", discount: "10%", label: "Silver" },
-  { volume: "$2,000 - $4,999", discount: "15%", label: "Gold" },
-  { volume: "$5,000 - $9,999", discount: "25%", label: "Platinum" },
-  { volume: "$10,000+", discount: "40%", label: "Diamond" },
+  { volume: "₦0 - ₦99", discount: "0%", label: "Standard" },
+  { volume: "₦100 - ₦499", discount: "5%", label: "Bronze" },
+  { volume: "₦500 - ₦1,999", discount: "10%", label: "Silver" },
+  { volume: "₦2,000 - ₦4,999", discount: "15%", label: "Gold" },
+  { volume: "₦5,000 - ₦9,999", discount: "25%", label: "Platinum" },
+  { volume: "₦10,000+", discount: "40%", label: "Diamond" },
 ];
 
 const faqs = [
@@ -209,7 +209,7 @@ const Pricing = () => {
                   <CardContent className="flex flex-col flex-1">
                     <div className="mb-5">
                       <span className="font-heading text-3xl font-bold text-foreground">
-                        {displayPrice !== null ? `$${displayPrice}` : plan.priceLabel}
+                        {displayPrice !== null ? `₦${displayPrice}` : plan.priceLabel}
                       </span>
                       {plan.period && (
                         <span className="text-sm text-muted-foreground">{plan.period}</span>

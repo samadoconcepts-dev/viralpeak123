@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 const stats = [
   { value: "0.12s", label: "Avg. Processing" },
   { value: "72M+", label: "Orders Delivered" },
-  { value: "$0.01/K", label: "Starting Price" },
+  { value: "₦5/K", label: "Starting Price" },
   { value: "24/7", label: "Expert Support" },
 ];
 

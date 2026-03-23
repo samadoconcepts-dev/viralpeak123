@@ -124,14 +124,14 @@ export default function DashboardServices() {
                   </div>
                   <p className="text-[10px] text-muted-foreground mb-3 line-clamp-2">{s.description}</p>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-heading font-bold text-primary">${s.price}/{s.unit}</span>
+                    <span className="text-sm font-heading font-bold text-primary">₦{s.price}/{s.unit}</span>
                     <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
                       <span className="flex items-center gap-0.5"><Clock className="w-3 h-3" /> {s.speed}</span>
                       <span className="flex items-center gap-0.5"><Star className="w-3 h-3 text-primary" /> {s.rating}</span>
                     </div>
                   </div>
                   <div className="flex items-center justify-between mt-2 pt-2 border-t border-border">
-                    <span className="text-[10px] text-muted-foreground">Min: {s.min_order} — Max: {s.max_order.toLocaleString()}</span>
+                    <span className="text-[10px] text-muted-foreground">Min: {s.min_order} · Max: {s.max_order.toLocaleString()}</span>
                     <Button size="sm" variant="outline" className="h-6 text-[10px] px-2" asChild>
                       <a href="/dashboard/orders">Order</a>
                     </Button>

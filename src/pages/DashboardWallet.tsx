@@ -138,18 +138,14 @@ export default function DashboardWallet() {
           toast({ title: "Payment cancelled", description: "You closed the payment window." });
           loadTransactions();
         },
-        callback: async (response: { reference: string }) => {
+        callback: (response: { reference: string }) => {
           // Verify payment on backend
-          try {
-            const { data: verifyData, error: verifyError } = await supabase.functions.invoke("paystack-payment", {
-              body: { action: "verify", reference: response.reference },
-            });
-
+          supabase.functions.invoke("paystack-payment", {
+            body: { action: "verify", reference: response.reference },
+          }).then(({ data: verifyData, error: verifyError }) => {
             if (verifyError || verifyData?.error) {
-              throw new Error(verifyData?.error || verifyError?.message);
-            }
-
-            if (verifyData.status === "success") {
+              toast({ title: "Verification failed", description: verifyData?.error || verifyError?.message, variant: "destructive" });
+            } else if (verifyData.status === "success") {
               toast({
                 title: "Payment successful! 🎉",
                 description: `₦${verifyData.amount.toFixed(2)} has been added to your wallet.`,
@@ -157,14 +153,14 @@ export default function DashboardWallet() {
             } else {
               toast({ title: "Payment not completed", description: `Status: ${verifyData.status}`, variant: "destructive" });
             }
-          } catch (err: any) {
+          }).catch((err: any) => {
             toast({ title: "Verification failed", description: err.message, variant: "destructive" });
-          } finally {
+          }).finally(() => {
             setDepositing(false);
             setDepositAmount("");
             loadTransactions();
             refreshWallet();
-          }
+          });
         },
       });
       handler.openIframe();

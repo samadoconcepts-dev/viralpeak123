@@ -324,7 +324,7 @@ export default function DashboardWallet() {
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     <span className={`text-sm font-semibold ${tx.type === "deposit" ? "text-success" : "text-foreground"}`}>
-                      {tx.type === "deposit" ? "+" : "-"}${Math.abs(Number(tx.amount)).toFixed(2)}
+                      {tx.type === "deposit" ? "+" : "-"}₦{Math.abs(Number(tx.amount)).toFixed(2)}
                     </span>
                     <Badge variant="outline" className={`text-[9px] ${statusStyle[tx.status] || ""}`}>
                       {statusIcon[tx.status]} {tx.status}

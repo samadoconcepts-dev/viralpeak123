@@ -97,8 +97,8 @@ export default function DashboardWallet() {
 
   const handlePaystackDeposit = async () => {
     const amount = parseFloat(depositAmount);
-    if (!user || isNaN(amount) || amount < 1) {
-      toast({ title: "Minimum deposit is $1.00", variant: "destructive" });
+    if (!user || isNaN(amount) || amount < 100) {
+      toast({ title: "Minimum deposit is ₦100", variant: "destructive" });
       return;
     }
 
@@ -114,7 +114,7 @@ export default function DashboardWallet() {
       const { data, error } = await supabase.functions.invoke("paystack-payment", {
         body: {
           action: "initialize",
-          amount: Math.round(amount * 100), // convert to kobo/cents
+          amount: Math.round(amount * 100), // convert to kobo
           email: user.email,
           callback_url: window.location.href,
         },
@@ -131,7 +131,7 @@ export default function DashboardWallet() {
         key: PAYSTACK_PUBLIC_KEY,
         email: user.email,
         amount: Math.round(amount * 100),
-        currency: "USD",
+        currency: "NGN",
         ref: data.reference,
         onClose: () => {
           setDepositing(false);

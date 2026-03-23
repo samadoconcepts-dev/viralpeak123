@@ -104,12 +104,12 @@ const plans = [
 ];
 
 const bulkTiers = [
-  { volume: "$0 - $99", discount: "0%", label: "Standard" },
-  { volume: "$100 - $499", discount: "5%", label: "Bronze" },
-  { volume: "$500 - $1,999", discount: "10%", label: "Silver" },
-  { volume: "$2,000 - $4,999", discount: "15%", label: "Gold" },
-  { volume: "$5,000 - $9,999", discount: "25%", label: "Platinum" },
-  { volume: "$10,000+", discount: "40%", label: "Diamond" },
+  { volume: "₦0 - ₦99", discount: "0%", label: "Standard" },
+  { volume: "₦100 - ₦499", discount: "5%", label: "Bronze" },
+  { volume: "₦500 - ₦1,999", discount: "10%", label: "Silver" },
+  { volume: "₦2,000 - ₦4,999", discount: "15%", label: "Gold" },
+  { volume: "₦5,000 - ₦9,999", discount: "25%", label: "Platinum" },
+  { volume: "₦10,000+", discount: "40%", label: "Diamond" },
 ];
 
 const faqs = [

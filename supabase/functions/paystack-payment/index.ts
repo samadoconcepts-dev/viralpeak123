@@ -39,8 +39,8 @@ serve(async (req) => {
     if (action === "initialize") {
       // Initialize a Paystack transaction
       const { amount, email } = body;
-      if (!amount || amount < 100) {
-        return new Response(JSON.stringify({ error: "Minimum deposit is $1.00" }), {
+      if (!amount || amount < 10000) {
+        return new Response(JSON.stringify({ error: "Minimum deposit is ₦100" }), {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }

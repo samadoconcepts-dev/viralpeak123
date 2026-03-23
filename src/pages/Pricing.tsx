@@ -66,7 +66,7 @@ const plans = [
     icon: Users,
     description: "Built for agencies managing multiple client accounts at scale.",
     price: 99,
-    priceLabel: "$99",
+    priceLabel: "₦99",
     period: "/mo",
     highlight: false,
     features: [

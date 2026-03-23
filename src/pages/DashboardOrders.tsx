@@ -257,7 +257,7 @@ export default function DashboardOrders() {
                   <div className="flex items-center gap-1 mt-0.5">
                     <Wallet className="w-2.5 h-2.5 text-muted-foreground" />
                     <span className={`text-[9px] font-medium ${balance >= cost ? "text-success" : "text-destructive"}`}>
-                      Balance: ${balance.toFixed(2)}
+                      Balance: ₦{balance.toFixed(2)}
                     </span>
                   </div>
                 </div>

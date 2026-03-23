@@ -123,7 +123,7 @@ export default function AdminPricing() {
                   plans.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="font-medium">{p.name}</TableCell>
-                      <TableCell className="font-semibold">${Number(p.price).toFixed(2)}{p.period}</TableCell>
+                      <TableCell className="font-semibold">₦{Number(p.price).toFixed(2)}{p.period}</TableCell>
                       <TableCell>
                         {p.badge ? <Badge variant="default" className="text-[10px]">{p.badge}</Badge> : <span className="text-muted-foreground text-xs">—</span>}
                       </TableCell>

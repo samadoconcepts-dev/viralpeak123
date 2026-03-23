@@ -123,7 +123,7 @@ export default function AdminOrders() {
                           <a href={o.link} target="_blank" rel="noopener noreferrer" className="hover:text-primary">{o.link}</a>
                         </TableCell>
                         <TableCell className="text-sm">{o.quantity.toLocaleString()}</TableCell>
-                        <TableCell className="font-semibold text-sm">${Number(o.cost).toFixed(2)}</TableCell>
+                        <TableCell className="font-semibold text-sm">₦{Number(o.cost).toFixed(2)}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className={`text-[10px] capitalize ${statusStyles[o.status] ?? ""}`}>
                             {o.status}

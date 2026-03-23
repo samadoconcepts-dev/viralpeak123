@@ -89,7 +89,7 @@ export const NotificationsProvider = ({ children }: { children: ReactNode }) => 
           } else if (tx.type === "spend") {
             addNotification({
               title: "Order Payment",
-              message: `$${Math.abs(Number(tx.amount)).toFixed(2)} deducted for order`,
+              message: `₦${Math.abs(Number(tx.amount)).toFixed(2)} deducted for order`,
               type: "wallet",
             });
           }

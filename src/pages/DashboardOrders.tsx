@@ -397,7 +397,7 @@ export default function DashboardOrders() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs font-semibold">${Number(order.cost).toFixed(2)}</span>
+                    <span className="text-xs font-semibold">₦{Number(order.cost).toFixed(2)}</span>
                     <Badge variant="outline" className={`text-[10px] ${statusStyles[order.status] || ""}`}>
                       {order.status}
                     </Badge>

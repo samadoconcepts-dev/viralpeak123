@@ -209,7 +209,7 @@ const Pricing = () => {
                   <CardContent className="flex flex-col flex-1">
                     <div className="mb-5">
                       <span className="font-heading text-3xl font-bold text-foreground">
-                        {displayPrice !== null ? `$${displayPrice}` : plan.priceLabel}
+                        {displayPrice !== null ? `₦${displayPrice}` : plan.priceLabel}
                       </span>
                       {plan.period && (
                         <span className="text-sm text-muted-foreground">{plan.period}</span>

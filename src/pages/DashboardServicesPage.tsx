@@ -131,7 +131,7 @@ export default function DashboardServices() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between mt-2 pt-2 border-t border-border">
-                    <span className="text-[10px] text-muted-foreground">Min: {s.min_order} — Max: {s.max_order.toLocaleString()}</span>
+                    <span className="text-[10px] text-muted-foreground">Min: {s.min_order} · Max: {s.max_order.toLocaleString()}</span>
                     <Button size="sm" variant="outline" className="h-6 text-[10px] px-2" asChild>
                       <a href="/dashboard/orders">Order</a>
                     </Button>

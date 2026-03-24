@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { formatNaira } from "@/lib/utils";
 import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
 import {

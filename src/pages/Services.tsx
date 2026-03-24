@@ -321,7 +321,7 @@ const Services = () => {
 
               <div className="bg-accent/60 rounded-lg p-3 flex items-center justify-between border border-primary/10">
                 <span className="text-xs text-muted-foreground font-medium">Estimated Cost</span>
-                <span className="font-heading font-bold text-primary">${estimatedCost}</span>
+                <span className="font-heading font-bold text-primary">{formatNaira(estimatedCost)}</span>
               </div>
 
               <Button className="w-full h-10 gap-2 rounded-lg font-semibold">

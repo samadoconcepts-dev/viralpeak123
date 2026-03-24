@@ -145,7 +145,7 @@ export default function DashboardOrders() {
     if (balance < cost) {
       toast({
         title: "Insufficient balance",
-        description: `You need ₦${cost.toFixed(2)} but only have ₦${balance.toFixed(2)}. Please deposit funds first.`,
+        description: `You need ${formatNaira(cost)} but only have ${formatNaira(balance)}. Please deposit funds first.`,
         variant: "destructive",
       });
       return;

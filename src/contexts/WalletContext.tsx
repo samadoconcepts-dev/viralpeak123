@@ -47,12 +47,17 @@ export const WalletProvider = ({ children }: { children: ReactNode }) => {
         .reduce((sum: number, t: any) => sum + Number(t.amount), 0);
 
       const spent = txns
-        .filter((t: any) => t.type === "spend" && t.status === "completed")
+        .filter((t: any) => (t.type === "spend" || t.type === "withdraw") && t.status === "completed")
+        .reduce((sum: number, t: any) => sum + Math.abs(Number(t.amount)), 0);
+
+      // Also count pending withdrawals as "spent" to prevent double-spending
+      const pendingWithdrawals = txns
+        .filter((t: any) => t.type === "withdraw" && t.status === "pending")
         .reduce((sum: number, t: any) => sum + Math.abs(Number(t.amount)), 0);
 
       setTotalDeposited(deposits);
       setTotalSpent(spent);
-      setBalance(deposits - spent);
+      setBalance(deposits - spent - pendingWithdrawals);
     }
     setLoading(false);
   }, [user]);

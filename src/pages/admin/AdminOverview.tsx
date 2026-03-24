@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Users, ShoppingCart, DollarSign, TrendingUp, Package, ArrowRight, Clock, CheckCircle2, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { formatNaira } from "@/lib/utils";
 import AdminLayout from "@/components/admin/AdminLayout";
 
 interface RecentOrder {

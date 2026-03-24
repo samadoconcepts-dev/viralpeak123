@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useAdmin } from "@/hooks/use-admin";
 import { useWallet } from "@/contexts/WalletContext";
 import { useNotifications, Notification } from "@/contexts/NotificationsContext";
+import { formatNaira } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,

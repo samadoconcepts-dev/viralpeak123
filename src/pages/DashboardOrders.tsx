@@ -254,11 +254,11 @@ export default function DashboardOrders() {
               <label className="text-[10px] text-muted-foreground mb-1 block">Cost</label>
               <div className="flex items-center gap-2 flex-1">
                 <div>
-                  <span className="text-lg font-heading font-bold text-primary">₦{cost.toFixed(2)}</span>
+                  <span className="text-lg font-heading font-bold text-primary">{formatNaira(cost)}</span>
                   <div className="flex items-center gap-1 mt-0.5">
                     <Wallet className="w-2.5 h-2.5 text-muted-foreground" />
                     <span className={`text-[9px] font-medium ${balance >= cost ? "text-success" : "text-destructive"}`}>
-                      Balance: ₦{balance.toFixed(2)}
+                      Balance: {formatNaira(balance)}
                     </span>
                   </div>
                 </div>

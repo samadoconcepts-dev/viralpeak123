@@ -62,13 +62,13 @@ const riskColors: Record<string, string> = {
 };
 
 const PRICE_PER_UNIT: Record<string, number> = {
-  "Instagram Followers": 0.8,
-  "Instagram Likes": 0.3,
-  "TikTok Followers": 1.0,
-  "TikTok Views": 0.1,
-  "YouTube Subscribers": 2.5,
-  "YouTube Views": 0.5,
-  "Twitter Followers": 1.2,
+  "Instagram Followers": 1280,
+  "Instagram Likes": 480,
+  "TikTok Followers": 1600,
+  "TikTok Views": 160,
+  "YouTube Subscribers": 4000,
+  "YouTube Views": 800,
+  "Twitter Followers": 1920,
 };
 
 function detectPlatform(link: string): string {

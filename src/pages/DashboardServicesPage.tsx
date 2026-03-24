@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { formatNaira } from "@/lib/utils";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -124,7 +125,7 @@ export default function DashboardServices() {
                   </div>
                   <p className="text-[10px] text-muted-foreground mb-3 line-clamp-2">{s.description}</p>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-heading font-bold text-primary">₦{s.price}/{s.unit}</span>
+                    <span className="text-sm font-heading font-bold text-primary">{formatNaira(s.price, 0)}/{s.unit}</span>
                     <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
                       <span className="flex items-center gap-0.5"><Clock className="w-3 h-3" /> {s.speed}</span>
                       <span className="flex items-center gap-0.5"><Star className="w-3 h-3 text-primary" /> {s.rating}</span>

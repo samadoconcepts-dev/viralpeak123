@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatNaira } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,26 +64,26 @@ const platforms = [
 ];
 
 const allServices: Service[] = [
-  { id: 1, platform: "instagram", category: "Followers", name: "Instagram Followers (Real)", description: "High-quality real followers with profile pictures and posts. Gradual delivery for account safety.", price: 0.90, unit: "1K", minOrder: 100, maxOrder: 100000, speed: "0-12h", quality: "Premium", rating: 4.9 },
-  { id: 2, platform: "instagram", category: "Followers", name: "Instagram Followers (Instant)", description: "Fast delivery followers. Great for quick boosts and new accounts.", price: 0.50, unit: "1K", minOrder: 50, maxOrder: 500000, speed: "0-1h", quality: "Standard", rating: 4.5 },
-  { id: 3, platform: "instagram", category: "Likes", name: "Instagram Likes (Real)", description: "Genuine likes from active accounts. Boosts post visibility in the algorithm.", price: 0.30, unit: "1K", minOrder: 50, maxOrder: 50000, speed: "0-2h", quality: "Premium", rating: 4.8 },
-  { id: 4, platform: "instagram", category: "Views", name: "Instagram Reel Views", description: "High-retention views for Instagram Reels. Helps content go viral.", price: 0.10, unit: "1K", minOrder: 100, maxOrder: 1000000, speed: "0-30m", quality: "Premium", rating: 4.7 },
-  { id: 5, platform: "instagram", category: "Comments", name: "Instagram Custom Comments", description: "Real-looking custom comments from accounts with profile pictures.", price: 5.00, unit: "100", minOrder: 10, maxOrder: 5000, speed: "1-6h", quality: "Premium", rating: 4.6 },
-  { id: 6, platform: "youtube", category: "Subscribers", name: "YouTube Subscribers (Real)", description: "Real subscribers with watch history. No drop guarantee for 30 days.", price: 2.50, unit: "1K", minOrder: 50, maxOrder: 100000, speed: "0-24h", quality: "Premium", rating: 4.8 },
-  { id: 7, platform: "youtube", category: "Views", name: "YouTube Views (High Retention)", description: "70%+ retention views. Safe for monetization and watch hours.", price: 1.20, unit: "1K", minOrder: 500, maxOrder: 1000000, speed: "0-12h", quality: "Premium", rating: 4.9 },
-  { id: 8, platform: "youtube", category: "Likes", name: "YouTube Likes", description: "Real likes from active accounts. Helps with video ranking.", price: 0.80, unit: "1K", minOrder: 50, maxOrder: 50000, speed: "0-6h", quality: "Standard", rating: 4.5 },
-  { id: 9, platform: "youtube", category: "Watch Hours", name: "YouTube Watch Hours", description: "4000+ watch hours package for monetization eligibility.", price: 15.00, unit: "1K hrs", minOrder: 1, maxOrder: 10000, speed: "1-7d", quality: "Premium", rating: 4.7 },
-  { id: 10, platform: "tiktok", category: "Followers", name: "TikTok Followers (Real)", description: "Active TikTok followers. Helps boost your profile credibility.", price: 1.00, unit: "1K", minOrder: 100, maxOrder: 500000, speed: "0-12h", quality: "Premium", rating: 4.6 },
-  { id: 11, platform: "tiktok", category: "Views", name: "TikTok Views", description: "Fast video views delivery. Triggers the For You page algorithm.", price: 0.05, unit: "1K", minOrder: 500, maxOrder: 10000000, speed: "0-15m", quality: "Standard", rating: 4.8 },
-  { id: 12, platform: "tiktok", category: "Likes", name: "TikTok Likes", description: "Genuine likes from real TikTok accounts worldwide.", price: 0.20, unit: "1K", minOrder: 50, maxOrder: 100000, speed: "0-2h", quality: "Premium", rating: 4.7 },
-  { id: 13, platform: "tiktok", category: "Shares", name: "TikTok Shares", description: "Shares to boost virality and reach new audiences.", price: 0.60, unit: "1K", minOrder: 100, maxOrder: 50000, speed: "0-6h", quality: "Standard", rating: 4.4 },
-  { id: 14, platform: "facebook", category: "Page Likes", name: "Facebook Page Likes", description: "Real page likes from worldwide accounts. Permanent and guaranteed.", price: 1.50, unit: "1K", minOrder: 100, maxOrder: 100000, speed: "0-24h", quality: "Premium", rating: 4.5 },
-  { id: 15, platform: "facebook", category: "Post Likes", name: "Facebook Post Likes", description: "Boost any post with real likes from active accounts.", price: 0.40, unit: "1K", minOrder: 50, maxOrder: 50000, speed: "0-6h", quality: "Standard", rating: 4.6 },
-  { id: 16, platform: "twitter", category: "Followers", name: "Twitter Followers (Real)", description: "High-quality Twitter followers with bios and tweets.", price: 1.80, unit: "1K", minOrder: 100, maxOrder: 100000, speed: "0-12h", quality: "Premium", rating: 4.5 },
-  { id: 17, platform: "twitter", category: "Likes", name: "Twitter Likes", description: "Real likes for your tweets. Boosts engagement metrics.", price: 0.35, unit: "1K", minOrder: 50, maxOrder: 50000, speed: "0-3h", quality: "Standard", rating: 4.6 },
-  { id: 18, platform: "twitter", category: "Retweets", name: "Twitter Retweets", description: "Increase tweet reach with real retweets.", price: 0.70, unit: "1K", minOrder: 50, maxOrder: 20000, speed: "0-6h", quality: "Premium", rating: 4.4 },
-  { id: 19, platform: "telegram", category: "Members", name: "Telegram Channel Members", description: "Real members for your Telegram channel or group.", price: 1.20, unit: "1K", minOrder: 100, maxOrder: 200000, speed: "0-24h", quality: "Premium", rating: 4.7 },
-  { id: 20, platform: "telegram", category: "Views", name: "Telegram Post Views", description: "Boost your Telegram post views instantly.", price: 0.08, unit: "1K", minOrder: 100, maxOrder: 1000000, speed: "0-30m", quality: "Standard", rating: 4.8 },
+  { id: 1, platform: "instagram", category: "Followers", name: "Instagram Followers (Real)", description: "High-quality real followers with profile pictures and posts. Gradual delivery for account safety.", price: 1440, unit: "1K", minOrder: 100, maxOrder: 100000, speed: "0-12h", quality: "Premium", rating: 4.9 },
+  { id: 2, platform: "instagram", category: "Followers", name: "Instagram Followers (Instant)", description: "Fast delivery followers. Great for quick boosts and new accounts.", price: 800, unit: "1K", minOrder: 50, maxOrder: 500000, speed: "0-1h", quality: "Standard", rating: 4.5 },
+  { id: 3, platform: "instagram", category: "Likes", name: "Instagram Likes (Real)", description: "Genuine likes from active accounts. Boosts post visibility in the algorithm.", price: 480, unit: "1K", minOrder: 50, maxOrder: 50000, speed: "0-2h", quality: "Premium", rating: 4.8 },
+  { id: 4, platform: "instagram", category: "Views", name: "Instagram Reel Views", description: "High-retention views for Instagram Reels. Helps content go viral.", price: 160, unit: "1K", minOrder: 100, maxOrder: 1000000, speed: "0-30m", quality: "Premium", rating: 4.7 },
+  { id: 5, platform: "instagram", category: "Comments", name: "Instagram Custom Comments", description: "Real-looking custom comments from accounts with profile pictures.", price: 8000, unit: "100", minOrder: 10, maxOrder: 5000, speed: "1-6h", quality: "Premium", rating: 4.6 },
+  { id: 6, platform: "youtube", category: "Subscribers", name: "YouTube Subscribers (Real)", description: "Real subscribers with watch history. No drop guarantee for 30 days.", price: 4000, unit: "1K", minOrder: 50, maxOrder: 100000, speed: "0-24h", quality: "Premium", rating: 4.8 },
+  { id: 7, platform: "youtube", category: "Views", name: "YouTube Views (High Retention)", description: "70%+ retention views. Safe for monetization and watch hours.", price: 1920, unit: "1K", minOrder: 500, maxOrder: 1000000, speed: "0-12h", quality: "Premium", rating: 4.9 },
+  { id: 8, platform: "youtube", category: "Likes", name: "YouTube Likes", description: "Real likes from active accounts. Helps with video ranking.", price: 1280, unit: "1K", minOrder: 50, maxOrder: 50000, speed: "0-6h", quality: "Standard", rating: 4.5 },
+  { id: 9, platform: "youtube", category: "Watch Hours", name: "YouTube Watch Hours", description: "4000+ watch hours package for monetization eligibility.", price: 24000, unit: "1K hrs", minOrder: 1, maxOrder: 10000, speed: "1-7d", quality: "Premium", rating: 4.7 },
+  { id: 10, platform: "tiktok", category: "Followers", name: "TikTok Followers (Real)", description: "Active TikTok followers. Helps boost your profile credibility.", price: 1600, unit: "1K", minOrder: 100, maxOrder: 500000, speed: "0-12h", quality: "Premium", rating: 4.6 },
+  { id: 11, platform: "tiktok", category: "Views", name: "TikTok Views", description: "Fast video views delivery. Triggers the For You page algorithm.", price: 80, unit: "1K", minOrder: 500, maxOrder: 10000000, speed: "0-15m", quality: "Standard", rating: 4.8 },
+  { id: 12, platform: "tiktok", category: "Likes", name: "TikTok Likes", description: "Genuine likes from real TikTok accounts worldwide.", price: 320, unit: "1K", minOrder: 50, maxOrder: 100000, speed: "0-2h", quality: "Premium", rating: 4.7 },
+  { id: 13, platform: "tiktok", category: "Shares", name: "TikTok Shares", description: "Shares to boost virality and reach new audiences.", price: 960, unit: "1K", minOrder: 100, maxOrder: 50000, speed: "0-6h", quality: "Standard", rating: 4.4 },
+  { id: 14, platform: "facebook", category: "Page Likes", name: "Facebook Page Likes", description: "Real page likes from worldwide accounts. Permanent and guaranteed.", price: 2400, unit: "1K", minOrder: 100, maxOrder: 100000, speed: "0-24h", quality: "Premium", rating: 4.5 },
+  { id: 15, platform: "facebook", category: "Post Likes", name: "Facebook Post Likes", description: "Boost any post with real likes from active accounts.", price: 640, unit: "1K", minOrder: 50, maxOrder: 50000, speed: "0-6h", quality: "Standard", rating: 4.6 },
+  { id: 16, platform: "twitter", category: "Followers", name: "Twitter Followers (Real)", description: "High-quality Twitter followers with bios and tweets.", price: 2880, unit: "1K", minOrder: 100, maxOrder: 100000, speed: "0-12h", quality: "Premium", rating: 4.5 },
+  { id: 17, platform: "twitter", category: "Likes", name: "Twitter Likes", description: "Real likes for your tweets. Boosts engagement metrics.", price: 560, unit: "1K", minOrder: 50, maxOrder: 50000, speed: "0-3h", quality: "Standard", rating: 4.6 },
+  { id: 18, platform: "twitter", category: "Retweets", name: "Twitter Retweets", description: "Increase tweet reach with real retweets.", price: 1120, unit: "1K", minOrder: 50, maxOrder: 20000, speed: "0-6h", quality: "Premium", rating: 4.4 },
+  { id: 19, platform: "telegram", category: "Members", name: "Telegram Channel Members", description: "Real members for your Telegram channel or group.", price: 1920, unit: "1K", minOrder: 100, maxOrder: 200000, speed: "0-24h", quality: "Premium", rating: 4.7 },
+  { id: 20, platform: "telegram", category: "Views", name: "Telegram Post Views", description: "Boost your Telegram post views instantly.", price: 128, unit: "1K", minOrder: 100, maxOrder: 1000000, speed: "0-30m", quality: "Standard", rating: 4.8 },
 ];
 
 const qualityColor: Record<string, string> = {
@@ -249,7 +250,7 @@ const Services = () => {
                         </div>
                       </div>
                       <span className="font-heading font-bold text-sm text-primary">
-                        ${s.price.toFixed(2)}<span className="text-xs font-normal text-muted-foreground">/{s.unit}</span>
+                        {formatNaira(s.price, 0)}<span className="text-xs font-normal text-muted-foreground">/{s.unit}</span>
                       </span>
                     </div>
                   </CardContent>
@@ -288,7 +289,7 @@ const Services = () => {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-foreground truncate">{selectedService.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    ${selectedService.price.toFixed(2)} / {selectedService.unit} · {selectedService.speed}
+                    ${formatNaira(selectedService.price, 0)} / ${selectedService.unit} · ${selectedService.speed}
                   </p>
                 </div>
               </div>
@@ -320,7 +321,7 @@ const Services = () => {
 
               <div className="bg-accent/60 rounded-lg p-3 flex items-center justify-between border border-primary/10">
                 <span className="text-xs text-muted-foreground font-medium">Estimated Cost</span>
-                <span className="font-heading font-bold text-primary">${estimatedCost}</span>
+                <span className="font-heading font-bold text-primary">{formatNaira(estimatedCost)}</span>
               </div>
 
               <Button className="w-full h-10 gap-2 rounded-lg font-semibold">

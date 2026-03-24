@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { formatNaira } from "@/lib/utils";
 import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
 import {
@@ -45,8 +46,8 @@ const plans = [
     name: "Pro",
     icon: Star,
     description: "For serious creators and small agencies scaling their growth.",
-    price: 29,
-    priceLabel: "₦29",
+    price: 45000,
+    priceLabel: "₦45,000",
     period: "/mo",
     highlight: true,
     badge: "Most Popular",
@@ -65,8 +66,8 @@ const plans = [
     name: "Agency",
     icon: Users,
     description: "Built for agencies managing multiple client accounts at scale.",
-    price: 99,
-    priceLabel: "₦99",
+    price: 150000,
+    priceLabel: "₦150,000",
     period: "/mo",
     highlight: false,
     features: [
@@ -104,12 +105,12 @@ const plans = [
 ];
 
 const bulkTiers = [
-  { volume: "₦0 - ₦99", discount: "0%", label: "Standard" },
-  { volume: "₦100 - ₦499", discount: "5%", label: "Bronze" },
-  { volume: "₦500 - ₦1,999", discount: "10%", label: "Silver" },
-  { volume: "₦2,000 - ₦4,999", discount: "15%", label: "Gold" },
-  { volume: "₦5,000 - ₦9,999", discount: "25%", label: "Platinum" },
-  { volume: "₦10,000+", discount: "40%", label: "Diamond" },
+  { volume: "₦0 - ₦149,999", discount: "0%", label: "Standard" },
+  { volume: "₦150K - ₦749K", discount: "5%", label: "Bronze" },
+  { volume: "₦750K - ₦2.9M", discount: "10%", label: "Silver" },
+  { volume: "₦3M - ₦7.4M", discount: "15%", label: "Gold" },
+  { volume: "₦7.5M - ₦14.9M", discount: "25%", label: "Platinum" },
+  { volume: "₦15M+", discount: "40%", label: "Diamond" },
 ];
 
 const faqs = [
@@ -209,7 +210,7 @@ const Pricing = () => {
                   <CardContent className="flex flex-col flex-1">
                     <div className="mb-5">
                       <span className="font-heading text-3xl font-bold text-foreground">
-                        {displayPrice !== null ? `₦${displayPrice}` : plan.priceLabel}
+                        {displayPrice !== null ? formatNaira(displayPrice, 0) : plan.priceLabel}
                       </span>
                       {plan.period && (
                         <span className="text-sm text-muted-foreground">{plan.period}</span>
@@ -290,8 +291,8 @@ const Pricing = () => {
                 <div className="text-center sm:text-left">
                   <p className="text-sm font-semibold text-foreground mb-0.5">Example: Agency + Gold Tier</p>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Agency plan (20% off) + ₦3,000/month spend (Gold = 15% off) = <span className="font-bold text-primary">35% total savings</span>. 
-                    A ₦100 service costs just ₦65 instead.
+                    Agency plan (20% off) + ₦4M/month spend (Gold = 15% off) = <span className="font-bold text-primary">35% total savings</span>. 
+                    A ₦10,000 service costs just ₦6,500 instead.
                   </p>
                 </div>
               </CardContent>

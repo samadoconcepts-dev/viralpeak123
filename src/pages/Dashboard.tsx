@@ -17,6 +17,7 @@ import {
   CheckCircle,
   Clock,
 } from "lucide-react";
+import { formatNaira } from "@/lib/utils";
 import { motion } from "framer-motion";
 import {
   AreaChart,

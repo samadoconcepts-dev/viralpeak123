@@ -250,7 +250,7 @@ const Services = () => {
                         </div>
                       </div>
                       <span className="font-heading font-bold text-sm text-primary">
-                        ${s.price.toFixed(2)}<span className="text-xs font-normal text-muted-foreground">/{s.unit}</span>
+                        {formatNaira(s.price, 0)}<span className="text-xs font-normal text-muted-foreground">/{s.unit}</span>
                       </span>
                     </div>
                   </CardContent>

@@ -291,7 +291,7 @@ const Pricing = () => {
                   <p className="text-sm font-semibold text-foreground mb-0.5">Example: Agency + Gold Tier</p>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     Agency plan (20% off) + $3,000/month spend (Gold = 15% off) = <span className="font-bold text-primary">35% total savings</span>. 
-                    A $100 service costs just $65 instead.
+                    A ₦100 service costs just ₦65 instead.
                   </p>
                 </div>
               </CardContent>

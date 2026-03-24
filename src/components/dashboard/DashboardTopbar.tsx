@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useAdmin } from "@/hooks/use-admin";
 import { useWallet } from "@/contexts/WalletContext";
 import { useNotifications, Notification } from "@/contexts/NotificationsContext";
+import { formatNaira } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,7 +53,7 @@ export default function DashboardTopbar({ title }: DashboardTopbarProps) {
         {/* Wallet balance */}
         <a href="/dashboard/wallet" className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-muted border border-border hover:border-primary/30 transition-colors">
           <Wallet className="w-3.5 h-3.5 text-primary" />
-          <span className="text-xs font-semibold text-foreground">₦{balance.toFixed(2)}</span>
+          <span className="text-xs font-semibold text-foreground">{formatNaira(balance)}</span>
         </a>
 
         {/* Notifications */}

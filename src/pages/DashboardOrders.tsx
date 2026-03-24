@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown, Loader2, AlertTriangle, CheckCircle2, Wallet } from "lucide-react";
+import { formatNaira } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -144,7 +145,7 @@ export default function DashboardOrders() {
     if (balance < cost) {
       toast({
         title: "Insufficient balance",
-        description: `You need ₦${cost.toFixed(2)} but only have ₦${balance.toFixed(2)}. Please deposit funds first.`,
+        description: `You need ${formatNaira(cost)} but only have ${formatNaira(balance)}. Please deposit funds first.`,
         variant: "destructive",
       });
       return;
@@ -181,7 +182,7 @@ export default function DashboardOrders() {
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } else {
-      toast({ title: "Order placed!", description: `₦${cost.toFixed(2)} deducted from wallet.` });
+      toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
       setLink("");
       setQuantity(1000);
       setAiData(null);
@@ -253,11 +254,11 @@ export default function DashboardOrders() {
               <label className="text-[10px] text-muted-foreground mb-1 block">Cost</label>
               <div className="flex items-center gap-2 flex-1">
                 <div>
-                  <span className="text-lg font-heading font-bold text-primary">₦{cost.toFixed(2)}</span>
+                  <span className="text-lg font-heading font-bold text-primary">{formatNaira(cost)}</span>
                   <div className="flex items-center gap-1 mt-0.5">
                     <Wallet className="w-2.5 h-2.5 text-muted-foreground" />
                     <span className={`text-[9px] font-medium ${balance >= cost ? "text-success" : "text-destructive"}`}>
-                      Balance: ₦{balance.toFixed(2)}
+                      Balance: {formatNaira(balance)}
                     </span>
                   </div>
                 </div>
@@ -323,7 +324,7 @@ export default function DashboardOrders() {
                           >
                             <div className="flex items-center justify-between mb-1.5">
                               <span className="text-xs font-semibold truncate">{rec.service}</span>
-                              <span className="text-xs font-bold text-primary">₦{rec.price}</span>
+                              <span className="text-xs font-bold text-primary">{formatNaira(rec.price)}</span>
                             </div>
                             <p className="text-[10px] text-muted-foreground mb-2 line-clamp-2">{rec.reason}</p>
                             <div className="flex flex-wrap gap-1.5">
@@ -397,7 +398,7 @@ export default function DashboardOrders() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs font-semibold">₦{Number(order.cost).toFixed(2)}</span>
+                    <span className="text-xs font-semibold">{formatNaira(order.cost)}</span>
                     <Badge variant="outline" className={`text-[10px] ${statusStyles[order.status] || ""}`}>
                       {order.status}
                     </Badge>

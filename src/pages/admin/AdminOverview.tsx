@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Users, ShoppingCart, DollarSign, TrendingUp, Package, ArrowRight, Clock, CheckCircle2, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { formatNaira } from "@/lib/utils";
 import AdminLayout from "@/components/admin/AdminLayout";
 
 interface RecentOrder {
@@ -53,7 +54,7 @@ export default function AdminOverview() {
   const statCards = [
     { label: "Total Users", value: stats.users.toLocaleString(), icon: Users, color: "text-cyan-400", bg: "bg-cyan-400/10", glow: "shadow-cyan-500/5" },
     { label: "Total Orders", value: stats.orders.toLocaleString(), icon: ShoppingCart, color: "text-emerald-400", bg: "bg-emerald-400/10", glow: "shadow-emerald-500/5" },
-    { label: "Revenue", value: `₦${stats.revenue.toFixed(2)}`, icon: DollarSign, color: "text-amber-400", bg: "bg-amber-400/10", glow: "shadow-amber-500/5" },
+    { label: "Revenue", value: formatNaira(stats.revenue), icon: DollarSign, color: "text-amber-400", bg: "bg-amber-400/10", glow: "shadow-amber-500/5" },
     { label: "Pending Orders", value: stats.pending.toLocaleString(), icon: Clock, color: "text-orange-400", bg: "bg-orange-400/10", glow: "shadow-orange-500/5" },
     { label: "Active Services", value: stats.services.toLocaleString(), icon: Package, color: "text-violet-400", bg: "bg-violet-400/10", glow: "shadow-violet-500/5" },
     { label: "Growth", value: "+12%", icon: TrendingUp, color: "text-teal-400", bg: "bg-teal-400/10", glow: "shadow-teal-500/5" },
@@ -113,7 +114,7 @@ export default function AdminOverview() {
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="text-sm font-semibold text-white">${Number(o.cost).toFixed(2)}</p>
+                          <p className="text-sm font-semibold text-white">{formatNaira(o.cost)}</p>
                           <Badge variant="outline" className="text-[9px] capitalize border-white/10 text-slate-400">{o.status}</Badge>
                         </div>
                       </div>

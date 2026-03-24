@@ -17,6 +17,7 @@ import {
   CheckCircle,
   Clock,
 } from "lucide-react";
+import { formatNaira } from "@/lib/utils";
 import { motion } from "framer-motion";
 import {
   AreaChart,
@@ -91,8 +92,8 @@ export default function Dashboard() {
   const stats = [
     { label: "Total Orders", value: totalOrders.toString(), icon: ShoppingCart, change: "+12%", up: true },
     { label: "Active Orders", value: activeOrders.toString(), icon: Clock, change: activeOrders > 0 ? "In progress" : "None", up: true },
-    { label: "Spent Today", value: `₦${totalSpent.toFixed(2)}`, icon: DollarSign, change: "+8%", up: true },
-    { label: "Wallet Balance", value: `₦${balance.toFixed(2)}`, icon: Wallet, change: "Top up", up: false },
+    { label: "Spent Today", value: formatNaira(totalSpent), icon: DollarSign, change: "+8%", up: true },
+    { label: "Wallet Balance", value: formatNaira(balance), icon: Wallet, change: "Top up", up: false },
   ];
 
   return (
@@ -237,7 +238,7 @@ export default function Dashboard() {
                     <p className="text-[10px] text-muted-foreground">{order.platform} · {order.quantity} units</p>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs font-semibold">${Number(order.cost).toFixed(2)}</span>
+                    <span className="text-xs font-semibold">{formatNaira(order.cost)}</span>
                     <Badge variant="outline" className={`text-[10px] ${statusStyles[order.status] || ""}`}>
                       {order.status}
                     </Badge>

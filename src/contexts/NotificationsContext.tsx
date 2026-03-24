@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { formatNaira } from "@/lib/utils";
 
 export interface Notification {
   id: string;
@@ -83,13 +84,13 @@ export const NotificationsProvider = ({ children }: { children: ReactNode }) => 
           if (tx.type === "deposit") {
             addNotification({
               title: "Deposit Received",
-              message: `₦${Number(tx.amount).toFixed(2)} added via ${tx.method}`,
+              message: `${formatNaira(tx.amount)} added via ${tx.method}`,
               type: "wallet",
             });
           } else if (tx.type === "spend") {
             addNotification({
               title: "Order Payment",
-              message: `₦${Math.abs(Number(tx.amount)).toFixed(2)} deducted for order`,
+              message: `${formatNaira(Math.abs(Number(tx.amount)))} deducted for order`,
               type: "wallet",
             });
           }

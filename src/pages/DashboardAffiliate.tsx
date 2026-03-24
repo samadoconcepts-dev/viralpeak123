@@ -1,20 +1,51 @@
+import { useEffect, useState, useCallback } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Copy, DollarSign, TrendingUp } from "lucide-react";
+import { Users, Copy, DollarSign, TrendingUp, Share2, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { formatNaira } from "@/lib/utils";
 
 export default function DashboardAffiliate() {
+  const { user } = useAuth();
   const { toast } = useToast();
-  const refLink = "https://viralpeak.com/ref/your-code";
+  const [referralCount, setReferralCount] = useState(0);
+  const [earnings, setEarnings] = useState(0);
+
+  // Generate a unique referral code from user ID
+  const refCode = user?.id?.slice(0, 8) || "loading";
+  const refLink = `${window.location.origin}/auth?ref=${refCode}`;
+
+  const copyLink = () => {
+    navigator.clipboard.writeText(refLink);
+    toast({ title: "Copied!", description: "Referral link copied to clipboard" });
+  };
+
+  const shareLink = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "Join ViralPeak",
+          text: "Grow your social media presence with ViralPeak! Use my referral link:",
+          url: refLink,
+        });
+      } catch {
+        copyLink();
+      }
+    } else {
+      copyLink();
+    }
+  };
 
   return (
     <DashboardLayout title="Affiliate">
       <div className="grid sm:grid-cols-3 gap-4 mb-6">
         {[
-          { label: "Referrals", value: "0", icon: Users },
-          { label: "Earnings", value: "$0.00", icon: DollarSign },
+          { label: "Referrals", value: referralCount.toString(), icon: Users },
+          { label: "Earnings", value: formatNaira(earnings), icon: DollarSign },
           { label: "Commission Rate", value: "10%", icon: TrendingUp },
         ].map((s) => (
           <Card key={s.label} className="dash-card">
@@ -33,14 +64,17 @@ export default function DashboardAffiliate() {
         <CardHeader><CardTitle className="text-sm">Your Referral Link</CardTitle></CardHeader>
         <CardContent>
           <div className="flex gap-2">
-            <Input value={refLink} readOnly className="text-xs" />
-            <Button size="sm" variant="outline" className="gap-1.5 shrink-0" onClick={() => {
-              navigator.clipboard.writeText(refLink);
-              toast({ title: "Copied!", description: "Referral link copied to clipboard" });
-            }}>
+            <Input value={refLink} readOnly className="text-xs font-mono" />
+            <Button size="sm" variant="outline" className="gap-1.5 shrink-0" onClick={copyLink}>
               <Copy className="w-3.5 h-3.5" /> Copy
             </Button>
+            <Button size="sm" variant="outline" className="gap-1.5 shrink-0" onClick={shareLink}>
+              <Share2 className="w-3.5 h-3.5" /> Share
+            </Button>
           </div>
+          <p className="text-[10px] text-muted-foreground mt-2">
+            Share this link with friends. You earn 10% commission on their first deposit.
+          </p>
         </CardContent>
       </Card>
 

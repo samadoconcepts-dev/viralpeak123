@@ -4,11 +4,13 @@ import { useWallet } from "@/contexts/WalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Wallet, ArrowDownLeft, ArrowUpRight, CreditCard, Bitcoin, Clock, CheckCircle2, XCircle, Shield, Loader2 } from "lucide-react";
+import { Wallet, ArrowDownLeft, ArrowUpRight, CreditCard, Bitcoin, Clock, CheckCircle2, XCircle, Shield, Loader2, Banknote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { formatNaira } from "@/lib/utils";
 import { motion } from "framer-motion";
 import {
   Dialog,
@@ -43,7 +45,6 @@ const statusStyle: Record<string, string> = {
   failed: "text-destructive bg-destructive/10 border-destructive/20",
 };
 
-// Load Paystack inline script
 function usePaystackScript() {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -69,6 +70,12 @@ export default function DashboardWallet() {
   const [depositAmount, setDepositAmount] = useState("");
   const [depositing, setDepositing] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [withdrawBank, setWithdrawBank] = useState("");
+  const [withdrawAccount, setWithdrawAccount] = useState("");
+  const [withdrawNote, setWithdrawNote] = useState("");
+  const [withdrawing, setWithdrawing] = useState(false);
   const paystackLoaded = usePaystackScript();
 
   const loadTransactions = useCallback(async () => {
@@ -83,7 +90,6 @@ export default function DashboardWallet() {
 
   useEffect(() => { loadTransactions(); }, [loadTransactions]);
 
-  // Realtime refresh for transactions list
   useEffect(() => {
     if (!user) return;
     const channel = supabase
@@ -101,32 +107,24 @@ export default function DashboardWallet() {
       toast({ title: "Minimum deposit is ₦100", variant: "destructive" });
       return;
     }
-
     if (!paystackLoaded) {
       toast({ title: "Payment system loading, please wait...", variant: "destructive" });
       return;
     }
-
     setDepositing(true);
-
     try {
-      // Initialize transaction on backend
       const { data, error } = await supabase.functions.invoke("paystack-payment", {
         body: {
           action: "initialize",
-          amount: Math.round(amount * 100), // convert to kobo
+          amount: Math.round(amount * 100),
           email: user.email,
           callback_url: window.location.href,
         },
       });
-
       if (error || data?.error) {
         throw new Error(data?.error || error?.message || "Failed to initialize payment");
       }
-
       setDialogOpen(false);
-
-      // Open Paystack inline popup
       const handler = (window as any).PaystackPop.setup({
         key: PAYSTACK_PUBLIC_KEY,
         email: user.email,
@@ -139,7 +137,6 @@ export default function DashboardWallet() {
           loadTransactions();
         },
         callback: (response: { reference: string }) => {
-          // Verify payment on backend
           supabase.functions.invoke("paystack-payment", {
             body: { action: "verify", reference: response.reference },
           }).then(({ data: verifyData, error: verifyError }) => {
@@ -148,7 +145,7 @@ export default function DashboardWallet() {
             } else if (verifyData.status === "success") {
               toast({
                 title: "Payment successful! 🎉",
-                description: `₦${verifyData.amount.toFixed(2)} has been added to your wallet.`,
+                description: `${formatNaira(verifyData.amount)} has been added to your wallet.`,
               });
             } else {
               toast({ title: "Payment not completed", description: `Status: ${verifyData.status}`, variant: "destructive" });
@@ -170,6 +167,47 @@ export default function DashboardWallet() {
     }
   };
 
+  const handleWithdraw = async () => {
+    const amount = parseFloat(withdrawAmount);
+    if (!user || isNaN(amount) || amount < 500) {
+      toast({ title: "Minimum withdrawal is ₦500", variant: "destructive" });
+      return;
+    }
+    if (amount > balance) {
+      toast({ title: "Insufficient balance", variant: "destructive" });
+      return;
+    }
+    if (!withdrawBank.trim() || !withdrawAccount.trim()) {
+      toast({ title: "Please enter bank name and account number", variant: "destructive" });
+      return;
+    }
+    setWithdrawing(true);
+    try {
+      const { error } = await (supabase as any).from("transactions").insert({
+        user_id: user.id,
+        type: "withdraw",
+        amount: -amount,
+        method: "bank_transfer",
+        status: "pending",
+        description: `Withdrawal to ${withdrawBank} (${withdrawAccount})${withdrawNote ? ` - ${withdrawNote}` : ""}`,
+        reference: `WD-${Date.now()}`,
+      });
+      if (error) throw error;
+      toast({ title: "Withdrawal request submitted", description: `${formatNaira(amount)} will be sent to your account within 24 hours.` });
+      setWithdrawOpen(false);
+      setWithdrawAmount("");
+      setWithdrawBank("");
+      setWithdrawAccount("");
+      setWithdrawNote("");
+      loadTransactions();
+      refreshWallet();
+    } catch (err: any) {
+      toast({ title: "Withdrawal failed", description: err.message, variant: "destructive" });
+    } finally {
+      setWithdrawing(false);
+    }
+  };
+
   return (
     <DashboardLayout title="Wallet">
       {/* Balance Cards */}
@@ -177,7 +215,7 @@ export default function DashboardWallet() {
         <Card className="dash-card sm:col-span-2">
           <CardContent className="p-6">
             <p className="text-xs text-muted-foreground mb-1">Available Balance</p>
-            <p className="text-3xl font-heading font-bold text-foreground">₦{balance.toFixed(2)}</p>
+            <p className="text-3xl font-heading font-bold text-foreground">{formatNaira(balance)}</p>
             <div className="flex gap-2 mt-4">
               <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogTrigger asChild>
@@ -208,7 +246,7 @@ export default function DashboardWallet() {
                           className="flex-1 text-xs"
                           onClick={() => setDepositAmount(String(preset))}
                         >
-                          ₦{preset.toLocaleString()}
+                          {formatNaira(preset, 0)}
                         </Button>
                       ))}
                     </div>
@@ -220,7 +258,7 @@ export default function DashboardWallet() {
                       {depositing ? (
                         <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
                       ) : (
-                        <><CreditCard className="w-4 h-4" /> Pay ₦{parseFloat(depositAmount || "0").toLocaleString()} with Paystack</>
+                        <><CreditCard className="w-4 h-4" /> Pay {formatNaira(parseFloat(depositAmount || "0"), 0)} with Paystack</>
                       )}
                     </Button>
                     <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
@@ -230,9 +268,73 @@ export default function DashboardWallet() {
                   </div>
                 </DialogContent>
               </Dialog>
-              <Button size="sm" variant="outline" className="gap-1.5" disabled>
-                <ArrowUpRight className="w-3.5 h-3.5" /> Withdraw
-              </Button>
+
+              <Dialog open={withdrawOpen} onOpenChange={setWithdrawOpen}>
+                <DialogTrigger asChild>
+                  <Button size="sm" variant="outline" className="gap-1.5">
+                    <ArrowUpRight className="w-3.5 h-3.5" /> Withdraw
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle className="font-heading">Withdraw Funds</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 mt-2">
+                    <p className="text-xs text-muted-foreground">Available: <span className="font-semibold text-foreground">{formatNaira(balance)}</span></p>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1.5 block">Amount (NGN)</label>
+                      <Input
+                        type="number"
+                        placeholder="1000"
+                        value={withdrawAmount}
+                        onChange={(e) => setWithdrawAmount(e.target.value)}
+                        min={500}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1.5 block">Bank Name</label>
+                      <Input
+                        placeholder="e.g. GTBank, Access Bank"
+                        value={withdrawBank}
+                        onChange={(e) => setWithdrawBank(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1.5 block">Account Number</label>
+                      <Input
+                        placeholder="0123456789"
+                        value={withdrawAccount}
+                        onChange={(e) => setWithdrawAccount(e.target.value)}
+                        maxLength={10}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1.5 block">Note (optional)</label>
+                      <Textarea
+                        placeholder="Account name or additional info"
+                        value={withdrawNote}
+                        onChange={(e) => setWithdrawNote(e.target.value)}
+                        rows={2}
+                      />
+                    </div>
+                    <Button
+                      onClick={handleWithdraw}
+                      disabled={withdrawing}
+                      className="w-full gap-2"
+                      variant="outline"
+                    >
+                      {withdrawing ? (
+                        <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
+                      ) : (
+                        <><Banknote className="w-4 h-4" /> Request Withdrawal</>
+                      )}
+                    </Button>
+                    <p className="text-[10px] text-muted-foreground text-center">
+                      Minimum ₦500 · Processed within 24 hours · Bank transfer only
+                    </p>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
           </CardContent>
         </Card>
@@ -241,13 +343,13 @@ export default function DashboardWallet() {
           <Card className="dash-card">
             <CardContent className="p-4">
               <p className="text-[10px] text-muted-foreground mb-0.5">Total Deposited</p>
-              <p className="text-lg font-heading font-bold text-success">₦{totalDeposited.toFixed(2)}</p>
+              <p className="text-lg font-heading font-bold text-success">{formatNaira(totalDeposited)}</p>
             </CardContent>
           </Card>
           <Card className="dash-card">
             <CardContent className="p-4">
               <p className="text-[10px] text-muted-foreground mb-0.5">Total Spent</p>
-              <p className="text-lg font-heading font-bold text-foreground">₦{totalSpent.toFixed(2)}</p>
+              <p className="text-lg font-heading font-bold text-foreground">{formatNaira(totalSpent)}</p>
             </CardContent>
           </Card>
         </div>
@@ -295,39 +397,38 @@ export default function DashboardWallet() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: i * 0.03 }}
-                  className="flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
+                  className="flex items-center justify-between p-3 sm:p-4 hover:bg-muted/30 transition-colors gap-2"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                     <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0">
                       {tx.type === "deposit" ? (
                         <ArrowDownLeft className="w-3.5 h-3.5 text-success" />
+                      ) : tx.type === "withdraw" ? (
+                        <Banknote className="w-3.5 h-3.5 text-warning" />
                       ) : (
                         <ArrowUpRight className="w-3.5 h-3.5 text-destructive" />
                       )}
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="text-xs font-medium truncate">{tx.description}</p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-[10px] text-muted-foreground capitalize">{tx.method}</span>
-                        {tx.reference && (
-                          <>
-                            <span className="text-[10px] text-muted-foreground">·</span>
-                            <span className="text-[10px] text-muted-foreground font-mono">{tx.reference}</span>
-                          </>
-                        )}
-                      </div>
+                      <p className="text-[10px] text-muted-foreground truncate">
+                        <span className="capitalize">{tx.method}</span>
+                        {tx.reference && <> · <span className="font-mono">{tx.reference}</span></>}
+                      </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex flex-col items-end gap-1 shrink-0">
                     <span className={`text-sm font-semibold ${tx.type === "deposit" ? "text-success" : "text-foreground"}`}>
-                      {tx.type === "deposit" ? "+" : "-"}₦{Math.abs(Number(tx.amount)).toFixed(2)}
+                      {tx.type === "deposit" ? "+" : "-"}{formatNaira(Math.abs(Number(tx.amount)))}
                     </span>
-                    <Badge variant="outline" className={`text-[9px] ${statusStyle[tx.status] || ""}`}>
-                      {statusIcon[tx.status]} {tx.status}
-                    </Badge>
-                    <span className="text-[10px] text-muted-foreground hidden sm:block">
-                      {new Date(tx.created_at).toLocaleDateString()}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline" className={`text-[9px] px-1.5 ${statusStyle[tx.status] || ""}`}>
+                        {statusIcon[tx.status]} {tx.status}
+                      </Badge>
+                      <span className="text-[10px] text-muted-foreground hidden sm:block">
+                        {new Date(tx.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
                   </div>
                 </motion.div>
               ))}

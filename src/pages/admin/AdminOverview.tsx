@@ -114,7 +114,7 @@ export default function AdminOverview() {
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="text-sm font-semibold text-white">${Number(o.cost).toFixed(2)}</p>
+                          <p className="text-sm font-semibold text-white">{formatNaira(o.cost)}</p>
                           <Badge variant="outline" className="text-[9px] capitalize border-white/10 text-slate-400">{o.status}</Badge>
                         </div>
                       </div>

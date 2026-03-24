@@ -182,7 +182,7 @@ export default function DashboardOrders() {
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } else {
-      toast({ title: "Order placed!", description: `₦${cost.toFixed(2)} deducted from wallet.` });
+      toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
       setLink("");
       setQuantity(1000);
       setAiData(null);

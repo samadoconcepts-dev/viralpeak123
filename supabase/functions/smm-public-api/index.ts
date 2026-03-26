@@ -1,0 +1,212 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-api-key, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const supabase = createClient(supabaseUrl, serviceKey);
+
+  try {
+    // Auth via API key header
+    const apiKeyHeader = req.headers.get("x-api-key") || req.headers.get("authorization")?.replace("Bearer ", "");
+    if (!apiKeyHeader) {
+      return jsonError("API key required. Pass via x-api-key header or Authorization: Bearer <key>", 401);
+    }
+
+    // Validate API key
+    const { data: keyRecord } = await supabase
+      .from("user_api_keys")
+      .select("*")
+      .eq("api_key", apiKeyHeader)
+      .eq("is_active", true)
+      .single();
+
+    if (!keyRecord) {
+      return jsonError("Invalid or inactive API key", 401);
+    }
+
+    // Rate limit check
+    const now = new Date();
+    const lastUsed = keyRecord.last_used_at ? new Date(keyRecord.last_used_at) : null;
+    const sameDay = lastUsed && lastUsed.toDateString() === now.toDateString();
+
+    if (sameDay && keyRecord.requests_today >= keyRecord.rate_limit) {
+      return jsonError("Rate limit exceeded. Try again tomorrow.", 429);
+    }
+
+    // Update usage
+    await supabase.from("user_api_keys").update({
+      last_used_at: now.toISOString(),
+      requests_today: sameDay ? keyRecord.requests_today + 1 : 1,
+    }).eq("id", keyRecord.id);
+
+    const userId = keyRecord.user_id;
+    const url = new URL(req.url);
+    const path = url.pathname.replace(/^\/smm-public-api\/?/, "").replace(/^v1\/?/, "");
+    const method = req.method;
+
+    // ===== GET /services =====
+    if (method === "GET" && (path === "services" || path === "")) {
+      const { data: services } = await supabase
+        .from("services")
+        .select("id, name, platform, category, price, unit, min_order, max_order, speed, quality")
+        .eq("is_active", true)
+        .order("sort_order");
+
+      return jsonResponse(services || []);
+    }
+
+    // ===== POST /order =====
+    if (method === "POST" && path === "order") {
+      const body = await req.json();
+      const { service, link, quantity } = body;
+
+      if (!service || !link || !quantity) {
+        return jsonError("service, link, and quantity are required");
+      }
+
+      // Lookup service
+      const { data: svc } = await supabase
+        .from("services")
+        .select("*")
+        .eq("id", service)
+        .eq("is_active", true)
+        .single();
+
+      if (!svc) return jsonError("Service not found or inactive");
+
+      if (quantity < svc.min_order || quantity > svc.max_order) {
+        return jsonError(`Quantity must be between ${svc.min_order} and ${svc.max_order}`);
+      }
+
+      const cost = svc.price * (quantity / 1000);
+
+      // Check wallet balance
+      const { data: txns } = await supabase
+        .from("transactions")
+        .select("type, amount, status")
+        .eq("user_id", userId);
+
+      const balance = (txns || []).reduce((acc: number, t: any) => {
+        if (t.status !== "completed") return acc;
+        if (t.type === "deposit") return acc + Number(t.amount);
+        return acc - Number(t.amount);
+      }, 0);
+
+      if (balance < cost) {
+        return jsonError(`Insufficient balance. Need ${cost}, have ${balance}`);
+      }
+
+      // Create transaction + order
+      await supabase.from("transactions").insert({
+        user_id: userId,
+        type: "spend",
+        amount: cost,
+        method: "api",
+        status: "completed",
+        description: `API Order: ${svc.name} (${quantity} units)`,
+        reference: `API-${Date.now()}`,
+      });
+
+      const { data: order, error: orderErr } = await supabase.from("orders").insert({
+        user_id: userId,
+        service: svc.name,
+        platform: svc.platform,
+        link,
+        quantity,
+        cost,
+      }).select().single();
+
+      if (orderErr) return jsonError(orderErr.message);
+
+      // Try to route through providers
+      try {
+        const routeResp = await fetch(`${supabaseUrl}/functions/v1/smm-order-route`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${serviceKey}`,
+          },
+          body: JSON.stringify({
+            action: "place_order",
+            order_id: order.id,
+            service_id: svc.id,
+            link,
+            quantity,
+          }),
+        });
+        const routeData = await routeResp.json();
+        return jsonResponse({ order: order.id, status: "processing", ...routeData });
+      } catch {
+        return jsonResponse({ order: order.id, status: "pending", routed: false });
+      }
+    }
+
+    // ===== GET /status?order=<id> =====
+    if (method === "GET" && path === "status") {
+      const orderId = url.searchParams.get("order");
+      if (!orderId) return jsonError("order parameter required");
+
+      const { data: order } = await supabase
+        .from("orders")
+        .select("id, service, platform, link, quantity, cost, status, created_at")
+        .eq("id", orderId)
+        .eq("user_id", userId)
+        .single();
+
+      if (!order) return jsonError("Order not found");
+
+      const { data: provOrders } = await supabase
+        .from("provider_orders")
+        .select("external_order_id, status, start_count, remains")
+        .eq("order_id", orderId)
+        .order("created_at", { ascending: false })
+        .limit(1);
+
+      return jsonResponse({
+        ...order,
+        provider_status: provOrders?.[0] || null,
+      });
+    }
+
+    // ===== GET /balance =====
+    if (method === "GET" && path === "balance") {
+      const { data: txns } = await supabase
+        .from("transactions")
+        .select("type, amount, status")
+        .eq("user_id", userId);
+
+      const balance = (txns || []).reduce((acc: number, t: any) => {
+        if (t.status !== "completed") return acc;
+        if (t.type === "deposit") return acc + Number(t.amount);
+        return acc - Number(t.amount);
+      }, 0);
+
+      return jsonResponse({ balance, currency: "NGN" });
+    }
+
+    return jsonError("Endpoint not found. Available: GET /services, POST /order, GET /status, GET /balance", 404);
+  } catch (e) {
+    console.error("smm-public-api error:", e);
+    return jsonError(e instanceof Error ? e.message : "Unknown error", 500);
+  }
+});
+
+function jsonResponse(data: any, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+function jsonError(message: string, status = 400) {
+  return new Response(JSON.stringify({ error: message }), {
+    status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}

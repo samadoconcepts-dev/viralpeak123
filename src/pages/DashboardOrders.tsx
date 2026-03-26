@@ -170,25 +170,64 @@ export default function DashboardOrders() {
     }
 
     // Create the order
-    const { error } = await supabase.from("orders").insert({
+    const { data: orderData, error } = await supabase.from("orders").insert({
       user_id: user.id,
       service,
       platform,
       link,
       quantity,
       cost,
-    });
-    setSubmitting(false);
+    }).select().single();
+    
     if (error) {
+      setSubmitting(false);
       toast({ title: "Error", description: error.message, variant: "destructive" });
-    } else {
-      toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
-      setLink("");
-      setQuantity(1000);
-      setAiData(null);
-      loadOrders();
-      refreshWallet();
+      return;
     }
+
+    // Try to route through provider engine
+    try {
+      // Find matching service ID from services table
+      const { data: svcMatch } = await supabase
+        .from("services")
+        .select("id")
+        .eq("name", service)
+        .eq("is_active", true)
+        .limit(1)
+        .single();
+
+      if (svcMatch && orderData) {
+        const { data: routeResult } = await supabase.functions.invoke("smm-order-route", {
+          body: {
+            action: "place_order",
+            order_id: orderData.id,
+            service_id: svcMatch.id,
+            link,
+            quantity,
+          },
+        });
+
+        if (routeResult?.routed) {
+          toast({
+            title: "Order placed & routed!",
+            description: `Routed to ${routeResult.provider}. ${formatNaira(cost)} deducted.`,
+          });
+        } else {
+          toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted. Processing manually.` });
+        }
+      } else {
+        toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
+      }
+    } catch {
+      toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
+    }
+
+    setSubmitting(false);
+    setLink("");
+    setQuantity(1000);
+    setAiData(null);
+    loadOrders();
+    refreshWallet();
   };
 
   const applyRecommendation = (rec: AIRecommendation) => {

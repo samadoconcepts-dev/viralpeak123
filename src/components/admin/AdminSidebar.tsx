@@ -1,4 +1,4 @@
-import { BarChart3, Users, ShoppingCart, Settings, LayoutDashboard, Moon, Sun, LogOut, Package, DollarSign, ArrowLeft, Shield } from "lucide-react";
+import { BarChart3, Users, ShoppingCart, Settings, LayoutDashboard, Moon, Sun, LogOut, Package, DollarSign, ArrowLeft, Shield, Server, Link2, Activity, Percent } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
@@ -29,6 +29,13 @@ const contentNav = [
   { title: "Services", url: "/admin/services", icon: Package },
   { title: "Pricing Plans", url: "/admin/pricing", icon: DollarSign },
   { title: "Site Settings", url: "/admin/settings", icon: Settings },
+];
+
+const apiNav = [
+  { title: "Providers", url: "/admin/providers", icon: Server },
+  { title: "Service Mappings", url: "/admin/mappings", icon: Link2 },
+  { title: "API Dashboard", url: "/admin/api", icon: Activity },
+  { title: "Markup & Pricing", url: "/admin/markup", icon: Percent },
 ];
 
 export function AdminSidebar() {
@@ -83,6 +90,12 @@ export function AdminSidebar() {
           <SidebarGroupLabel className="text-slate-500 text-[10px] uppercase tracking-widest">{!collapsed && "Content"}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>{renderItems(contentNav)}</SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-slate-500 text-[10px] uppercase tracking-widest">{!collapsed && "API Engine"}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>{renderItems(apiNav)}</SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

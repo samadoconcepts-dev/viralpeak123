@@ -34,6 +34,10 @@ import AdminAnalytics from "./pages/admin/AdminAnalytics";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminServices from "./pages/admin/AdminServices";
 import AdminPricing from "./pages/admin/AdminPricing";
+import AdminProviders from "./pages/admin/AdminProviders";
+import AdminServiceMappings from "./pages/admin/AdminServiceMappings";
+import AdminApiDashboard from "./pages/admin/AdminApiDashboard";
+import AdminMarkup from "./pages/admin/AdminMarkup";
 
 const queryClient = new QueryClient();
 
@@ -72,6 +76,10 @@ const App = () => (
                 <Route path="/admin/services" element={<AdminRoute><AdminServices /></AdminRoute>} />
                 <Route path="/admin/pricing" element={<AdminRoute><AdminPricing /></AdminRoute>} />
                 <Route path="/admin/settings" element={<AdminRoute><AdminSettings /></AdminRoute>} />
+                <Route path="/admin/providers" element={<AdminRoute><AdminProviders /></AdminRoute>} />
+                <Route path="/admin/mappings" element={<AdminRoute><AdminServiceMappings /></AdminRoute>} />
+                <Route path="/admin/api" element={<AdminRoute><AdminApiDashboard /></AdminRoute>} />
+                <Route path="/admin/markup" element={<AdminRoute><AdminMarkup /></AdminRoute>} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </NotificationsProvider>

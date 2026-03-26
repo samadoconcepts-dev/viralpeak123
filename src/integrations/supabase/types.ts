@@ -14,6 +14,110 @@ export type Database = {
   }
   public: {
     Tables: {
+      api_logs: {
+        Row: {
+          action: string
+          created_at: string
+          duration_ms: number | null
+          error: string | null
+          id: string
+          order_id: string | null
+          provider_id: string | null
+          request_body: Json | null
+          request_method: string
+          request_url: string
+          response_body: Json | null
+          response_status: number | null
+        }
+        Insert: {
+          action?: string
+          created_at?: string
+          duration_ms?: number | null
+          error?: string | null
+          id?: string
+          order_id?: string | null
+          provider_id?: string | null
+          request_body?: Json | null
+          request_method?: string
+          request_url: string
+          response_body?: Json | null
+          response_status?: number | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          duration_ms?: number | null
+          error?: string | null
+          id?: string
+          order_id?: string | null
+          provider_id?: string | null
+          request_body?: Json | null
+          request_method?: string
+          request_url?: string
+          response_body?: Json | null
+          response_status?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_logs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "api_logs_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "smm_providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      markup_settings: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          markup_percent: number
+          max_price: number | null
+          min_price: number
+          scope: string
+          service_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          markup_percent?: number
+          max_price?: number | null
+          min_price?: number
+          scope?: string
+          service_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          markup_percent?: number
+          max_price?: number | null
+          min_price?: number
+          scope?: string
+          service_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "markup_settings_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orders: {
         Row: {
           cost: number
@@ -128,6 +232,251 @@ export type Database = {
         }
         Relationships: []
       }
+      provider_orders: {
+        Row: {
+          attempt_number: number
+          charge: number
+          cost_from_provider: number
+          created_at: string
+          error_message: string | null
+          external_order_id: string | null
+          external_service_id: string
+          id: string
+          order_id: string
+          profit: number
+          provider_id: string
+          remains: number | null
+          service_mapping_id: string | null
+          start_count: number | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          attempt_number?: number
+          charge?: number
+          cost_from_provider?: number
+          created_at?: string
+          error_message?: string | null
+          external_order_id?: string | null
+          external_service_id: string
+          id?: string
+          order_id: string
+          profit?: number
+          provider_id: string
+          remains?: number | null
+          service_mapping_id?: string | null
+          start_count?: number | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          attempt_number?: number
+          charge?: number
+          cost_from_provider?: number
+          created_at?: string
+          error_message?: string | null
+          external_order_id?: string | null
+          external_service_id?: string
+          id?: string
+          order_id?: string
+          profit?: number
+          provider_id?: string
+          remains?: number | null
+          service_mapping_id?: string | null
+          start_count?: number | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_orders_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_orders_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "smm_providers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_orders_service_mapping_id_fkey"
+            columns: ["service_mapping_id"]
+            isOneToOne: false
+            referencedRelation: "service_mappings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      provider_performance: {
+        Row: {
+          avg_delivery_seconds: number
+          completed_orders: number
+          created_at: string
+          drop_rate: number
+          failed_orders: number
+          id: string
+          last_calculated_at: string
+          provider_id: string
+          score: number
+          service_mapping_id: string | null
+          total_orders: number
+          updated_at: string
+        }
+        Insert: {
+          avg_delivery_seconds?: number
+          completed_orders?: number
+          created_at?: string
+          drop_rate?: number
+          failed_orders?: number
+          id?: string
+          last_calculated_at?: string
+          provider_id: string
+          score?: number
+          service_mapping_id?: string | null
+          total_orders?: number
+          updated_at?: string
+        }
+        Update: {
+          avg_delivery_seconds?: number
+          completed_orders?: number
+          created_at?: string
+          drop_rate?: number
+          failed_orders?: number
+          id?: string
+          last_calculated_at?: string
+          provider_id?: string
+          score?: number
+          service_mapping_id?: string | null
+          total_orders?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_performance_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "smm_providers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_performance_service_mapping_id_fkey"
+            columns: ["service_mapping_id"]
+            isOneToOne: false
+            referencedRelation: "service_mappings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      refill_history: {
+        Row: {
+          created_at: string
+          external_refill_id: string | null
+          id: string
+          order_id: string
+          provider_id: string
+          provider_order_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          external_refill_id?: string | null
+          id?: string
+          order_id: string
+          provider_id: string
+          provider_order_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          external_refill_id?: string | null
+          id?: string
+          order_id?: string
+          provider_id?: string
+          provider_order_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "refill_history_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "refill_history_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "smm_providers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "refill_history_provider_order_id_fkey"
+            columns: ["provider_order_id"]
+            isOneToOne: false
+            referencedRelation: "provider_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_mappings: {
+        Row: {
+          created_at: string
+          external_service_id: string
+          id: string
+          internal_service_id: string
+          is_active: boolean
+          markup_percent: number
+          provider_id: string
+          provider_price: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          external_service_id: string
+          id?: string
+          internal_service_id: string
+          is_active?: boolean
+          markup_percent?: number
+          provider_id: string
+          provider_price?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          external_service_id?: string
+          id?: string
+          internal_service_id?: string
+          is_active?: boolean
+          markup_percent?: number
+          provider_id?: string
+          provider_price?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_mappings_internal_service_id_fkey"
+            columns: ["internal_service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_mappings_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "smm_providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       services: {
         Row: {
           category: string
@@ -209,6 +558,48 @@ export type Database = {
         }
         Relationships: []
       }
+      smm_providers: {
+        Row: {
+          api_key_encrypted: string
+          api_url: string
+          balance: number | null
+          created_at: string
+          currency: string
+          id: string
+          name: string
+          priority: string
+          slug: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          api_key_encrypted: string
+          api_url: string
+          balance?: number | null
+          created_at?: string
+          currency?: string
+          id?: string
+          name: string
+          priority?: string
+          slug: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          api_key_encrypted?: string
+          api_url?: string
+          balance?: number | null
+          created_at?: string
+          currency?: string
+          id?: string
+          name?: string
+          priority?: string
+          slug?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       transactions: {
         Row: {
           amount: number
@@ -245,6 +636,45 @@ export type Database = {
         }
         Relationships: []
       }
+      user_api_keys: {
+        Row: {
+          api_key: string
+          created_at: string
+          id: string
+          is_active: boolean
+          last_used_at: string | null
+          name: string
+          rate_limit: number
+          requests_today: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          api_key: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          last_used_at?: string | null
+          name?: string
+          rate_limit?: number
+          requests_today?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          api_key?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          last_used_at?: string | null
+          name?: string
+          rate_limit?: number
+          requests_today?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -271,6 +701,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      generate_api_key: { Args: never; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

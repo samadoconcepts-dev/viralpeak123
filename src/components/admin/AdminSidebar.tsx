@@ -92,6 +92,12 @@ export function AdminSidebar() {
             <SidebarMenu>{renderItems(contentNav)}</SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-slate-500 text-[10px] uppercase tracking-widest">{!collapsed && "API Engine"}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>{renderItems(apiNav)}</SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="p-2 space-y-1 border-t border-white/[0.06]">
         {!collapsed && user && (

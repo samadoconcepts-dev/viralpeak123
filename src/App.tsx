@@ -34,6 +34,10 @@ import AdminAnalytics from "./pages/admin/AdminAnalytics";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminServices from "./pages/admin/AdminServices";
 import AdminPricing from "./pages/admin/AdminPricing";
+import AdminProviders from "./pages/admin/AdminProviders";
+import AdminServiceMappings from "./pages/admin/AdminServiceMappings";
+import AdminApiDashboard from "./pages/admin/AdminApiDashboard";
+import AdminMarkup from "./pages/admin/AdminMarkup";
 
 const queryClient = new QueryClient();
 

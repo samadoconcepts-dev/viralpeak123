@@ -238,6 +238,49 @@ export default function DashboardOrders() {
       toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
     }
 
+    // Process referral commission
+    try {
+      const { data: profile } = await (supabase as any)
+        .from("profiles")
+        .select("referred_by")
+        .eq("user_id", user.id)
+        .single();
+
+      if (profile?.referred_by && orderData) {
+        // Find the referrer's user_id from the ref code
+        const { data: referrerProfile } = await (supabase as any)
+          .from("profiles")
+          .select("user_id")
+          .like("user_id", `${profile.referred_by}%`)
+          .limit(1)
+          .single();
+
+        if (referrerProfile && referrerProfile.user_id !== user.id) {
+          const commission = cost * 0.10; // 10% commission
+          await (supabase as any).from("referrals").insert({
+            referrer_id: referrerProfile.user_id,
+            referred_user_id: user.id,
+            order_id: orderData.id,
+            commission_amount: commission,
+            commission_rate: 0.10,
+            status: "completed",
+          });
+          // Credit referrer wallet
+          await (supabase as any).from("transactions").insert({
+            user_id: referrerProfile.user_id,
+            type: "deposit",
+            amount: commission,
+            method: "referral",
+            status: "completed",
+            description: `Referral commission from order`,
+            reference: `REF-${Date.now()}`,
+          });
+        }
+      }
+    } catch {
+      // Non-critical, don't block order
+    }
+
     setSubmitting(false);
     setLink("");
     setQuantity(1000);

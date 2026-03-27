@@ -169,8 +169,9 @@ export default function DashboardWallet() {
 
   const handleWithdraw = async () => {
     const amount = parseFloat(withdrawAmount);
-    if (!user || isNaN(amount) || amount < 500) {
-      toast({ title: "Minimum withdrawal is ₦500", variant: "destructive" });
+    const MIN_WITHDRAW = 16000; // ₦16,000 (~$10)
+    if (!user || isNaN(amount) || amount < MIN_WITHDRAW) {
+      toast({ title: `Minimum withdrawal is ${formatNaira(MIN_WITHDRAW, 0)}`, variant: "destructive" });
       return;
     }
     if (amount > balance) {

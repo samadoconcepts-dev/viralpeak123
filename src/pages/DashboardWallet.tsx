@@ -286,10 +286,10 @@ export default function DashboardWallet() {
                       <label className="text-xs text-muted-foreground mb-1.5 block">Amount (NGN)</label>
                       <Input
                         type="number"
-                        placeholder="1000"
+                        placeholder="16000"
                         value={withdrawAmount}
                         onChange={(e) => setWithdrawAmount(e.target.value)}
-                        min={500}
+                        min={16000}
                       />
                     </div>
                     <div>

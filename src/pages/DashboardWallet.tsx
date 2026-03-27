@@ -331,7 +331,7 @@ export default function DashboardWallet() {
                       )}
                     </Button>
                     <p className="text-[10px] text-muted-foreground text-center">
-                      Minimum ₦500 · Processed within 24 hours · Bank transfer only
+                      Minimum ₦16,000 · Processed within 24 hours · Bank transfer only
                     </p>
                   </div>
                 </DialogContent>

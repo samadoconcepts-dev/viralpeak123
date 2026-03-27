@@ -211,6 +211,7 @@ export type Database = {
           created_at: string
           display_name: string | null
           id: string
+          referred_by: string | null
           updated_at: string
           user_id: string
         }
@@ -219,6 +220,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           id?: string
+          referred_by?: string | null
           updated_at?: string
           user_id: string
         }
@@ -227,6 +229,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           id?: string
+          referred_by?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -367,6 +370,50 @@ export type Database = {
             columns: ["service_mapping_id"]
             isOneToOne: false
             referencedRelation: "service_mappings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referrals: {
+        Row: {
+          commission_amount: number
+          commission_rate: number
+          created_at: string
+          id: string
+          order_id: string | null
+          referred_user_id: string
+          referrer_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          commission_amount?: number
+          commission_rate?: number
+          created_at?: string
+          id?: string
+          order_id?: string | null
+          referred_user_id: string
+          referrer_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          commission_amount?: number
+          commission_rate?: number
+          created_at?: string
+          id?: string
+          order_id?: string | null
+          referred_user_id?: string
+          referrer_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referrals_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
             referencedColumns: ["id"]
           },
         ]

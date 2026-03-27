@@ -1,17 +1,31 @@
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const services = [
-  { icon: Instagram, name: "Instagram", items: ["Followers", "Likes", "Views", "Comments"], bg: "bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7]" },
-  { icon: Youtube, name: "YouTube", items: ["Subscribers", "Views", "Likes", "Watch Hours"], bg: "bg-[#FF0000]" },
-  { icon: Music2, name: "TikTok", items: ["Followers", "Views", "Likes", "Shares"], bg: "bg-foreground" },
-  { icon: Facebook, name: "Facebook", items: ["Page Likes", "Followers", "Post Likes", "Views"], bg: "bg-[#1877F2]" },
-  { icon: Twitter, name: "Twitter / X", items: ["Followers", "Likes", "Retweets", "Views"], bg: "bg-[#1DA1F2]" },
-  { icon: MessageCircle, name: "Telegram", items: ["Members", "Views", "Reactions", "Comments"], bg: "bg-[#2AABEE]" },
+  { icon: Instagram, name: "Instagram", desc: "Followers, Likes, Views & Comments", items: ["Followers", "Likes", "Views", "Comments"], bg: "bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7]" },
+  { icon: Youtube, name: "YouTube", desc: "Subscribers, Views, Likes & Watch Hours", items: ["Subscribers", "Views", "Likes", "Watch Hours"], bg: "bg-[#FF0000]" },
+  { icon: Music2, name: "TikTok", desc: "Followers, Views, Likes & Shares", items: ["Followers", "Views", "Likes", "Shares"], bg: "bg-foreground" },
+  { icon: Facebook, name: "Facebook", desc: "Page Likes, Followers & Post Engagement", items: ["Page Likes", "Followers", "Post Likes", "Views"], bg: "bg-[#1877F2]" },
+  { icon: Twitter, name: "Twitter / X", desc: "Followers, Likes, Retweets & Views", items: ["Followers", "Likes", "Retweets", "Views"], bg: "bg-[#1DA1F2]" },
+  { icon: MessageCircle, name: "Telegram", desc: "Members, Views, Reactions & Comments", items: ["Members", "Views", "Reactions", "Comments"], bg: "bg-[#2AABEE]" },
 ];
 
 const ServicesSection = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const handleClick = (platformName: string) => {
+    const platform = platformName.replace(" / X", "").toLowerCase();
+    if (user) {
+      navigate(`/dashboard/orders?platform=${encodeURIComponent(platform)}`);
+    } else {
+      navigate(`/auth?redirect=${encodeURIComponent(`/dashboard/orders?platform=${encodeURIComponent(platform)}`)}`);
+    }
+  };
+
   return (
     <section id="services" className="py-20 bg-muted/50 dark:bg-background">
       <div className="container mx-auto px-4">
@@ -35,18 +49,23 @@ const ServicesSection = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.06 }}
-              className="rounded-xl border border-border bg-card p-5 hover:border-primary/25 transition-all duration-300 group"
+              className="rounded-xl border border-border bg-card p-5 hover:border-primary/25 hover:-translate-y-1 hover:shadow-elevated transition-all duration-300 group cursor-pointer"
+              onClick={() => handleClick(s.name)}
             >
-              <div className={`w-9 h-9 rounded-lg ${s.bg} flex items-center justify-center mb-3 shadow-sm`}>
-                <s.icon className="w-4 h-4 text-white" />
+              <div className={`w-10 h-10 rounded-xl ${s.bg} flex items-center justify-center mb-3 shadow-sm group-hover:scale-110 transition-transform`}>
+                <s.icon className="w-5 h-5 text-white" />
               </div>
-              <h3 className="font-heading font-semibold text-sm text-foreground mb-2.5">{s.name}</h3>
+              <h3 className="font-heading font-semibold text-sm text-foreground mb-1 group-hover:text-primary transition-colors">{s.name}</h3>
+              <p className="text-[11px] text-muted-foreground mb-3">{s.desc}</p>
               <div className="flex flex-wrap gap-1.5">
                 {s.items.map((item) => (
                   <span key={item} className="text-[10px] px-2 py-0.5 rounded-md bg-muted text-muted-foreground font-medium border border-border">
                     {item}
                   </span>
                 ))}
+              </div>
+              <div className="flex items-center gap-1 mt-3 text-[10px] text-primary font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                Order now <ArrowRight className="w-3 h-3" />
               </div>
             </motion.div>
           ))}

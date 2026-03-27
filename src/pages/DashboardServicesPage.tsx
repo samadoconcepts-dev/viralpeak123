@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { formatNaira } from "@/lib/utils";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -7,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Star, Zap, Clock } from "lucide-react";
+import { Search, Star, Clock, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 
 interface Service {
@@ -35,6 +36,7 @@ const qualityColor: Record<string, string> = {
 const platforms = ["All", "Instagram", "TikTok", "YouTube", "Twitter"];
 
 export default function DashboardServices() {
+  const navigate = useNavigate();
   const [services, setServices] = useState<Service[]>([]);
   const [search, setSearch] = useState("");
   const [platform, setPlatform] = useState("All");
@@ -61,6 +63,10 @@ export default function DashboardServices() {
   if (sort === "price-low") filtered.sort((a, b) => a.price - b.price);
   else if (sort === "price-high") filtered.sort((a, b) => b.price - a.price);
   else filtered.sort((a, b) => b.rating - a.rating);
+
+  const handleServiceClick = (service: Service) => {
+    navigate(`/dashboard/orders?service=${encodeURIComponent(service.name)}`);
+  };
 
   return (
     <DashboardLayout title="Services">
@@ -112,11 +118,14 @@ export default function DashboardServices() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.03 }}
             >
-              <Card className="dash-card hover:border-primary/20 transition-colors cursor-pointer">
+              <Card
+                className="dash-card hover:border-primary/20 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group"
+                onClick={() => handleServiceClick(s)}
+              >
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between mb-2">
                     <div>
-                      <p className="text-xs font-medium">{s.name}</p>
+                      <p className="text-xs font-medium group-hover:text-primary transition-colors">{s.name}</p>
                       <p className="text-[10px] text-muted-foreground">{s.platform} · {s.category}</p>
                     </div>
                     <Badge variant="outline" className={`text-[10px] ${qualityColor[s.quality] || ""}`}>
@@ -133,9 +142,9 @@ export default function DashboardServices() {
                   </div>
                   <div className="flex items-center justify-between mt-2 pt-2 border-t border-border">
                     <span className="text-[10px] text-muted-foreground">Min: {s.min_order} · Max: {s.max_order.toLocaleString()}</span>
-                    <Button size="sm" variant="outline" className="h-6 text-[10px] px-2" asChild>
-                      <a href="/dashboard/orders">Order</a>
-                    </Button>
+                    <span className="flex items-center gap-1 text-[10px] text-primary font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                      Order <ArrowRight className="w-3 h-3" />
+                    </span>
                   </div>
                 </CardContent>
               </Card>

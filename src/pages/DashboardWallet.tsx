@@ -169,8 +169,9 @@ export default function DashboardWallet() {
 
   const handleWithdraw = async () => {
     const amount = parseFloat(withdrawAmount);
-    if (!user || isNaN(amount) || amount < 500) {
-      toast({ title: "Minimum withdrawal is ₦500", variant: "destructive" });
+    const MIN_WITHDRAW = 16000; // ₦16,000 (~$10)
+    if (!user || isNaN(amount) || amount < MIN_WITHDRAW) {
+      toast({ title: `Minimum withdrawal is ${formatNaira(MIN_WITHDRAW, 0)}`, variant: "destructive" });
       return;
     }
     if (amount > balance) {
@@ -285,10 +286,10 @@ export default function DashboardWallet() {
                       <label className="text-xs text-muted-foreground mb-1.5 block">Amount (NGN)</label>
                       <Input
                         type="number"
-                        placeholder="1000"
+                        placeholder="16000"
                         value={withdrawAmount}
                         onChange={(e) => setWithdrawAmount(e.target.value)}
-                        min={500}
+                        min={16000}
                       />
                     </div>
                     <div>
@@ -330,7 +331,7 @@ export default function DashboardWallet() {
                       )}
                     </Button>
                     <p className="text-[10px] text-muted-foreground text-center">
-                      Minimum ₦500 · Processed within 24 hours · Bank transfer only
+                      Minimum ₦16,000 · Processed within 24 hours · Bank transfer only
                     </p>
                   </div>
                 </DialogContent>

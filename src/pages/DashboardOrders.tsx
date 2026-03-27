@@ -84,12 +84,27 @@ export default function DashboardOrders() {
   const { user } = useAuth();
   const { balance, refresh: refreshWallet } = useWallet();
   const { toast } = useToast();
+  const [searchParams] = useSearchParams();
   const [orders, setOrders] = useState<Order[]>([]);
   const [link, setLink] = useState("");
   const [service, setService] = useState("Instagram Followers");
   const [quantity, setQuantity] = useState(1000);
   const [submitting, setSubmitting] = useState(false);
   const [filter, setFilter] = useState("all");
+
+  // Pre-select service from query params
+  useEffect(() => {
+    const svcParam = searchParams.get("service");
+    if (svcParam && svcParam in PRICE_PER_UNIT) {
+      setService(svcParam);
+    } else if (svcParam) {
+      // Try to find a matching service
+      const match = Object.keys(PRICE_PER_UNIT).find(
+        (k) => k.toLowerCase().includes(svcParam.toLowerCase())
+      );
+      if (match) setService(match);
+    }
+  }, [searchParams]);
 
   // AI state
   const [aiLoading, setAiLoading] = useState(false);

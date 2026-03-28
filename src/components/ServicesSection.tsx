@@ -59,7 +59,7 @@ const ServicesSection = () => {
               <p className="text-sm text-muted-foreground mb-3">{s.desc}</p>
               <div className="flex flex-wrap gap-1.5">
                 {s.items.map((item) => (
-                  <span key={item} className="text-[10px] px-2 py-0.5 rounded-md bg-muted text-muted-foreground font-medium border border-border">
+                  <span key={item} className="text-xs px-2 py-0.5 rounded-md bg-muted text-muted-foreground font-medium border border-border">
                     {item}
                   </span>
                 ))}

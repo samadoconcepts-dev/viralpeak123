@@ -18,7 +18,7 @@ const ResultsSection = () => {
           viewport={{ once: true }}
           className="text-center mb-14"
         >
-          <span className="inline-block text-[10px] font-semibold text-primary uppercase tracking-[0.2em] mb-3">
+          <span className="inline-block text-xs font-semibold text-primary uppercase tracking-[0.2em] mb-3">
             72M+ Successful Deliveries
           </span>
           <h2 className="font-heading text-2xl md:text-3xl font-bold text-foreground tracking-tight">

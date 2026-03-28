@@ -18,10 +18,10 @@ const ResultsSection = () => {
           viewport={{ once: true }}
           className="text-center mb-14"
         >
-          <span className="inline-block text-[10px] font-semibold text-primary uppercase tracking-[0.2em] mb-3">
+          <span className="inline-block text-xs font-semibold text-primary uppercase tracking-[0.2em] mb-3">
             72M+ Successful Deliveries
           </span>
-          <h2 className="font-heading text-2xl md:text-3xl font-bold text-foreground tracking-tight">
+          <h2 className="font-heading text-3xl md:text-4xl font-bold text-foreground tracking-tight">
             Real Customer Results
           </h2>
         </motion.div>
@@ -36,16 +36,16 @@ const ResultsSection = () => {
               transition={{ delay: i * 0.1 }}
               className="rounded-xl border border-border bg-card p-7 text-center hover:border-primary/25 transition-all duration-300"
             >
-              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-4">{r.platform}</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4">{r.platform}</p>
               <div className="flex items-center justify-center gap-3 mb-3">
-                <span className="font-heading text-lg text-muted-foreground">{r.before}</span>
+                <span className="font-heading text-xl text-muted-foreground">{r.before}</span>
                 <ArrowRight className="w-3.5 h-3.5 text-primary/60" />
-                <span className="font-heading text-2xl font-bold text-primary">{r.after}</span>
+                <span className="font-heading text-3xl font-bold text-primary">{r.after}</span>
               </div>
-              <span className="inline-block text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full mb-2">
+              <span className="inline-block text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full mb-2">
                 {r.growth}
               </span>
-              <p className="text-[10px] text-muted-foreground font-medium">{r.orders}</p>
+              <p className="text-xs text-muted-foreground font-medium">{r.orders}</p>
             </motion.div>
           ))}
         </div>

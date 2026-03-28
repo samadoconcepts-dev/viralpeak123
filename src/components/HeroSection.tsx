@@ -33,20 +33,20 @@ const HeroSection = () => {
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.1 }}
-              className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/20 bg-primary/5 text-primary text-xs font-medium mb-6"
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/20 bg-primary/5 text-primary text-sm font-medium mb-6"
             >
               <Zap className="w-3 h-3" />
               AI-Powered Social Growth Platform
             </motion.div>
 
             {/* Heading */}
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading font-bold leading-[1.1] mb-5 text-foreground">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-heading font-bold leading-[1.1] mb-5 text-foreground">
               Institutional-Grade{" "}
               <span className="text-gradient-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)] dark:drop-shadow-none">Social Growth</span>
               {" "}Infrastructure
             </h1>
 
-            <p className="text-sm sm:text-base text-muted-foreground mb-8 max-w-xl mx-auto leading-relaxed">
+            <p className="text-base sm:text-lg text-muted-foreground mb-8 max-w-xl mx-auto leading-relaxed">
               AI-driven engagement engine trusted by 140K+ creators and agencies. Real-time analytics, smart delivery, and enterprise-grade reliability.
             </p>
 
@@ -76,7 +76,7 @@ const HeroSection = () => {
                 { icon: Award, text: "Since 2020" },
                 { icon: Zap, text: "0.12s Avg. Delivery" },
               ].map((item) => (
-                <div key={item.text} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <div key={item.text} className="flex items-center gap-1.5 text-sm text-muted-foreground">
                   <item.icon className="w-3.5 h-3.5 text-primary" />
                   <span className="font-medium">{item.text}</span>
                 </div>
@@ -100,8 +100,8 @@ const HeroSection = () => {
                 className="text-center p-4 rounded-xl border border-border bg-card/50 backdrop-blur-sm"
               >
                 <stat.icon className="w-4 h-4 text-primary mx-auto mb-2" />
-                <p className="font-heading text-lg sm:text-xl font-bold text-primary">{stat.value}</p>
-                <p className="text-[10px] text-muted-foreground font-medium">{stat.label}</p>
+                <p className="font-heading text-xl sm:text-2xl font-bold text-primary">{stat.value}</p>
+                <p className="text-xs text-muted-foreground font-medium">{stat.label}</p>
               </motion.div>
             ))}
           </motion.div>

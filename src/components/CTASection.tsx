@@ -15,10 +15,10 @@ const CTASection = () => {
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.12),transparent_50%)]" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,rgba(255,255,255,0.06),transparent_50%)]" />
           <div className="relative z-10 max-w-lg mx-auto">
-            <h2 className="font-heading text-2xl md:text-3xl font-bold text-primary-foreground mb-3 tracking-tight">
+            <h2 className="font-heading text-3xl md:text-4xl font-bold text-primary-foreground mb-3 tracking-tight">
               Ready to Grow Your Audience?
             </h2>
-            <p className="text-primary-foreground/70 mb-6 text-sm leading-relaxed">
+            <p className="text-primary-foreground/70 mb-6 text-base leading-relaxed">
               Join thousands of creators and brands who trust ViralPeak to amplify their social presence every day.
             </p>
             <Button size="lg" variant="secondary" className="gap-2 text-sm font-semibold rounded-lg shadow-elevated" asChild>

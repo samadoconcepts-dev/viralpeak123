@@ -12,8 +12,8 @@ const footerLinks = {
     { label: "Help & FAQ", href: "/help" },
   ],
   Legal: [
-    { label: "Privacy Policy", href: "#" },
-    { label: "Terms & Conditions", href: "#" },
+    { label: "Privacy Policy", href: "/privacy" },
+    { label: "Terms & Conditions", href: "/terms" },
   ],
 };
 
@@ -30,20 +30,20 @@ const Footer = () => {
               </div>
               <span className="font-heading font-bold text-sm text-foreground tracking-tight">ViralPeak</span>
             </div>
-            <p className="text-[10px] text-muted-foreground leading-relaxed">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               AI-powered social growth platform trusted by 140K+ users worldwide.
             </p>
           </div>
 
           {Object.entries(footerLinks).map(([heading, links]) => (
             <div key={heading}>
-              <p className="text-[10px] font-semibold text-foreground uppercase tracking-wider mb-3">{heading}</p>
+              <p className="text-xs font-semibold text-foreground uppercase tracking-wider mb-3">{heading}</p>
               <div className="flex flex-col gap-2">
                 {links.map((item) => (
                   <a
                     key={item.label}
                     href={item.href}
-                    className="text-xs text-muted-foreground hover:text-primary transition-colors font-medium"
+                    className="text-sm text-muted-foreground hover:text-primary transition-colors font-medium"
                   >
                     {item.label}
                   </a>
@@ -54,7 +54,7 @@ const Footer = () => {
         </div>
 
         <div className="pt-6 border-t border-border">
-          <p className="text-[10px] text-muted-foreground">© 2025 ViralPeak. All rights reserved.</p>
+          <p className="text-xs text-muted-foreground">© 2025 ViralPeak. All rights reserved.</p>
         </div>
       </div>
     </footer>

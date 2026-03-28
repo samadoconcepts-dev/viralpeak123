@@ -35,8 +35,8 @@ const ServicesSection = () => {
           viewport={{ once: true }}
           className="text-center mb-14"
         >
-          <span className="inline-block text-[10px] font-semibold text-primary uppercase tracking-[0.2em] mb-3">Our Services</span>
-          <h2 className="font-heading text-2xl md:text-3xl font-bold text-foreground tracking-tight">
+          <span className="inline-block text-xs font-semibold text-primary uppercase tracking-[0.2em] mb-3">Our Services</span>
+          <h2 className="font-heading text-3xl md:text-4xl font-bold text-foreground tracking-tight">
             All Major <span className="text-gradient-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)] dark:drop-shadow-none">Platforms</span> Covered
           </h2>
         </motion.div>
@@ -55,16 +55,16 @@ const ServicesSection = () => {
               <div className={`w-10 h-10 rounded-xl ${s.bg} flex items-center justify-center mb-3 shadow-sm group-hover:scale-110 transition-transform`}>
                 <s.icon className="w-5 h-5 text-white" />
               </div>
-              <h3 className="font-heading font-semibold text-sm text-foreground mb-1 group-hover:text-primary transition-colors">{s.name}</h3>
-              <p className="text-[11px] text-muted-foreground mb-3">{s.desc}</p>
+              <h3 className="font-heading font-semibold text-base text-foreground mb-1 group-hover:text-primary transition-colors">{s.name}</h3>
+              <p className="text-sm text-muted-foreground mb-3">{s.desc}</p>
               <div className="flex flex-wrap gap-1.5">
                 {s.items.map((item) => (
-                  <span key={item} className="text-[10px] px-2 py-0.5 rounded-md bg-muted text-muted-foreground font-medium border border-border">
+                  <span key={item} className="text-xs px-2 py-0.5 rounded-md bg-muted text-muted-foreground font-medium border border-border">
                     {item}
                   </span>
                 ))}
               </div>
-              <div className="flex items-center gap-1 mt-3 text-[10px] text-primary font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="flex items-center gap-1 mt-3 text-xs text-primary font-medium opacity-0 group-hover:opacity-100 transition-opacity">
                 Order now <ArrowRight className="w-3 h-3" />
               </div>
             </motion.div>

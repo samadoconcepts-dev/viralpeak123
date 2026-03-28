@@ -40,7 +40,7 @@ const ResultsSection = () => {
               <div className="flex items-center justify-center gap-3 mb-3">
                 <span className="font-heading text-xl text-muted-foreground">{r.before}</span>
                 <ArrowRight className="w-3.5 h-3.5 text-primary/60" />
-                <span className="font-heading text-2xl font-bold text-primary">{r.after}</span>
+                <span className="font-heading text-3xl font-bold text-primary">{r.after}</span>
               </div>
               <span className="inline-block text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full mb-2">
                 {r.growth}

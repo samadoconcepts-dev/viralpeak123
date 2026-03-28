@@ -76,7 +76,7 @@ const HeroSection = () => {
                 { icon: Award, text: "Since 2020" },
                 { icon: Zap, text: "0.12s Avg. Delivery" },
               ].map((item) => (
-                <div key={item.text} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <div key={item.text} className="flex items-center gap-1.5 text-sm text-muted-foreground">
                   <item.icon className="w-3.5 h-3.5 text-primary" />
                   <span className="font-medium">{item.text}</span>
                 </div>

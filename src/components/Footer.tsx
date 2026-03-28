@@ -43,7 +43,7 @@ const Footer = () => {
                   <a
                     key={item.label}
                     href={item.href}
-                    className="text-xs text-muted-foreground hover:text-primary transition-colors font-medium"
+                    className="text-sm text-muted-foreground hover:text-primary transition-colors font-medium"
                   >
                     {item.label}
                   </a>

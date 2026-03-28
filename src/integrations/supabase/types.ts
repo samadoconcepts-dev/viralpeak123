@@ -584,6 +584,7 @@ export type Database = {
       site_settings: {
         Row: {
           id: string
+          is_public: boolean
           key: string
           updated_at: string
           updated_by: string | null
@@ -591,6 +592,7 @@ export type Database = {
         }
         Insert: {
           id?: string
+          is_public?: boolean
           key: string
           updated_at?: string
           updated_by?: string | null
@@ -598,6 +600,7 @@ export type Database = {
         }
         Update: {
           id?: string
+          is_public?: boolean
           key?: string
           updated_at?: string
           updated_by?: string | null
@@ -686,6 +689,7 @@ export type Database = {
       user_api_keys: {
         Row: {
           api_key: string
+          api_key_hash: string | null
           created_at: string
           id: string
           is_active: boolean
@@ -698,6 +702,7 @@ export type Database = {
         }
         Insert: {
           api_key: string
+          api_key_hash?: string | null
           created_at?: string
           id?: string
           is_active?: boolean
@@ -710,6 +715,7 @@ export type Database = {
         }
         Update: {
           api_key?: string
+          api_key_hash?: string | null
           created_at?: string
           id?: string
           is_active?: boolean

@@ -40,7 +40,7 @@ const HeroSection = () => {
             </motion.div>
 
             {/* Heading */}
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading font-bold leading-[1.1] mb-5 text-foreground">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-heading font-bold leading-[1.1] mb-5 text-foreground">
               Institutional-Grade{" "}
               <span className="text-gradient-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)] dark:drop-shadow-none">Social Growth</span>
               {" "}Infrastructure

@@ -37,7 +37,7 @@ const Footer = () => {
 
           {Object.entries(footerLinks).map(([heading, links]) => (
             <div key={heading}>
-              <p className="text-[10px] font-semibold text-foreground uppercase tracking-wider mb-3">{heading}</p>
+              <p className="text-xs font-semibold text-foreground uppercase tracking-wider mb-3">{heading}</p>
               <div className="flex flex-col gap-2">
                 {links.map((item) => (
                   <a

@@ -46,7 +46,7 @@ const HeroSection = () => {
               {" "}Infrastructure
             </h1>
 
-            <p className="text-sm sm:text-base text-muted-foreground mb-8 max-w-xl mx-auto leading-relaxed">
+            <p className="text-base sm:text-lg text-muted-foreground mb-8 max-w-xl mx-auto leading-relaxed">
               AI-driven engagement engine trusted by 140K+ creators and agencies. Real-time analytics, smart delivery, and enterprise-grade reliability.
             </p>
 

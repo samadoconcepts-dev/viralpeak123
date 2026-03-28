@@ -30,7 +30,7 @@ const Footer = () => {
               </div>
               <span className="font-heading font-bold text-sm text-foreground tracking-tight">ViralPeak</span>
             </div>
-            <p className="text-[10px] text-muted-foreground leading-relaxed">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               AI-powered social growth platform trusted by 140K+ users worldwide.
             </p>
           </div>

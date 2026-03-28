@@ -64,7 +64,7 @@ const ServicesSection = () => {
                   </span>
                 ))}
               </div>
-              <div className="flex items-center gap-1 mt-3 text-[10px] text-primary font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="flex items-center gap-1 mt-3 text-xs text-primary font-medium opacity-0 group-hover:opacity-100 transition-opacity">
                 Order now <ArrowRight className="w-3 h-3" />
               </div>
             </motion.div>

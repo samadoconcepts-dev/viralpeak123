@@ -18,7 +18,7 @@ const CTASection = () => {
             <h2 className="font-heading text-3xl md:text-4xl font-bold text-primary-foreground mb-3 tracking-tight">
               Ready to Grow Your Audience?
             </h2>
-            <p className="text-primary-foreground/70 mb-6 text-sm leading-relaxed">
+            <p className="text-primary-foreground/70 mb-6 text-base leading-relaxed">
               Join thousands of creators and brands who trust ViralPeak to amplify their social presence every day.
             </p>
             <Button size="lg" variant="secondary" className="gap-2 text-sm font-semibold rounded-lg shadow-elevated" asChild>

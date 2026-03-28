@@ -100,8 +100,8 @@ const HeroSection = () => {
                 className="text-center p-4 rounded-xl border border-border bg-card/50 backdrop-blur-sm"
               >
                 <stat.icon className="w-4 h-4 text-primary mx-auto mb-2" />
-                <p className="font-heading text-lg sm:text-xl font-bold text-primary">{stat.value}</p>
-                <p className="text-[10px] text-muted-foreground font-medium">{stat.label}</p>
+                <p className="font-heading text-xl sm:text-2xl font-bold text-primary">{stat.value}</p>
+                <p className="text-xs text-muted-foreground font-medium">{stat.label}</p>
               </motion.div>
             ))}
           </motion.div>

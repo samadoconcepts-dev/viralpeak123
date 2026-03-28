@@ -21,8 +21,8 @@ const StatsBar = () => {
               transition={{ delay: i * 0.08 }}
               className="text-center"
             >
-              <p className="font-heading text-xl md:text-2xl font-bold text-primary tracking-tight">{stat.value}</p>
-              <p className="text-[10px] text-muted-foreground mt-1 font-medium">{stat.label}</p>
+              <p className="font-heading text-2xl md:text-3xl font-bold text-primary tracking-tight">{stat.value}</p>
+              <p className="text-xs text-muted-foreground mt-1 font-medium">{stat.label}</p>
             </motion.div>
           ))}
         </div>

@@ -42,8 +42,8 @@ const FeaturesSection = () => {
               <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center mb-3 group-hover:bg-primary/15 transition-colors">
                 <f.icon className="w-4 h-4 text-primary" />
               </div>
-              <h3 className="font-heading font-semibold text-sm text-foreground mb-1">{f.title}</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">{f.description}</p>
+              <h3 className="font-heading font-semibold text-base text-foreground mb-1">{f.title}</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">{f.description}</p>
             </motion.div>
           ))}
         </div>

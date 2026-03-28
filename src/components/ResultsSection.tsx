@@ -42,10 +42,10 @@ const ResultsSection = () => {
                 <ArrowRight className="w-3.5 h-3.5 text-primary/60" />
                 <span className="font-heading text-3xl font-bold text-primary">{r.after}</span>
               </div>
-              <span className="inline-block text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full mb-2">
+              <span className="inline-block text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full mb-2">
                 {r.growth}
               </span>
-              <p className="text-[10px] text-muted-foreground font-medium">{r.orders}</p>
+              <p className="text-xs text-muted-foreground font-medium">{r.orders}</p>
             </motion.div>
           ))}
         </div>

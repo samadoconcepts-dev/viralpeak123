@@ -6,6 +6,13 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+function jsonResponse(data: any, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -68,15 +75,15 @@ async function getBalance(supabase: any, userId: string): Promise<number> {
 
 async function handleWithdraw(supabase: any, user: any, body: any) {
   const amount = Number(body.amount);
-  const bank = String(body.bank || "").trim();
+  const bank = String(body.bank || "").trim().slice(0, 100);
   const account = String(body.account || "").trim();
   const note = String(body.note || "").trim().slice(0, 500);
 
   if (!amount || isNaN(amount) || amount < 16000) {
     return jsonResponse({ error: "Minimum withdrawal is ₦16,000" }, 400);
   }
-  if (!bank || bank.length > 100) {
-    return jsonResponse({ error: "Valid bank name required" }, 400);
+  if (!bank) {
+    return jsonResponse({ error: "Bank name required" }, 400);
   }
   if (!account || !/^\d{10}$/.test(account)) {
     return jsonResponse({ error: "Valid 10-digit account number required" }, 400);
@@ -108,7 +115,6 @@ async function handleWithdraw(supabase: any, user: any, body: any) {
 async function handlePlaceOrder(supabase: any, user: any, body: any) {
   const { service, platform, link, quantity, cost } = body;
 
-  // Validate inputs
   if (!service || typeof service !== "string" || service.length > 200) {
     return jsonResponse({ error: "Invalid service" }, 400);
   }
@@ -131,7 +137,6 @@ async function handlePlaceOrder(supabase: any, user: any, body: any) {
   }
 
   // Create spend transaction
-  const reference = `ORD-${Date.now()}`;
   const { error: txError } = await supabase.from("transactions").insert({
     user_id: user.id,
     type: "spend",
@@ -139,7 +144,7 @@ async function handlePlaceOrder(supabase: any, user: any, body: any) {
     method: "wallet",
     status: "completed",
     description: `Order: ${service} (${qty} units)`,
-    reference,
+    reference: `ORD-${Date.now()}`,
   });
 
   if (txError) {
@@ -181,7 +186,6 @@ async function handlePlaceOrder(supabase: any, user: any, body: any) {
       if (referrerProfile && referrerProfile.user_id !== user.id) {
         const commission = orderCost * 0.10;
 
-        // Check for duplicate commission on this order
         const { data: existingRef } = await supabase
           .from("referrals")
           .select("id")
@@ -215,16 +219,4 @@ async function handlePlaceOrder(supabase: any, user: any, body: any) {
   }
 
   return jsonResponse({ success: true, order: orderData });
-}
-
-function jsonResponse(data: any, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-
-  var corsHeaders = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-  };
 }

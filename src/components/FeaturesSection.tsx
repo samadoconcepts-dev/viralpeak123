@@ -21,7 +21,7 @@ const FeaturesSection = () => {
           className="text-center mb-14"
         >
           <span className="inline-block text-xs font-semibold text-primary uppercase tracking-[0.2em] mb-3">Why Choose Us</span>
-          <h2 className="font-heading text-2xl md:text-3xl font-bold text-foreground tracking-tight">
+          <h2 className="font-heading text-3xl md:text-4xl font-bold text-foreground tracking-tight">
             Everything You Need to <span className="text-gradient-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)] dark:drop-shadow-none">Grow</span>
           </h2>
           <p className="text-muted-foreground mt-3 max-w-md mx-auto text-sm leading-relaxed">

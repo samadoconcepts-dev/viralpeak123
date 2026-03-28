@@ -168,117 +168,61 @@ export default function DashboardOrders() {
     }
     setSubmitting(true);
 
-    // Create spend transaction
-    const { error: txError } = await (supabase as any).from("transactions").insert({
-      user_id: user.id,
-      type: "spend",
-      amount: cost,
-      method: "wallet",
-      status: "completed",
-      description: `Order: ${service} (${quantity} units)`,
-      reference: `ORD-${Date.now()}`,
-    });
-
-    if (txError) {
-      setSubmitting(false);
-      toast({ title: "Payment failed", description: txError.message, variant: "destructive" });
-      return;
-    }
-
-    // Create the order
-    const { data: orderData, error } = await supabase.from("orders").insert({
-      user_id: user.id,
-      service,
-      platform,
-      link,
-      quantity,
-      cost,
-    }).select().single();
-    
-    if (error) {
-      setSubmitting(false);
-      toast({ title: "Error", description: error.message, variant: "destructive" });
-      return;
-    }
-
-    // Try to route through provider engine
     try {
-      // Find matching service ID from services table
-      const { data: svcMatch } = await supabase
-        .from("services")
-        .select("id")
-        .eq("name", service)
-        .eq("is_active", true)
-        .limit(1)
-        .single();
+      // Use server-side edge function for secure order placement
+      const { data, error: fnError } = await supabase.functions.invoke("wallet-operations", {
+        body: {
+          action: "place_order",
+          service,
+          platform,
+          link,
+          quantity,
+          cost,
+        },
+      });
 
-      if (svcMatch && orderData) {
-        const { data: routeResult } = await supabase.functions.invoke("smm-order-route", {
-          body: {
-            action: "place_order",
-            order_id: orderData.id,
-            service_id: svcMatch.id,
-            link,
-            quantity,
-          },
-        });
+      if (fnError) throw fnError;
+      if (data?.error) throw new Error(data.error);
 
-        if (routeResult?.routed) {
-          toast({
-            title: "Order placed & routed!",
-            description: `Routed to ${routeResult.provider}. ${formatNaira(cost)} deducted.`,
-          });
-        } else {
-          toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted. Processing manually.` });
-        }
-      } else {
-        toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
-      }
-    } catch {
-      toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
-    }
+      const orderData = data?.order;
 
-    // Process referral commission
-    try {
-      const { data: profile } = await (supabase as any)
-        .from("profiles")
-        .select("referred_by")
-        .eq("user_id", user.id)
-        .single();
-
-      if (profile?.referred_by && orderData) {
-        // Find the referrer's user_id from the ref code
-        const { data: referrerProfile } = await (supabase as any)
-          .from("profiles")
-          .select("user_id")
-          .like("user_id", `${profile.referred_by}%`)
+      // Try to route through provider engine
+      try {
+        const { data: svcMatch } = await supabase
+          .from("services")
+          .select("id")
+          .eq("name", service)
+          .eq("is_active", true)
           .limit(1)
           .single();
 
-        if (referrerProfile && referrerProfile.user_id !== user.id) {
-          const commission = cost * 0.10; // 10% commission
-          await (supabase as any).from("referrals").insert({
-            referrer_id: referrerProfile.user_id,
-            referred_user_id: user.id,
-            order_id: orderData.id,
-            commission_amount: commission,
-            commission_rate: 0.10,
-            status: "completed",
+        if (svcMatch && orderData) {
+          const { data: routeResult } = await supabase.functions.invoke("smm-order-route", {
+            body: {
+              action: "place_order",
+              order_id: orderData.id,
+              service_id: svcMatch.id,
+              link,
+              quantity,
+            },
           });
-          // Credit referrer wallet
-          await (supabase as any).from("transactions").insert({
-            user_id: referrerProfile.user_id,
-            type: "deposit",
-            amount: commission,
-            method: "referral",
-            status: "completed",
-            description: `Referral commission from order`,
-            reference: `REF-${Date.now()}`,
-          });
+
+          if (routeResult?.routed) {
+            toast({
+              title: "Order placed & routed!",
+              description: `Routed to ${routeResult.provider}. ${formatNaira(cost)} deducted.`,
+            });
+          } else {
+            toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted. Processing manually.` });
+          }
+        } else {
+          toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
         }
+      } catch {
+        toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
       }
-    } catch {
-      // Non-critical, don't block order
+    } catch (err: any) {
+      toast({ title: "Order failed", description: err.message, variant: "destructive" });
     }
 
     setSubmitting(false);

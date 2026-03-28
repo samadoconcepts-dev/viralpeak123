@@ -184,16 +184,17 @@ export default function DashboardWallet() {
     }
     setWithdrawing(true);
     try {
-      const { error } = await (supabase as any).from("transactions").insert({
-        user_id: user.id,
-        type: "withdraw",
-        amount: -amount,
-        method: "bank_transfer",
-        status: "pending",
-        description: `Withdrawal to ${withdrawBank} (${withdrawAccount})${withdrawNote ? ` - ${withdrawNote}` : ""}`,
-        reference: `WD-${Date.now()}`,
+      const { data, error } = await supabase.functions.invoke("wallet-operations", {
+        body: {
+          action: "withdraw",
+          amount,
+          bank: withdrawBank.trim(),
+          account: withdrawAccount.trim(),
+          note: withdrawNote.trim(),
+        },
       });
       if (error) throw error;
+      if (data?.error) throw new Error(data.error);
       toast({ title: "Withdrawal request submitted", description: `${formatNaira(amount)} will be sent to your account within 24 hours.` });
       setWithdrawOpen(false);
       setWithdrawAmount("");

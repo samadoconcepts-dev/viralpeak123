@@ -55,8 +55,8 @@ const ServicesSection = () => {
               <div className={`w-10 h-10 rounded-xl ${s.bg} flex items-center justify-center mb-3 shadow-sm group-hover:scale-110 transition-transform`}>
                 <s.icon className="w-5 h-5 text-white" />
               </div>
-              <h3 className="font-heading font-semibold text-sm text-foreground mb-1 group-hover:text-primary transition-colors">{s.name}</h3>
-              <p className="text-[11px] text-muted-foreground mb-3">{s.desc}</p>
+              <h3 className="font-heading font-semibold text-base text-foreground mb-1 group-hover:text-primary transition-colors">{s.name}</h3>
+              <p className="text-sm text-muted-foreground mb-3">{s.desc}</p>
               <div className="flex flex-wrap gap-1.5">
                 {s.items.map((item) => (
                   <span key={item} className="text-[10px] px-2 py-0.5 rounded-md bg-muted text-muted-foreground font-medium border border-border">

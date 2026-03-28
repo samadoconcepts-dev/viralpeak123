@@ -36,7 +36,7 @@ const ResultsSection = () => {
               transition={{ delay: i * 0.1 }}
               className="rounded-xl border border-border bg-card p-7 text-center hover:border-primary/25 transition-all duration-300"
             >
-              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-4">{r.platform}</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4">{r.platform}</p>
               <div className="flex items-center justify-center gap-3 mb-3">
                 <span className="font-heading text-lg text-muted-foreground">{r.before}</span>
                 <ArrowRight className="w-3.5 h-3.5 text-primary/60" />

@@ -21,7 +21,7 @@ const ResultsSection = () => {
           <span className="inline-block text-xs font-semibold text-primary uppercase tracking-[0.2em] mb-3">
             72M+ Successful Deliveries
           </span>
-          <h2 className="font-heading text-2xl md:text-3xl font-bold text-foreground tracking-tight">
+          <h2 className="font-heading text-3xl md:text-4xl font-bold text-foreground tracking-tight">
             Real Customer Results
           </h2>
         </motion.div>

@@ -24,7 +24,7 @@ const FeaturesSection = () => {
           <h2 className="font-heading text-3xl md:text-4xl font-bold text-foreground tracking-tight">
             Everything You Need to <span className="text-gradient-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)] dark:drop-shadow-none">Grow</span>
           </h2>
-          <p className="text-muted-foreground mt-3 max-w-md mx-auto text-sm leading-relaxed">
+          <p className="text-muted-foreground mt-3 max-w-md mx-auto text-base leading-relaxed">
             Powerful features built for creators, brands, agencies and resellers who demand results.
           </p>
         </motion.div>

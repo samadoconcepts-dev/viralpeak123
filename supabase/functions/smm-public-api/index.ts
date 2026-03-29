@@ -20,13 +20,32 @@ serve(async (req) => {
       return jsonError("API key required. Pass via x-api-key header or Authorization: Bearer <key>", 401);
     }
 
-    // Validate API key
-    const { data: keyRecord } = await supabase
+    // Validate API key - try hash lookup first, then plain text fallback
+    const encoder = new TextEncoder();
+    const hashBuffer = await crypto.subtle.digest("SHA-256", encoder.encode(apiKeyHeader));
+    const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+
+    let keyRecord = null;
+    // Try hash-based lookup
+    const { data: hashMatch } = await supabase
       .from("user_api_keys")
       .select("*")
-      .eq("api_key", apiKeyHeader)
+      .eq("api_key_hash", hashHex)
       .eq("is_active", true)
       .single();
+
+    if (hashMatch) {
+      keyRecord = hashMatch;
+    } else {
+      // Fallback: plain text match (for keys created before hashing)
+      const { data: plainMatch } = await supabase
+        .from("user_api_keys")
+        .select("*")
+        .eq("api_key", apiKeyHeader)
+        .eq("is_active", true)
+        .single();
+      keyRecord = plainMatch;
+    }
 
     if (!keyRecord) {
       return jsonError("Invalid or inactive API key", 401);

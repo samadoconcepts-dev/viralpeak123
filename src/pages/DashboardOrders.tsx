@@ -25,6 +25,15 @@ interface Order {
   created_at: string;
 }
 
+interface ServiceOption {
+  id: string;
+  name: string;
+  platform: string;
+  price: number;
+  min_order: number;
+  max_order: number;
+}
+
 interface AIRecommendation {
   service: string;
   quantity: number;
@@ -62,21 +71,13 @@ const riskColors: Record<string, string> = {
   high: "text-destructive",
 };
 
-const PRICE_PER_UNIT: Record<string, number> = {
-  "Instagram Followers": 1280,
-  "Instagram Likes": 480,
-  "TikTok Followers": 1600,
-  "TikTok Views": 160,
-  "YouTube Subscribers": 4000,
-  "YouTube Views": 800,
-  "Twitter Followers": 1920,
-};
-
 function detectPlatform(link: string): string {
   if (link.includes("instagram.com")) return "instagram";
   if (link.includes("tiktok.com")) return "tiktok";
   if (link.includes("youtube.com") || link.includes("youtu.be")) return "youtube";
   if (link.includes("twitter.com") || link.includes("x.com")) return "twitter";
+  if (link.includes("facebook.com") || link.includes("fb.com")) return "facebook";
+  if (link.includes("t.me") || link.includes("telegram")) return "telegram";
   return "instagram";
 }
 
@@ -86,25 +87,44 @@ export default function DashboardOrders() {
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const [orders, setOrders] = useState<Order[]>([]);
+  const [services, setServices] = useState<ServiceOption[]>([]);
+  const [selectedServiceId, setSelectedServiceId] = useState("");
   const [link, setLink] = useState("");
-  const [service, setService] = useState("Instagram Followers");
   const [quantity, setQuantity] = useState(1000);
   const [submitting, setSubmitting] = useState(false);
   const [filter, setFilter] = useState("all");
 
-  // Pre-select service from query params
+  // Load services from DB
   useEffect(() => {
-    const svcParam = searchParams.get("service");
-    if (svcParam && svcParam in PRICE_PER_UNIT) {
-      setService(svcParam);
-    } else if (svcParam) {
-      // Try to find a matching service
-      const match = Object.keys(PRICE_PER_UNIT).find(
-        (k) => k.toLowerCase().includes(svcParam.toLowerCase())
-      );
-      if (match) setService(match);
-    }
+    const loadServices = async () => {
+      const { data } = await supabase
+        .from("services")
+        .select("id, name, platform, price, min_order, max_order")
+        .eq("is_active", true)
+        .order("sort_order");
+      if (data) {
+        setServices(data as ServiceOption[]);
+        // Pre-select from query params
+        const svcParam = searchParams.get("service");
+        if (svcParam && data.length > 0) {
+          const match = data.find(
+            (s: any) => s.name === svcParam || s.name.toLowerCase().includes(svcParam.toLowerCase())
+          );
+          if (match) {
+            setSelectedServiceId(match.id);
+          } else {
+            setSelectedServiceId(data[0].id);
+          }
+        } else if (data.length > 0) {
+          setSelectedServiceId(data[0].id);
+        }
+      }
+    };
+    loadServices();
   }, [searchParams]);
+
+  const selectedService = services.find((s) => s.id === selectedServiceId);
+  const cost = selectedService ? selectedService.price * (quantity / 1000) : 0;
 
   // AI state
   const [aiLoading, setAiLoading] = useState(false);
@@ -151,11 +171,22 @@ export default function DashboardOrders() {
   }, [link]);
 
   const platform = detectPlatform(link);
-  const cost = (PRICE_PER_UNIT[service] || 0.5) * (quantity / 1000);
 
   const placeOrder = async () => {
     if (!user || !link.trim()) {
       toast({ title: "Please enter a link", variant: "destructive" });
+      return;
+    }
+    if (!selectedService) {
+      toast({ title: "Please select a service", variant: "destructive" });
+      return;
+    }
+    if (quantity < selectedService.min_order || quantity > selectedService.max_order) {
+      toast({
+        title: "Invalid quantity",
+        description: `Must be between ${selectedService.min_order} and ${selectedService.max_order}`,
+        variant: "destructive",
+      });
       return;
     }
     if (balance < cost) {
@@ -169,12 +200,12 @@ export default function DashboardOrders() {
     setSubmitting(true);
 
     try {
-      // Use server-side edge function for secure order placement
       const { data, error: fnError } = await supabase.functions.invoke("wallet-operations", {
         body: {
           action: "place_order",
-          service,
-          platform,
+          service: selectedService.name,
+          service_id: selectedService.id,
+          platform: selectedService.platform || platform,
           link,
           quantity,
           cost,
@@ -184,41 +215,12 @@ export default function DashboardOrders() {
       if (fnError) throw fnError;
       if (data?.error) throw new Error(data.error);
 
-      const orderData = data?.order;
-
-      // Try to route through provider engine
-      try {
-        const { data: svcMatch } = await supabase
-          .from("services")
-          .select("id")
-          .eq("name", service)
-          .eq("is_active", true)
-          .limit(1)
-          .single();
-
-        if (svcMatch && orderData) {
-          const { data: routeResult } = await supabase.functions.invoke("smm-order-route", {
-            body: {
-              action: "place_order",
-              order_id: orderData.id,
-              service_id: svcMatch.id,
-              link,
-              quantity,
-            },
-          });
-
-          if (routeResult?.routed) {
-            toast({
-              title: "Order placed & routed!",
-              description: `Routed to ${routeResult.provider}. ${formatNaira(cost)} deducted.`,
-            });
-          } else {
-            toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted. Processing manually.` });
-          }
-        } else {
-          toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
-        }
-      } catch {
+      if (data?.routed) {
+        toast({
+          title: "Order placed & routed!",
+          description: `Routed to provider. ${formatNaira(cost)} deducted.`,
+        });
+      } else {
         toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
       }
     } catch (err: any) {
@@ -234,11 +236,20 @@ export default function DashboardOrders() {
   };
 
   const applyRecommendation = (rec: AIRecommendation) => {
-    setService(rec.service in PRICE_PER_UNIT ? rec.service : service);
+    const match = services.find(
+      (s) => s.name.toLowerCase().includes(rec.service.toLowerCase()) ||
+             rec.service.toLowerCase().includes(s.name.toLowerCase())
+    );
+    if (match) setSelectedServiceId(match.id);
     setQuantity(rec.quantity);
   };
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
+
+  // Filter services by detected platform
+  const platformServices = link.trim()
+    ? services.filter((s) => s.platform === platform)
+    : services;
 
   return (
     <DashboardLayout title="Orders">
@@ -273,23 +284,28 @@ export default function DashboardOrders() {
             </div>
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">Service</label>
-              <Select value={service} onValueChange={setService}>
-                <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
+              <Select value={selectedServiceId} onValueChange={setSelectedServiceId}>
+                <SelectTrigger className="text-xs"><SelectValue placeholder="Select service" /></SelectTrigger>
                 <SelectContent>
-                  {Object.keys(PRICE_PER_UNIT).map((s) => (
-                    <SelectItem key={s} value={s}>{s}</SelectItem>
+                  {platformServices.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name} — {formatNaira(s.price)}/1K
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div>
-              <label className="text-[10px] text-muted-foreground mb-1 block">Quantity</label>
+              <label className="text-[10px] text-muted-foreground mb-1 block">
+                Quantity {selectedService && <span className="text-muted-foreground/60">({selectedService.min_order}–{selectedService.max_order})</span>}
+              </label>
               <Input
                 type="number"
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
                 className="text-xs"
-                min={100}
+                min={selectedService?.min_order || 100}
+                max={selectedService?.max_order || 100000}
               />
             </div>
             <div className="flex flex-col">
@@ -336,7 +352,6 @@ export default function DashboardOrders() {
 
                 {aiData && (
                   <div className="space-y-3">
-                    {/* AI Insights */}
                     <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/30 border border-border/30">
                       <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                       <div className="min-w-0">
@@ -354,7 +369,6 @@ export default function DashboardOrders() {
                       </div>
                     </div>
 
-                    {/* Recommendations */}
                     <div>
                       <p className="text-[10px] text-muted-foreground font-medium mb-2">Recommended Services</p>
                       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">

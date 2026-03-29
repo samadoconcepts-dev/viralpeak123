@@ -40,7 +40,7 @@ serve(async (req) => {
     }
 
     if (action === "place_order") {
-      return await handlePlaceOrder(supabase, user, body);
+      return await handlePlaceOrder(supabase, user, body, supabaseUrl, serviceKey);
     }
 
     return jsonResponse({ error: "Invalid action" }, 400);
@@ -112,8 +112,8 @@ async function handleWithdraw(supabase: any, user: any, body: any) {
   return jsonResponse({ success: true, message: "Withdrawal request submitted" });
 }
 
-async function handlePlaceOrder(supabase: any, user: any, body: any) {
-  const { service, platform, link, quantity, cost } = body;
+async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl: string, serviceKey: string) {
+  const { service, service_id, platform, link, quantity, cost } = body;
 
   if (!service || typeof service !== "string" || service.length > 200) {
     return jsonResponse({ error: "Invalid service" }, 400);
@@ -134,6 +134,29 @@ async function handlePlaceOrder(supabase: any, user: any, body: any) {
   const balance = await getBalance(supabase, user.id);
   if (orderCost > balance) {
     return jsonResponse({ error: "Insufficient balance" }, 400);
+  }
+
+  // Verify service exists and recalculate cost server-side
+  let verifiedServiceId = service_id;
+  if (service_id) {
+    const { data: svc } = await supabase
+      .from("services")
+      .select("id, name, price, min_order, max_order")
+      .eq("id", service_id)
+      .eq("is_active", true)
+      .single();
+
+    if (svc) {
+      const serverCost = svc.price * (qty / 1000);
+      // Allow small rounding difference
+      if (Math.abs(serverCost - orderCost) > 1) {
+        return jsonResponse({ error: "Price mismatch. Please refresh and try again." }, 400);
+      }
+      if (qty < svc.min_order || qty > svc.max_order) {
+        return jsonResponse({ error: `Quantity must be between ${svc.min_order} and ${svc.max_order}` }, 400);
+      }
+      verifiedServiceId = svc.id;
+    }
   }
 
   // Create spend transaction
@@ -165,6 +188,37 @@ async function handlePlaceOrder(supabase: any, user: any, body: any) {
   if (orderError) {
     console.error("Order insert error:", orderError);
     return jsonResponse({ error: "Order creation failed" }, 500);
+  }
+
+  // Auto-route to provider
+  let routed = false;
+  let routeProvider = "";
+  if (verifiedServiceId) {
+    try {
+      const routeResp = await fetch(`${supabaseUrl}/functions/v1/smm-order-route`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${serviceKey}`,
+        },
+        body: JSON.stringify({
+          action: "place_order",
+          order_id: orderData.id,
+          service_id: verifiedServiceId,
+          link,
+          quantity: qty,
+        }),
+      });
+      const routeData = await routeResp.json();
+      if (routeData?.routed) {
+        routed = true;
+        routeProvider = routeData.provider || "";
+        // Update order status to processing
+        await supabase.from("orders").update({ status: "processing" }).eq("id", orderData.id);
+      }
+    } catch (routeErr) {
+      console.error("Auto-route failed:", routeErr);
+    }
   }
 
   // Process referral commission
@@ -218,5 +272,5 @@ async function handlePlaceOrder(supabase: any, user: any, body: any) {
     // Non-critical
   }
 
-  return jsonResponse({ success: true, order: orderData });
+  return jsonResponse({ success: true, order: orderData, routed, provider: routeProvider });
 }

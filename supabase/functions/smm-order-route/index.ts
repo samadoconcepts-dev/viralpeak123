@@ -118,6 +118,9 @@ serve(async (req) => {
 
     // Auth check
     const authHeader = req.headers.get("authorization");
+    const isCronInvocation =
+      authHeader === `Bearer ${Deno.env.get("SUPABASE_ANON_KEY")}` &&
+      req.headers.get("x-cron-source") === "provider-status-sync";
     const anonClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: authHeader || "" } },
     });
@@ -285,7 +288,7 @@ serve(async (req) => {
 
     // ===== SYNC ALL ACTIVE ORDERS =====
     if (action === "sync_orders") {
-      if (!isAdmin) return jsonError("Admin only", 403);
+      if (!isAdmin && !isCronInvocation) return jsonError("Admin only", 403);
 
       const { data: activeOrders } = await supabase
         .from("provider_orders")

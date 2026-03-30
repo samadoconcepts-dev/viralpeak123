@@ -40,7 +40,7 @@ serve(async (req) => {
     }
 
     if (action === "place_order") {
-      return await handlePlaceOrder(supabase, user, body, supabaseUrl, serviceKey);
+      return await handlePlaceOrder(supabase, user, body, supabaseUrl, serviceKey, authHeader);
     }
 
     return jsonResponse({ error: "Invalid action" }, 400);
@@ -112,7 +112,39 @@ async function handleWithdraw(supabase: any, user: any, body: any) {
   return jsonResponse({ success: true, message: "Withdrawal request submitted" });
 }
 
-async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl: string, serviceKey: string) {
+async function refundFailedOrder(
+  supabase: any,
+  userId: string,
+  orderId: string,
+  amount: number,
+  service: string,
+  reason: string,
+) {
+  const refundReference = `RFD-${orderId}`;
+
+  const { data: existingRefund } = await supabase
+    .from("transactions")
+    .select("id")
+    .eq("reference", refundReference)
+    .limit(1);
+
+  if (!existingRefund || existingRefund.length === 0) {
+    await supabase.from("transactions").insert({
+      user_id: userId,
+      type: "deposit",
+      amount,
+      method: "wallet_refund",
+      status: "completed",
+      description: `Refund for failed order: ${service}`,
+      reference: refundReference,
+    });
+  }
+
+  await supabase.from("orders").update({ status: "failed" }).eq("id", orderId);
+  console.error("Order routing refunded:", reason);
+}
+
+async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl: string, serviceKey: string, authHeader?: string | null) {
   const { service, service_id, platform, link, quantity, cost } = body;
 
   if (!service || typeof service !== "string" || service.length > 200) {
@@ -199,7 +231,7 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${serviceKey}`,
+          Authorization: authHeader || `Bearer ${serviceKey}`,
         },
         body: JSON.stringify({
           action: "place_order",
@@ -270,6 +302,15 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
     }
   } catch {
     // Non-critical
+  }
+
+  if (!routed) {
+    const routeFailureMessage = verifiedServiceId
+      ? "Order could not be sent to a provider. Your wallet has been refunded."
+      : "No active provider mapping found for this service. Your wallet has been refunded.";
+
+    await refundFailedOrder(supabase, user.id, orderData.id, orderCost, service, routeFailureMessage);
+    return jsonResponse({ error: routeFailureMessage, order: orderData, routed: false }, 502);
   }
 
   return jsonResponse({ success: true, order: orderData, routed, provider: routeProvider });

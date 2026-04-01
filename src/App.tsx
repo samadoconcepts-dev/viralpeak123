@@ -40,6 +40,7 @@ import AdminProviders from "./pages/admin/AdminProviders";
 import AdminServiceMappings from "./pages/admin/AdminServiceMappings";
 import AdminApiDashboard from "./pages/admin/AdminApiDashboard";
 import AdminMarkup from "./pages/admin/AdminMarkup";
+import AdminAudit from "./pages/admin/AdminAudit";
 
 const queryClient = new QueryClient();
 

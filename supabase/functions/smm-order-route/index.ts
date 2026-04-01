@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version, x-cron-source, x-internal-service",
 };
 
 interface ProviderMapping {
@@ -28,7 +28,6 @@ interface ProviderMapping {
   } | null;
 }
 
-// Simple XOR-based obfuscation for API keys (use proper encryption in production)
 function decryptKey(encrypted: string): string {
   try {
     const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "fallback";
@@ -39,7 +38,7 @@ function decryptKey(encrypted: string): string {
     }
     return result;
   } catch {
-    return encrypted; // If decryption fails, try raw
+    return encrypted;
   }
 }
 
@@ -52,7 +51,6 @@ function encryptKey(raw: string): string {
   return btoa(result);
 }
 
-// Standard SMM API call (most panels use same format)
 async function callProviderAPI(
   apiUrl: string,
   apiKey: string,
@@ -89,7 +87,6 @@ async function callProviderAPI(
   }
 }
 
-// Score-based provider selection
 function rankProviders(mappings: ProviderMapping[]): ProviderMapping[] {
   const priorityWeight: Record<string, number> = { primary: 30, secondary: 15, backup: 0 };
 
@@ -99,7 +96,6 @@ function rankProviders(mappings: ProviderMapping[]): ProviderMapping[] {
       const perf = m.performance;
       const perfScore = perf ? perf.score : 50;
       const prioScore = priorityWeight[m.provider.priority] || 0;
-      // Lower price = better (normalize: max 20 pts for cheapest)
       const priceScore = m.provider_price > 0 ? Math.max(0, 20 - m.provider_price / 10) : 10;
       return { ...m, _totalScore: perfScore + prioScore + priceScore };
     })
@@ -111,34 +107,40 @@ serve(async (req) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
   const supabase = createClient(supabaseUrl, serviceKey);
 
   try {
     const { action, ...body } = await req.json();
 
-    // Auth check
     const authHeader = req.headers.get("authorization");
+    const isInternalService = req.headers.get("x-internal-service") === "wallet-operations";
     const isCronInvocation =
-      authHeader === `Bearer ${Deno.env.get("SUPABASE_ANON_KEY")}` &&
+      authHeader === `Bearer ${anonKey}` &&
       req.headers.get("x-cron-source") === "provider-status-sync";
-    const anonClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
-      global: { headers: { Authorization: authHeader || "" } },
-    });
-    const { data: { user }, error: authErr } = await anonClient.auth.getUser();
 
-    // For admin-only actions
-    const isAdmin = user ? await checkAdmin(supabase, user.id) : false;
+    let user: any = null;
+    let isAdmin = false;
 
-    // ===== PLACE ORDER (routes through providers) =====
+    if (!isInternalService && !isCronInvocation) {
+      const anonClient = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authHeader || "" } },
+      });
+      const { data: { user: u } } = await anonClient.auth.getUser();
+      user = u;
+      isAdmin = user ? await checkAdmin(supabase, user.id) : false;
+    }
+
+    // ===== PLACE ORDER =====
     if (action === "place_order") {
-      if (!user) return jsonError("Unauthorized", 401);
+      // Allow internal service calls (from wallet-operations) or authenticated users
+      if (!isInternalService && !user) return jsonError("Unauthorized", 401);
 
       const { order_id, service_id, link, quantity } = body;
       if (!order_id || !service_id || !link || !quantity) {
         return jsonError("Missing required fields");
       }
 
-      // Find all active mappings for this service
       const { data: mappings } = await supabase
         .from("service_mappings")
         .select(`
@@ -149,12 +151,10 @@ serve(async (req) => {
         .eq("is_active", true);
 
       if (!mappings || mappings.length === 0) {
-        // No provider mapping — mark as manual
-        return jsonResponse({ routed: false, message: "No provider mapping found. Order will be processed manually." });
+        return jsonResponse({ routed: false, message: "No provider mapping found." });
       }
 
-      // Get performance data
-      const providerIds = mappings.map((m: any) => m.provider.id);
+      const providerIds = mappings.map((m: any) => (Array.isArray(m.provider) ? m.provider[0] : m.provider).id);
       const { data: perfData } = await supabase
         .from("provider_performance")
         .select("*")
@@ -179,14 +179,12 @@ serve(async (req) => {
         const provider = mapping.provider;
         const apiKey = decryptKey(provider.api_key_encrypted);
 
-        // Call provider API
         const result = await callProviderAPI(provider.api_url, apiKey, "add", {
           service: mapping.external_service_id,
           link,
           quantity,
         });
 
-        // Log API call
         await supabase.from("api_logs").insert({
           provider_id: provider.id,
           order_id,
@@ -201,7 +199,6 @@ serve(async (req) => {
         });
 
         if (result.success && result.data?.order) {
-          // Success! Record provider order
           const charge = mapping.provider_price * (quantity / 1000);
           const markup = mapping.markup_percent;
           const profit = charge * (markup / 100);
@@ -219,10 +216,7 @@ serve(async (req) => {
             profit,
           });
 
-          // Update order status
           await supabase.from("orders").update({ status: "processing" }).eq("id", order_id);
-
-          // Update performance
           await updatePerformance(supabase, provider.id, mapping.id, "success");
 
           return jsonResponse({
@@ -234,7 +228,6 @@ serve(async (req) => {
         }
 
         lastError = result.error || "Provider returned no order ID";
-        // Log failure and try next
         await supabase.from("provider_orders").insert({
           order_id,
           provider_id: provider.id,
@@ -249,13 +242,14 @@ serve(async (req) => {
         await updatePerformance(supabase, provider.id, mapping.id, "failure");
       }
 
-      // All providers failed
+      // All providers failed — mark order as failed
+      await supabase.from("orders").update({ status: "failed" }).eq("id", order_id);
       return jsonResponse({ routed: false, message: `All ${attempt} providers failed. Last error: ${lastError}` });
     }
 
     // ===== CHECK ORDER STATUS =====
     if (action === "check_status") {
-      if (!isAdmin && !user) return jsonError("Unauthorized", 401);
+      if (!isAdmin && !user && !isInternalService) return jsonError("Unauthorized", 401);
 
       const { provider_order_id } = body;
       const { data: po } = await supabase
@@ -288,12 +282,13 @@ serve(async (req) => {
 
     // ===== SYNC ALL ACTIVE ORDERS =====
     if (action === "sync_orders") {
-      if (!isAdmin && !isCronInvocation) return jsonError("Admin only", 403);
+      if (!isAdmin && !isCronInvocation && !isInternalService) return jsonError("Admin only", 403);
 
       const { data: activeOrders } = await supabase
         .from("provider_orders")
         .select("*, provider:smm_providers(api_url, api_key_encrypted)")
         .in("status", ["pending", "processing", "in_progress"])
+        .not("external_order_id", "is", null)
         .limit(100);
 
       let synced = 0, errors = 0;
@@ -315,9 +310,38 @@ serve(async (req) => {
             remains: result.data.remains,
           }).eq("id", po.id);
 
-          // Sync parent order status
-          if (["completed", "partial", "cancelled"].includes(newStatus)) {
-            await supabase.from("orders").update({ status: newStatus === "partial" ? "completed" : newStatus }).eq("id", po.order_id);
+          // Propagate terminal statuses to parent order
+          if (["completed", "partial", "cancelled", "failed"].includes(newStatus)) {
+            const parentStatus = newStatus === "partial" ? "completed" : newStatus;
+            await supabase.from("orders").update({ status: parentStatus }).eq("id", po.order_id);
+
+            // Auto-refund cancelled/failed orders
+            if (["cancelled", "failed"].includes(newStatus)) {
+              const { data: order } = await supabase
+                .from("orders")
+                .select("user_id, cost, service")
+                .eq("id", po.order_id)
+                .single();
+              if (order) {
+                const refRef = `RFD-${po.order_id}`;
+                const { data: existingRefund } = await supabase
+                  .from("transactions")
+                  .select("id")
+                  .eq("reference", refRef)
+                  .limit(1);
+                if (!existingRefund || existingRefund.length === 0) {
+                  await supabase.from("transactions").insert({
+                    user_id: order.user_id,
+                    type: "deposit",
+                    amount: order.cost,
+                    method: "wallet_refund",
+                    status: "completed",
+                    description: `Auto-refund: ${order.service} (provider ${newStatus})`,
+                    reference: refRef,
+                  });
+                }
+              }
+            }
           }
           synced++;
         } else {
@@ -361,7 +385,7 @@ serve(async (req) => {
       return jsonError(result.error || "Refill failed");
     }
 
-    // ===== ENCRYPT KEY (admin utility) =====
+    // ===== ENCRYPT KEY =====
     if (action === "encrypt_key") {
       if (!isAdmin) return jsonError("Admin only", 403);
       const { raw_key } = body;

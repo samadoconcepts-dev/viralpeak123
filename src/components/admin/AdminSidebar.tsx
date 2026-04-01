@@ -1,4 +1,4 @@
-import { BarChart3, Users, ShoppingCart, Settings, LayoutDashboard, Moon, Sun, LogOut, Package, DollarSign, ArrowLeft, Shield, Server, Link2, Activity, Percent } from "lucide-react";
+import { BarChart3, Users, ShoppingCart, Settings, LayoutDashboard, Moon, Sun, LogOut, Package, DollarSign, ArrowLeft, Shield, Server, Link2, Activity, Percent, FileSearch } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
@@ -36,6 +36,7 @@ const apiNav = [
   { title: "Service Mappings", url: "/admin/mappings", icon: Link2 },
   { title: "API Dashboard", url: "/admin/api", icon: Activity },
   { title: "Markup & Pricing", url: "/admin/markup", icon: Percent },
+  { title: "Audit & Refunds", url: "/admin/audit", icon: FileSearch },
 ];
 
 export function AdminSidebar() {

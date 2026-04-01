@@ -40,7 +40,7 @@ serve(async (req) => {
     }
 
     if (action === "place_order") {
-      return await handlePlaceOrder(supabase, user, body, supabaseUrl, serviceKey, authHeader);
+      return await handlePlaceOrder(supabase, user, body, supabaseUrl, serviceKey);
     }
 
     return jsonResponse({ error: "Invalid action" }, 400);
@@ -144,7 +144,7 @@ async function refundFailedOrder(
   console.error("Order routing refunded:", reason);
 }
 
-async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl: string, serviceKey: string, authHeader?: string | null) {
+async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl: string, serviceKey: string) {
   const { service, service_id, platform, link, quantity, cost } = body;
 
   if (!service || typeof service !== "string" || service.length > 200) {
@@ -162,13 +162,11 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
     return jsonResponse({ error: "Invalid cost" }, 400);
   }
 
-  // Verify balance server-side
   const balance = await getBalance(supabase, user.id);
   if (orderCost > balance) {
     return jsonResponse({ error: "Insufficient balance" }, 400);
   }
 
-  // Verify service exists and recalculate cost server-side
   let verifiedServiceId = service_id;
   if (service_id) {
     const { data: svc } = await supabase
@@ -180,7 +178,6 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
 
     if (svc) {
       const serverCost = svc.price * (qty / 1000);
-      // Allow small rounding difference
       if (Math.abs(serverCost - orderCost) > 1) {
         return jsonResponse({ error: "Price mismatch. Please refresh and try again." }, 400);
       }
@@ -222,7 +219,7 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
     return jsonResponse({ error: "Order creation failed" }, 500);
   }
 
-  // Auto-route to provider
+  // Auto-route to provider using internal service header (bypasses user auth in smm-order-route)
   let routed = false;
   let routeProvider = "";
   if (verifiedServiceId) {
@@ -231,7 +228,8 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: authHeader || `Bearer ${serviceKey}`,
+          "Authorization": `Bearer ${serviceKey}`,
+          "x-internal-service": "wallet-operations",
         },
         body: JSON.stringify({
           action: "place_order",
@@ -242,11 +240,9 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
         }),
       });
       const routeData = await routeResp.json();
-      if (routeData?.routed) {
+      if (routeData?.routed && routeData?.external_order_id) {
         routed = true;
         routeProvider = routeData.provider || "";
-        // Update order status to processing
-        await supabase.from("orders").update({ status: "processing" }).eq("id", orderData.id);
       }
     } catch (routeErr) {
       console.error("Auto-route failed:", routeErr);
@@ -265,8 +261,7 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
       const { data: referrerProfile } = await supabase
         .from("profiles")
         .select("user_id")
-        .like("user_id", `${profile.referred_by}%`)
-        .limit(1)
+        .eq("user_id", profile.referred_by)
         .single();
 
       if (referrerProfile && referrerProfile.user_id !== user.id) {

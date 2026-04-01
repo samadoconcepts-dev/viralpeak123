@@ -14,19 +14,17 @@ serve(async (req) => {
   const supabase = createClient(supabaseUrl, serviceKey);
 
   try {
-    // Auth via API key header
     const apiKeyHeader = req.headers.get("x-api-key") || req.headers.get("authorization")?.replace("Bearer ", "");
     if (!apiKeyHeader) {
       return jsonError("API key required. Pass via x-api-key header or Authorization: Bearer <key>", 401);
     }
 
-    // Validate API key - try hash lookup first, then plain text fallback
+    // Validate API key
     const encoder = new TextEncoder();
     const hashBuffer = await crypto.subtle.digest("SHA-256", encoder.encode(apiKeyHeader));
     const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
 
     let keyRecord = null;
-    // Try hash-based lookup
     const { data: hashMatch } = await supabase
       .from("user_api_keys")
       .select("*")
@@ -37,7 +35,6 @@ serve(async (req) => {
     if (hashMatch) {
       keyRecord = hashMatch;
     } else {
-      // Fallback: plain text match (for keys created before hashing)
       const { data: plainMatch } = await supabase
         .from("user_api_keys")
         .select("*")
@@ -51,7 +48,7 @@ serve(async (req) => {
       return jsonError("Invalid or inactive API key", 401);
     }
 
-    // Rate limit check
+    // Rate limit
     const now = new Date();
     const lastUsed = keyRecord.last_used_at ? new Date(keyRecord.last_used_at) : null;
     const sameDay = lastUsed && lastUsed.toDateString() === now.toDateString();
@@ -60,7 +57,6 @@ serve(async (req) => {
       return jsonError("Rate limit exceeded. Try again tomorrow.", 429);
     }
 
-    // Update usage
     await supabase.from("user_api_keys").update({
       last_used_at: now.toISOString(),
       requests_today: sameDay ? keyRecord.requests_today + 1 : 1,
@@ -91,7 +87,6 @@ serve(async (req) => {
         return jsonError("service, link, and quantity are required");
       }
 
-      // Lookup service
       const { data: svc } = await supabase
         .from("services")
         .select("*")
@@ -107,7 +102,7 @@ serve(async (req) => {
 
       const cost = svc.price * (quantity / 1000);
 
-      // Check wallet balance
+      // Check balance
       const { data: txns } = await supabase
         .from("transactions")
         .select("type, amount, status")
@@ -116,7 +111,7 @@ serve(async (req) => {
       const balance = (txns || []).reduce((acc: number, t: any) => {
         if (t.status !== "completed") return acc;
         if (t.type === "deposit") return acc + Number(t.amount);
-        return acc - Number(t.amount);
+        return acc - Math.abs(Number(t.amount));
       }, 0);
 
       if (balance < cost) {
@@ -145,13 +140,14 @@ serve(async (req) => {
 
       if (orderErr) return jsonError(orderErr.message);
 
-      // Try to route through providers
+      // Route via internal service header
       try {
         const routeResp = await fetch(`${supabaseUrl}/functions/v1/smm-order-route`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${serviceKey}`,
+            "Authorization": `Bearer ${serviceKey}`,
+            "x-internal-service": "wallet-operations",
           },
           body: JSON.stringify({
             action: "place_order",
@@ -162,13 +158,40 @@ serve(async (req) => {
           }),
         });
         const routeData = await routeResp.json();
-        return jsonResponse({ order: order.id, status: "processing", ...routeData });
-      } catch {
-        return jsonResponse({ order: order.id, status: "pending", routed: false });
+        if (routeData?.routed && routeData?.external_order_id) {
+          return jsonResponse({ order: order.id, status: "processing", provider: routeData.provider, external_order_id: routeData.external_order_id });
+        }
+        // Routing failed — refund
+        const refRef = `RFD-${order.id}`;
+        await supabase.from("transactions").insert({
+          user_id: userId,
+          type: "deposit",
+          amount: cost,
+          method: "wallet_refund",
+          status: "completed",
+          description: `Refund: ${svc.name} (routing failed)`,
+          reference: refRef,
+        });
+        await supabase.from("orders").update({ status: "failed" }).eq("id", order.id);
+        return jsonResponse({ order: order.id, status: "failed", error: routeData?.message || "All providers failed. Wallet refunded." });
+      } catch (e) {
+        // Routing error — refund
+        const refRef = `RFD-${order.id}`;
+        await supabase.from("transactions").insert({
+          user_id: userId,
+          type: "deposit",
+          amount: cost,
+          method: "wallet_refund",
+          status: "completed",
+          description: `Refund: ${svc.name} (routing error)`,
+          reference: refRef,
+        });
+        await supabase.from("orders").update({ status: "failed" }).eq("id", order.id);
+        return jsonResponse({ order: order.id, status: "failed", error: "Provider routing error. Wallet refunded." });
       }
     }
 
-    // ===== GET /status?order=<id> =====
+    // ===== GET /status =====
     if (method === "GET" && path === "status") {
       const orderId = url.searchParams.get("order");
       if (!orderId) return jsonError("order parameter required");
@@ -189,10 +212,7 @@ serve(async (req) => {
         .order("created_at", { ascending: false })
         .limit(1);
 
-      return jsonResponse({
-        ...order,
-        provider_status: provOrders?.[0] || null,
-      });
+      return jsonResponse({ ...order, provider_status: provOrders?.[0] || null });
     }
 
     // ===== GET /balance =====
@@ -205,7 +225,7 @@ serve(async (req) => {
       const balance = (txns || []).reduce((acc: number, t: any) => {
         if (t.status !== "completed") return acc;
         if (t.type === "deposit") return acc + Number(t.amount);
-        return acc - Number(t.amount);
+        return acc - Math.abs(Number(t.amount));
       }, 0);
 
       return jsonResponse({ balance, currency: "NGN" });

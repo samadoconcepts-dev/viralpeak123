@@ -85,6 +85,7 @@ const App = () => (
                 <Route path="/admin/mappings" element={<AdminRoute><AdminServiceMappings /></AdminRoute>} />
                 <Route path="/admin/api" element={<AdminRoute><AdminApiDashboard /></AdminRoute>} />
                 <Route path="/admin/markup" element={<AdminRoute><AdminMarkup /></AdminRoute>} />
+                <Route path="/admin/audit" element={<AdminRoute><AdminAudit /></AdminRoute>} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </NotificationsProvider>

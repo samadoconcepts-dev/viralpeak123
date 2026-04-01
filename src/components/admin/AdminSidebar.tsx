@@ -36,6 +36,7 @@ const apiNav = [
   { title: "Service Mappings", url: "/admin/mappings", icon: Link2 },
   { title: "API Dashboard", url: "/admin/api", icon: Activity },
   { title: "Markup & Pricing", url: "/admin/markup", icon: Percent },
+  { title: "Audit & Refunds", url: "/admin/audit", icon: FileSearch },
 ];
 
 export function AdminSidebar() {

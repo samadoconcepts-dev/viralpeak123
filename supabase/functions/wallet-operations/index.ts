@@ -73,6 +73,15 @@ async function getBalance(supabase: any, userId: string): Promise<number> {
   return deposits - spent - pendingWithdrawals;
 }
 
+async function getExchangeRate(supabase: any): Promise<number> {
+  const { data } = await supabase
+    .from("site_settings")
+    .select("value")
+    .eq("key", "exchange_rate")
+    .single();
+  return data?.value?.usd_to_ngn || 1600;
+}
+
 async function handleWithdraw(supabase: any, user: any, body: any) {
   const amount = Number(body.amount);
   const bank = String(body.bank || "").trim().slice(0, 100);
@@ -145,7 +154,8 @@ async function refundFailedOrder(
 }
 
 async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl: string, serviceKey: string) {
-  const { service, service_id, platform, link, quantity, cost } = body;
+  const { service, service_id, platform, link, quantity } = body;
+  // We intentionally IGNORE the client-sent `cost` — we recalculate server-side
 
   if (!service || typeof service !== "string" || service.length > 200) {
     return jsonResponse({ error: "Invalid service" }, 400);
@@ -154,38 +164,92 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
     return jsonResponse({ error: "Invalid link" }, 400);
   }
   const qty = Number(quantity);
-  const orderCost = Number(cost);
-  if (!qty || qty < 1 || qty > 1000000) {
+  if (!qty || qty < 1 || qty > 10000000) {
     return jsonResponse({ error: "Invalid quantity" }, 400);
   }
-  if (!orderCost || orderCost < 0 || orderCost > 10000000) {
-    return jsonResponse({ error: "Invalid cost" }, 400);
+
+  // --- SERVER-SIDE PRICE CALCULATION (never trust frontend) ---
+  let verifiedServiceId = service_id;
+  let orderCost = 0;
+
+  if (!service_id) {
+    return jsonResponse({ error: "Service ID is required" }, 400);
   }
 
+  const { data: svc } = await supabase
+    .from("services")
+    .select("id, name, price, min_order, max_order")
+    .eq("id", service_id)
+    .eq("is_active", true)
+    .single();
+
+  if (!svc) {
+    return jsonResponse({ error: "Service not found or inactive" }, 400);
+  }
+
+  // Validate quantity against service min/max
+  if (qty < svc.min_order) {
+    return jsonResponse({ error: `Minimum order quantity is ${svc.min_order}` }, 400);
+  }
+  if (qty > svc.max_order) {
+    return jsonResponse({ error: `Maximum order quantity is ${svc.max_order}` }, 400);
+  }
+
+  // Recalculate cost server-side (price is per 1K units)
+  orderCost = svc.price * (qty / 1000);
+  verifiedServiceId = svc.id;
+
+  // --- PROFIT MARGIN CHECK ---
+  // Get exchange rate and check if we'd lose money on this order
+  const exchangeRate = await getExchangeRate(supabase);
+
+  const { data: mapping } = await supabase
+    .from("service_mappings")
+    .select("provider_price, markup_percent")
+    .eq("internal_service_id", verifiedServiceId)
+    .eq("is_active", true)
+    .order("provider_price", { ascending: true })
+    .limit(1)
+    .single();
+
+  if (mapping) {
+    const apiCostUsd = mapping.provider_price * (qty / 1000);
+    const apiCostNgn = apiCostUsd * exchangeRate;
+
+    if (apiCostNgn >= orderCost) {
+      // Log warning for admin
+      console.error(`LOSS ALERT: Service "${svc.name}" — API cost ₦${apiCostNgn.toFixed(2)} >= selling price ₦${orderCost.toFixed(2)}`);
+      return jsonResponse({
+        error: "This service is temporarily unavailable due to pricing adjustment. Please try again later or contact support.",
+      }, 400);
+    }
+  }
+
+  // --- BALANCE CHECK ---
   const balance = await getBalance(supabase, user.id);
   if (orderCost > balance) {
-    return jsonResponse({ error: "Insufficient balance" }, 400);
+    return jsonResponse({
+      error: "Insufficient balance",
+      required: orderCost,
+      available: balance,
+      shortfall: orderCost - balance,
+    }, 400);
   }
 
-  let verifiedServiceId = service_id;
-  if (service_id) {
-    const { data: svc } = await supabase
-      .from("services")
-      .select("id, name, price, min_order, max_order")
-      .eq("id", service_id)
-      .eq("is_active", true)
-      .single();
+  // --- DUPLICATE CHECK (prevent double-submit within 30s) ---
+  const thirtySecsAgo = new Date(Date.now() - 30000).toISOString();
+  const { data: recentDupe } = await supabase
+    .from("orders")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("link", link)
+    .eq("service", svc.name)
+    .eq("quantity", qty)
+    .gte("created_at", thirtySecsAgo)
+    .limit(1);
 
-    if (svc) {
-      const serverCost = svc.price * (qty / 1000);
-      if (Math.abs(serverCost - orderCost) > 1) {
-        return jsonResponse({ error: "Price mismatch. Please refresh and try again." }, 400);
-      }
-      if (qty < svc.min_order || qty > svc.max_order) {
-        return jsonResponse({ error: `Quantity must be between ${svc.min_order} and ${svc.max_order}` }, 400);
-      }
-      verifiedServiceId = svc.id;
-    }
+  if (recentDupe && recentDupe.length > 0) {
+    return jsonResponse({ error: "Duplicate order detected. Please wait before resubmitting." }, 400);
   }
 
   // Create spend transaction
@@ -195,7 +259,7 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
     amount: orderCost,
     method: "wallet",
     status: "completed",
-    description: `Order: ${service} (${qty} units)`,
+    description: `Order: ${svc.name} (${qty} units)`,
     reference: `ORD-${Date.now()}`,
   });
 
@@ -207,7 +271,7 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
   // Create order
   const { data: orderData, error: orderError } = await supabase.from("orders").insert({
     user_id: user.id,
-    service,
+    service: svc.name,
     platform: platform || "instagram",
     link,
     quantity: qty,
@@ -219,34 +283,32 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
     return jsonResponse({ error: "Order creation failed" }, 500);
   }
 
-  // Auto-route to provider using internal service header (bypasses user auth in smm-order-route)
+  // Auto-route to provider
   let routed = false;
   let routeProvider = "";
-  if (verifiedServiceId) {
-    try {
-      const routeResp = await fetch(`${supabaseUrl}/functions/v1/smm-order-route`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${serviceKey}`,
-          "x-internal-service": "wallet-operations",
-        },
-        body: JSON.stringify({
-          action: "place_order",
-          order_id: orderData.id,
-          service_id: verifiedServiceId,
-          link,
-          quantity: qty,
-        }),
-      });
-      const routeData = await routeResp.json();
-      if (routeData?.routed && routeData?.external_order_id) {
-        routed = true;
-        routeProvider = routeData.provider || "";
-      }
-    } catch (routeErr) {
-      console.error("Auto-route failed:", routeErr);
+  try {
+    const routeResp = await fetch(`${supabaseUrl}/functions/v1/smm-order-route`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${serviceKey}`,
+        "x-internal-service": "wallet-operations",
+      },
+      body: JSON.stringify({
+        action: "place_order",
+        order_id: orderData.id,
+        service_id: verifiedServiceId,
+        link,
+        quantity: qty,
+      }),
+    });
+    const routeData = await routeResp.json();
+    if (routeData?.routed && routeData?.external_order_id) {
+      routed = true;
+      routeProvider = routeData.provider || "";
     }
+  } catch (routeErr) {
+    console.error("Auto-route failed:", routeErr);
   }
 
   // Process referral commission
@@ -300,11 +362,8 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
   }
 
   if (!routed) {
-    const routeFailureMessage = verifiedServiceId
-      ? "Order could not be sent to a provider. Your wallet has been refunded."
-      : "No active provider mapping found for this service. Your wallet has been refunded.";
-
-    await refundFailedOrder(supabase, user.id, orderData.id, orderCost, service, routeFailureMessage);
+    const routeFailureMessage = "Order could not be sent to a provider. Your wallet has been refunded.";
+    await refundFailedOrder(supabase, user.id, orderData.id, orderCost, svc.name, routeFailureMessage);
     return jsonResponse({ error: routeFailureMessage, order: orderData, routed: false }, 502);
   }
 

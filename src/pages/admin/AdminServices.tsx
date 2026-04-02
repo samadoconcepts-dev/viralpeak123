@@ -10,9 +10,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Plus, Pencil, Trash2, Search, Package } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, Package, AlertTriangle, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { formatNaira } from "@/lib/utils";
 import AdminLayout from "@/components/admin/AdminLayout";
 
 interface Service {
@@ -30,6 +31,11 @@ interface Service {
   rating: number;
   is_active: boolean;
   sort_order: number;
+}
+
+interface MappingInfo {
+  provider_price: number;
+  provider_name: string;
 }
 
 const emptyService: Omit<Service, "id"> = {
@@ -52,6 +58,8 @@ const platforms = ["instagram", "youtube", "tiktok", "facebook", "twitter", "tel
 
 export default function AdminServices() {
   const [services, setServices] = useState<Service[]>([]);
+  const [mappings, setMappings] = useState<Record<string, MappingInfo>>({});
+  const [exchangeRate, setExchangeRate] = useState(1600);
   const [search, setSearch] = useState("");
   const [platformFilter, setPlatformFilter] = useState("all");
   const [editing, setEditing] = useState<Partial<Service> | null>(null);
@@ -59,8 +67,29 @@ export default function AdminServices() {
   const { toast } = useToast();
 
   const load = async () => {
-    const { data } = await supabase.from("services").select("*").order("sort_order").order("created_at", { ascending: false });
-    setServices((data as Service[]) ?? []);
+    const [{ data: svcData }, { data: mapData }, { data: rateData }] = await Promise.all([
+      supabase.from("services").select("*").order("sort_order").order("created_at", { ascending: false }),
+      supabase.from("service_mappings").select("internal_service_id, provider_price, provider:smm_providers(name)").eq("is_active", true),
+      supabase.from("site_settings").select("value").eq("key", "exchange_rate").single(),
+    ]);
+    setServices((svcData as Service[]) ?? []);
+
+    if (rateData?.value) {
+      setExchangeRate((rateData.value as any).usd_to_ngn || 1600);
+    }
+
+    const mapLookup: Record<string, MappingInfo> = {};
+    (mapData || []).forEach((m: any) => {
+      const providerName = Array.isArray(m.provider) ? m.provider[0]?.name : m.provider?.name;
+      // Keep cheapest mapping per service
+      if (!mapLookup[m.internal_service_id] || m.provider_price < mapLookup[m.internal_service_id].provider_price) {
+        mapLookup[m.internal_service_id] = {
+          provider_price: m.provider_price,
+          provider_name: providerName || "Unknown",
+        };
+      }
+    });
+    setMappings(mapLookup);
   };
 
   useEffect(() => { load(); }, []);
@@ -94,6 +123,16 @@ export default function AdminServices() {
     load();
   };
 
+  const getProfitInfo = (service: Service) => {
+    const map = mappings[service.id];
+    if (!map) return null;
+    const apiCostNgn = map.provider_price * exchangeRate; // cost per 1K in NGN
+    const sellingPrice = service.price; // per 1K in NGN
+    const profit = sellingPrice - apiCostNgn;
+    const marginPercent = sellingPrice > 0 ? (profit / sellingPrice) * 100 : 0;
+    return { apiCostNgn, profit, marginPercent, providerName: map.provider_name };
+  };
+
   const filtered = services
     .filter((s) => platformFilter === "all" || s.platform === platformFilter)
     .filter((s) => s.name.toLowerCase().includes(search.toLowerCase()) || s.category.toLowerCase().includes(search.toLowerCase()));
@@ -125,6 +164,7 @@ export default function AdminServices() {
             <CardTitle className="text-sm flex items-center gap-2">
               <Package className="w-4 h-4 text-primary" />
               Services ({filtered.length})
+              <span className="text-[10px] text-muted-foreground font-normal ml-2">Rate: $1 = ₦{exchangeRate.toLocaleString()}</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -134,8 +174,9 @@ export default function AdminServices() {
                   <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Platform</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Price</TableHead>
+                    <TableHead>Selling Price</TableHead>
+                    <TableHead>API Cost</TableHead>
+                    <TableHead>Profit</TableHead>
                     <TableHead>Quality</TableHead>
                     <TableHead>Active</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -143,30 +184,54 @@ export default function AdminServices() {
                 </TableHeader>
                 <TableBody>
                   {filtered.length === 0 ? (
-                    <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">No services found. Add your first service.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-8">No services found.</TableCell></TableRow>
                   ) : (
-                    filtered.map((s) => (
-                      <TableRow key={s.id}>
-                        <TableCell className="font-medium max-w-[200px] truncate">{s.name}</TableCell>
-                        <TableCell><Badge variant="outline" className="capitalize text-[10px]">{s.platform}</Badge></TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{s.category}</TableCell>
-                        <TableCell className="font-semibold text-sm">₦{Number(s.price).toFixed(2)}/{s.unit}</TableCell>
-                        <TableCell>
-                          <Badge variant={s.quality === "Premium" ? "default" : "secondary"} className="text-[10px]">{s.quality}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Switch checked={s.is_active} onCheckedChange={() => toggleActive(s.id, s.is_active)} />
-                        </TableCell>
-                        <TableCell className="text-right space-x-1">
-                          <Button size="sm" variant="outline" onClick={() => { setEditing({ ...s }); setIsNew(false); }}>
-                            <Pencil className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button size="sm" variant="destructive" onClick={() => remove(s.id)}>
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))
+                    filtered.map((s) => {
+                      const profitInfo = getProfitInfo(s);
+                      const isLoss = profitInfo && profitInfo.profit <= 0;
+                      const isLowMargin = profitInfo && profitInfo.marginPercent < 20 && profitInfo.marginPercent > 0;
+                      return (
+                        <TableRow key={s.id} className={isLoss ? "bg-destructive/5" : ""}>
+                          <TableCell className="font-medium max-w-[200px] truncate">
+                            {s.name}
+                            {isLoss && <AlertTriangle className="w-3 h-3 text-destructive inline ml-1" />}
+                          </TableCell>
+                          <TableCell><Badge variant="outline" className="capitalize text-[10px]">{s.platform}</Badge></TableCell>
+                          <TableCell className="font-semibold text-sm">{formatNaira(s.price)}/{s.unit}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {profitInfo ? formatNaira(profitInfo.apiCostNgn) : <span className="text-[10px]">No mapping</span>}
+                          </TableCell>
+                          <TableCell>
+                            {profitInfo ? (
+                              <div className="flex items-center gap-1">
+                                <span className={`text-xs font-semibold ${isLoss ? "text-destructive" : isLowMargin ? "text-warning" : "text-success"}`}>
+                                  {isLoss ? "−" : "+"}{formatNaira(Math.abs(profitInfo.profit))}
+                                </span>
+                                <Badge variant={isLoss ? "destructive" : isLowMargin ? "secondary" : "default"} className="text-[9px]">
+                                  {profitInfo.marginPercent.toFixed(0)}%
+                                </Badge>
+                              </div>
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={s.quality === "Premium" ? "default" : "secondary"} className="text-[10px]">{s.quality}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Switch checked={s.is_active} onCheckedChange={() => toggleActive(s.id, s.is_active)} />
+                          </TableCell>
+                          <TableCell className="text-right space-x-1">
+                            <Button size="sm" variant="outline" onClick={() => { setEditing({ ...s }); setIsNew(false); }}>
+                              <Pencil className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button size="sm" variant="destructive" onClick={() => remove(s.id)}>
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
                   )}
                 </TableBody>
               </Table>
@@ -183,6 +248,38 @@ export default function AdminServices() {
           </DialogHeader>
           {editing && (
             <div className="space-y-4 mt-2">
+              {/* Show profit info when editing */}
+              {!isNew && editing.id && mappings[editing.id] && (
+                <div className="p-3 rounded-lg bg-muted/50 border border-border/40">
+                  <div className="flex items-center gap-2 mb-1">
+                    <TrendingUp className="w-3.5 h-3.5 text-primary" />
+                    <span className="text-xs font-semibold">Profit Analysis</span>
+                  </div>
+                  {(() => {
+                    const pi = getProfitInfo(editing as Service);
+                    if (!pi) return null;
+                    return (
+                      <div className="grid grid-cols-3 gap-2 text-[11px]">
+                        <div>
+                          <p className="text-muted-foreground">API Cost/1K</p>
+                          <p className="font-semibold">{formatNaira(pi.apiCostNgn)}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Selling/1K</p>
+                          <p className="font-semibold">{formatNaira(editing.price || 0)}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Margin</p>
+                          <p className={`font-semibold ${pi.profit <= 0 ? "text-destructive" : "text-success"}`}>
+                            {pi.marginPercent.toFixed(1)}%
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label className="text-xs">Platform</Label>
@@ -208,7 +305,7 @@ export default function AdminServices() {
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Price</Label>
+                  <Label className="text-xs">Selling Price (₦/1K)</Label>
                   <Input type="number" step="0.01" value={editing.price ?? 0} onChange={(e) => setEditing({ ...editing, price: parseFloat(e.target.value) })} />
                 </div>
                 <div className="space-y-1.5">

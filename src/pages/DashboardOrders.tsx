@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown, Loader2, AlertTriangle, CheckCircle2, Wallet } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown, Loader2, AlertTriangle, CheckCircle2, Wallet, ArrowDownLeft, CreditCard } from "lucide-react";
 import { formatNaira } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -63,6 +64,7 @@ const statusStyles: Record<string, string> = {
   processing: "bg-info/15 text-info border-info/25",
   completed: "bg-success/15 text-success border-success/25",
   cancelled: "bg-destructive/15 text-destructive border-destructive/25",
+  failed: "bg-destructive/15 text-destructive border-destructive/25",
 };
 
 const riskColors: Record<string, string> = {
@@ -70,6 +72,25 @@ const riskColors: Record<string, string> = {
   medium: "text-warning",
   high: "text-destructive",
 };
+
+const PAYSTACK_PUBLIC_KEY = "pk_live_be66bbbba214c5f9b22d736a84b2ec5c7c6cab98";
+
+function usePaystackScript() {
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (document.getElementById("paystack-script")) {
+      setLoaded(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.id = "paystack-script";
+    script.src = "https://js.paystack.co/v1/inline.js";
+    script.async = true;
+    script.onload = () => setLoaded(true);
+    document.head.appendChild(script);
+  }, []);
+  return loaded;
+}
 
 function detectPlatform(link: string): string {
   if (link.includes("instagram.com")) return "instagram";
@@ -93,6 +114,10 @@ export default function DashboardOrders() {
   const [quantity, setQuantity] = useState(1000);
   const [submitting, setSubmitting] = useState(false);
   const [filter, setFilter] = useState("all");
+  const [depositOpen, setDepositOpen] = useState(false);
+  const [depositAmount, setDepositAmount] = useState("");
+  const [depositing, setDepositing] = useState(false);
+  const paystackLoaded = usePaystackScript();
 
   // Load services from DB
   useEffect(() => {
@@ -104,7 +129,6 @@ export default function DashboardOrders() {
         .order("sort_order");
       if (data) {
         setServices(data as ServiceOption[]);
-        // Pre-select from query params
         const svcParam = searchParams.get("service");
         if (svcParam && data.length > 0) {
           const match = data.find(
@@ -125,6 +149,15 @@ export default function DashboardOrders() {
 
   const selectedService = services.find((s) => s.id === selectedServiceId);
   const cost = selectedService ? selectedService.price * (quantity / 1000) : 0;
+  const insufficientBalance = balance < cost;
+
+  // Clamp quantity to service limits when service changes
+  useEffect(() => {
+    if (selectedService) {
+      if (quantity < selectedService.min_order) setQuantity(selectedService.min_order);
+      if (quantity > selectedService.max_order) setQuantity(selectedService.max_order);
+    }
+  }, [selectedServiceId]);
 
   // AI state
   const [aiLoading, setAiLoading] = useState(false);
@@ -172,6 +205,14 @@ export default function DashboardOrders() {
 
   const platform = detectPlatform(link);
 
+  const quantityError = selectedService
+    ? quantity < selectedService.min_order
+      ? `Minimum quantity is ${selectedService.min_order}`
+      : quantity > selectedService.max_order
+        ? `Maximum quantity is ${selectedService.max_order}`
+        : null
+    : null;
+
   const placeOrder = async () => {
     if (!user || !link.trim()) {
       toast({ title: "Please enter a link", variant: "destructive" });
@@ -181,18 +222,14 @@ export default function DashboardOrders() {
       toast({ title: "Please select a service", variant: "destructive" });
       return;
     }
-    if (quantity < selectedService.min_order || quantity > selectedService.max_order) {
-      toast({
-        title: "Invalid quantity",
-        description: `Must be between ${selectedService.min_order} and ${selectedService.max_order}`,
-        variant: "destructive",
-      });
+    if (quantityError) {
+      toast({ title: "Invalid quantity", description: quantityError, variant: "destructive" });
       return;
     }
-    if (balance < cost) {
+    if (insufficientBalance) {
       toast({
         title: "Insufficient balance",
-        description: `You need ${formatNaira(cost)} but only have ${formatNaira(balance)}. Please deposit funds first.`,
+        description: `You need ${formatNaira(cost)} but only have ${formatNaira(balance)}.`,
         variant: "destructive",
       });
       return;
@@ -208,31 +245,43 @@ export default function DashboardOrders() {
           platform: selectedService.platform || platform,
           link,
           quantity,
-          cost,
+          cost, // sent for reference but backend recalculates
         },
       });
 
       if (fnError) throw fnError;
-      if (data?.error) throw new Error(data.error);
+      if (data?.error) {
+        // If insufficient balance returned with details, show deposit option
+        if (data?.shortfall) {
+          toast({
+            title: "Insufficient balance",
+            description: `You need ${formatNaira(data.required)} more. Shortfall: ${formatNaira(data.shortfall)}`,
+            variant: "destructive",
+          });
+          return;
+        }
+        throw new Error(data.error);
+      }
 
       if (data?.routed) {
         toast({
-          title: "Order placed & routed!",
+          title: "Order placed & routed! ✅",
           description: `Routed to provider. ${formatNaira(cost)} deducted.`,
         });
       } else {
         toast({ title: "Order placed!", description: `${formatNaira(cost)} deducted from wallet.` });
       }
+
+      setLink("");
+      setQuantity(selectedService?.min_order || 1000);
+      setAiData(null);
     } catch (err: any) {
       toast({ title: "Order failed", description: err.message, variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+      loadOrders();
+      refreshWallet();
     }
-
-    setSubmitting(false);
-    setLink("");
-    setQuantity(1000);
-    setAiData(null);
-    loadOrders();
-    refreshWallet();
   };
 
   const applyRecommendation = (rec: AIRecommendation) => {
@@ -246,10 +295,64 @@ export default function DashboardOrders() {
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
 
-  // Filter services by detected platform
   const platformServices = link.trim()
     ? services.filter((s) => s.platform === platform)
     : services;
+
+  // Inline deposit handler
+  const handleDeposit = async () => {
+    const amount = parseFloat(depositAmount);
+    if (!user || isNaN(amount) || amount < 100) {
+      toast({ title: "Minimum deposit is ₦100", variant: "destructive" });
+      return;
+    }
+    if (!paystackLoaded) {
+      toast({ title: "Payment system loading...", variant: "destructive" });
+      return;
+    }
+    setDepositing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("paystack-payment", {
+        body: {
+          action: "initialize",
+          amount: Math.round(amount * 100),
+          email: user.email,
+          callback_url: window.location.href,
+        },
+      });
+      if (error || data?.error) throw new Error(data?.error || error?.message || "Failed");
+      setDepositOpen(false);
+
+      const handler = (window as any).PaystackPop.setup({
+        key: PAYSTACK_PUBLIC_KEY,
+        email: user.email,
+        amount: Math.round(amount * 100),
+        currency: "NGN",
+        ref: data.reference,
+        onClose: () => {
+          setDepositing(false);
+          toast({ title: "Payment cancelled" });
+        },
+        callback: (response: { reference: string }) => {
+          supabase.functions.invoke("paystack-payment", {
+            body: { action: "verify", reference: response.reference },
+          }).then(({ data: v }) => {
+            if (v?.status === "success") {
+              toast({ title: "Deposit successful! 🎉", description: `${formatNaira(v.amount)} added to wallet.` });
+            }
+          }).finally(() => {
+            setDepositing(false);
+            setDepositAmount("");
+            refreshWallet();
+          });
+        },
+      });
+      handler.openIframe();
+    } catch (err: any) {
+      setDepositing(false);
+      toast({ title: "Payment error", description: err.message, variant: "destructive" });
+    }
+  };
 
   return (
     <DashboardLayout title="Orders">
@@ -297,16 +400,21 @@ export default function DashboardOrders() {
             </div>
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">
-                Quantity {selectedService && <span className="text-muted-foreground/60">({selectedService.min_order}–{selectedService.max_order})</span>}
+                Quantity {selectedService && <span className="text-muted-foreground/60">({selectedService.min_order.toLocaleString()}–{selectedService.max_order.toLocaleString()})</span>}
               </label>
               <Input
                 type="number"
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
-                className="text-xs"
+                className={`text-xs ${quantityError ? "border-destructive" : ""}`}
                 min={selectedService?.min_order || 100}
                 max={selectedService?.max_order || 100000}
               />
+              {quantityError && (
+                <p className="text-[10px] text-destructive mt-0.5 flex items-center gap-1">
+                  <AlertTriangle className="w-2.5 h-2.5" /> {quantityError}
+                </p>
+              )}
             </div>
             <div className="flex flex-col">
               <label className="text-[10px] text-muted-foreground mb-1 block">Cost</label>
@@ -315,15 +423,26 @@ export default function DashboardOrders() {
                   <span className="text-lg font-heading font-bold text-primary">{formatNaira(cost)}</span>
                   <div className="flex items-center gap-1 mt-0.5">
                     <Wallet className="w-2.5 h-2.5 text-muted-foreground" />
-                    <span className={`text-[9px] font-medium ${balance >= cost ? "text-success" : "text-destructive"}`}>
+                    <span className={`text-[9px] font-medium ${insufficientBalance ? "text-destructive" : "text-success"}`}>
                       Balance: {formatNaira(balance)}
                     </span>
                   </div>
                 </div>
-                <Button size="sm" onClick={placeOrder} disabled={submitting || balance < cost} className="ml-auto">
-                  {submitting ? "Placing..." : balance < cost ? "Insufficient" : "Place Order"}
-                </Button>
+                {insufficientBalance ? (
+                  <Button size="sm" variant="destructive" onClick={() => setDepositOpen(true)} className="ml-auto gap-1">
+                    <ArrowDownLeft className="w-3 h-3" /> Deposit Now
+                  </Button>
+                ) : (
+                  <Button size="sm" onClick={placeOrder} disabled={submitting || !!quantityError} className="ml-auto">
+                    {submitting ? "Placing..." : "Place Order"}
+                  </Button>
+                )}
               </div>
+              {insufficientBalance && (
+                <p className="text-[9px] text-destructive mt-1 font-medium">
+                  ⚠️ You need {formatNaira(cost - balance)} more to place this order
+                </p>
+              )}
             </div>
           </div>
 
@@ -411,7 +530,7 @@ export default function DashboardOrders() {
 
       {/* Filters */}
       <div className="flex gap-2 mb-4 flex-wrap">
-        {["all", "pending", "processing", "completed", "cancelled"].map((s) => (
+        {["all", "pending", "processing", "completed", "failed", "cancelled"].map((s) => (
           <Button
             key={s}
             size="sm"
@@ -444,23 +563,19 @@ export default function DashboardOrders() {
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium truncate">{order.service}</p>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-[10px] text-muted-foreground">{order.platform}</span>
-                      <span className="text-[10px] text-muted-foreground">·</span>
-                      <span className="text-[10px] text-muted-foreground">{order.quantity} units</span>
-                      <a href={order.link} target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary hover:underline flex items-center gap-0.5">
-                        <ExternalLink className="w-2.5 h-2.5" />
+                    <div className="flex items-center gap-2 mt-1">
+                      <Badge variant="outline" className="text-[9px] capitalize">{order.platform}</Badge>
+                      <span className="text-[10px] text-muted-foreground">{order.quantity.toLocaleString()} units</span>
+                      <a href={order.link} target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary flex items-center gap-0.5 hover:underline">
+                        <ExternalLink className="w-2.5 h-2.5" /> Link
                       </a>
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     <span className="text-xs font-semibold">{formatNaira(order.cost)}</span>
-                    <Badge variant="outline" className={`text-[10px] ${statusStyles[order.status] || ""}`}>
+                    <Badge className={`text-[9px] capitalize ${statusStyles[order.status] || ""}`}>
                       {order.status}
                     </Badge>
-                    <span className="text-[10px] text-muted-foreground hidden sm:block">
-                      {new Date(order.created_at).toLocaleDateString()}
-                    </span>
                   </div>
                 </motion.div>
               ))}
@@ -468,6 +583,69 @@ export default function DashboardOrders() {
           )}
         </CardContent>
       </Card>
+
+      {/* Inline Deposit Modal */}
+      <Dialog open={depositOpen} onOpenChange={setDepositOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-heading">Deposit Funds</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 mt-2">
+            <p className="text-xs text-muted-foreground">
+              You need <span className="font-semibold text-destructive">{formatNaira(cost - balance)}</span> more to place this order.
+            </p>
+            <div>
+              <label className="text-xs text-muted-foreground mb-1.5 block">Amount (NGN)</label>
+              <Input
+                type="number"
+                placeholder="1000"
+                value={depositAmount}
+                onChange={(e) => setDepositAmount(e.target.value)}
+                min={100}
+              />
+            </div>
+            <div className="flex gap-2">
+              {[500, 1000, 2000, 5000].map((preset) => (
+                <Button
+                  key={preset}
+                  size="sm"
+                  variant="outline"
+                  className="flex-1 text-xs"
+                  onClick={() => setDepositAmount(String(preset))}
+                >
+                  {formatNaira(preset, 0)}
+                </Button>
+              ))}
+            </div>
+            {/* Suggest the shortfall amount */}
+            {cost > balance && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="w-full text-xs"
+                onClick={() => setDepositAmount(String(Math.ceil(cost - balance)))}
+              >
+                Deposit exact shortfall: {formatNaira(Math.ceil(cost - balance), 0)}
+              </Button>
+            )}
+            <Button
+              onClick={handleDeposit}
+              disabled={depositing || !paystackLoaded}
+              className="w-full gap-2"
+            >
+              {depositing ? (
+                <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
+              ) : (
+                <><CreditCard className="w-4 h-4" /> Pay {formatNaira(parseFloat(depositAmount || "0"), 0)} with Paystack</>
+              )}
+            </Button>
+            <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
+              <Shield className="w-3 h-3" />
+              Secured by Paystack · Card, Bank, USSD
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 }

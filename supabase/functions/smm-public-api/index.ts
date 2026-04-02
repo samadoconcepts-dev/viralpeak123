@@ -96,11 +96,35 @@ serve(async (req) => {
 
       if (!svc) return jsonError("Service not found or inactive");
 
-      if (quantity < svc.min_order || quantity > svc.max_order) {
-        return jsonError(`Quantity must be between ${svc.min_order} and ${svc.max_order}`);
+      if (quantity < svc.min_order) {
+        return jsonError(`Minimum order quantity is ${svc.min_order}`);
+      }
+      if (quantity > svc.max_order) {
+        return jsonError(`Maximum order quantity is ${svc.max_order}`);
       }
 
+      // Server-side cost calculation (never trust client)
       const cost = svc.price * (quantity / 1000);
+
+      // Profit margin check — prevent loss-making orders
+      const { data: rateRow } = await supabase.from("site_settings").select("value").eq("key", "exchange_rate").single();
+      const exchangeRate = rateRow?.value?.usd_to_ngn || 1600;
+
+      const { data: mapping } = await supabase
+        .from("service_mappings")
+        .select("provider_price")
+        .eq("internal_service_id", service)
+        .eq("is_active", true)
+        .order("provider_price", { ascending: true })
+        .limit(1)
+        .single();
+
+      if (mapping) {
+        const apiCostNgn = mapping.provider_price * exchangeRate * (quantity / 1000);
+        if (apiCostNgn >= cost) {
+          return jsonError("This service is temporarily unavailable due to pricing adjustment.");
+        }
+      }
 
       // Check balance
       const { data: txns } = await supabase

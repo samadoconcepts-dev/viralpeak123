@@ -138,6 +138,38 @@ export default function AdminSettings() {
           </CardContent>
         </Card>
 
+        {/* Exchange Rate */}
+        <Card className="border-border/60 border-primary/20">
+          <CardHeader>
+            <CardTitle className="text-sm flex items-center gap-2"><DollarSign className="w-4 h-4 text-primary" /> Exchange Rate</CardTitle>
+            <CardDescription className="text-xs">
+              USD → NGN conversion rate used across all pricing calculations.
+              {exchangeRate.updated_at && (
+                <span className="ml-1 text-muted-foreground/60">
+                  Last updated: {new Date(exchangeRate.updated_at).toLocaleString()}
+                </span>
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="flex-1 space-y-1.5">
+                <Label className="text-xs font-medium">$1 USD = ₦</Label>
+                <Input
+                  type="number"
+                  step="1"
+                  value={exchangeRate.usd_to_ngn}
+                  onChange={(e) => setExchangeRate(prev => ({ ...prev, usd_to_ngn: Number(e.target.value) }))}
+                  className="text-lg font-semibold"
+                />
+              </div>
+              <Button onClick={saveExchangeRate} disabled={savingRate} className="mt-6">
+                {savingRate ? "Saving..." : "Update Rate"}
+              </Button>
+            </div>
+            <p className="text-[10px] text-muted-foreground">This rate is applied instantly to all service pricing and profit calculations.</p>
+          </CardContent>
+        </Card>
         {/* Announcement */}
         <Card className="border-border/60">
           <CardHeader>

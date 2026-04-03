@@ -48,12 +48,17 @@ const defaultConfig: SiteConfig = {
 
 export default function AdminSettings() {
   const [config, setConfig] = useState<SiteConfig>({ ...defaultConfig });
+  const [exchangeRate, setExchangeRate] = useState<ExchangeRateConfig>({ usd_to_ngn: 1600 });
   const [saving, setSaving] = useState(false);
+  const [savingRate, setSavingRate] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase.from("site_settings").select("key, value");
+      const [{ data }, { data: rateData }] = await Promise.all([
+        supabase.from("site_settings").select("key, value"),
+        supabase.from("site_settings").select("value, updated_at").eq("key", "exchange_rate").single(),
+      ]);
       if (data) {
         const map: Record<string, string> = {};
         data.forEach((d) => (map[d.key] = (d.value as any)?.value ?? ""));
@@ -63,6 +68,12 @@ export default function AdminSettings() {
             if (map[key]) updated[key] = map[key];
           }
           return updated;
+        });
+      }
+      if (rateData?.value) {
+        setExchangeRate({
+          usd_to_ngn: (rateData.value as any).usd_to_ngn || 1600,
+          updated_at: rateData.updated_at,
         });
       }
     };

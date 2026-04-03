@@ -92,6 +92,17 @@ export default function AdminSettings() {
     setSaving(false);
   };
 
+  const saveExchangeRate = async () => {
+    setSavingRate(true);
+    await supabase.from("site_settings").upsert(
+      { key: "exchange_rate", value: { usd_to_ngn: exchangeRate.usd_to_ngn } as any, is_public: false },
+      { onConflict: "key" }
+    );
+    setExchangeRate(prev => ({ ...prev, updated_at: new Date().toISOString() }));
+    toast({ title: "Exchange rate updated!" });
+    setSavingRate(false);
+  };
+
   const field = (key: keyof SiteConfig, label: string, multiline = false) => (
     <div className="space-y-1.5">
       <Label className="text-xs font-medium">{label}</Label>

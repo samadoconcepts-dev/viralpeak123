@@ -628,6 +628,15 @@ function mapProviderStatus(status: string): string {
   return map[status] || status.toLowerCase();
 }
 
+async function getExchangeRate(supabase: any): Promise<number> {
+  const { data } = await supabase
+    .from("site_settings")
+    .select("value")
+    .eq("key", "exchange_rate")
+    .single();
+  return data?.value?.usd_to_ngn || 1600;
+}
+
 function jsonResponse(data: any, status = 200) {
   return new Response(JSON.stringify(data), {
     status, headers: { ...corsHeaders, "Content-Type": "application/json" },

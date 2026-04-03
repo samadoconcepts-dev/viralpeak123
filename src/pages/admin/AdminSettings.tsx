@@ -26,6 +26,11 @@ interface SiteConfig {
   meta_description: string;
 }
 
+interface ExchangeRateConfig {
+  usd_to_ngn: number;
+  updated_at?: string;
+}
+
 const defaultConfig: SiteConfig = {
   site_name: "ViralPeak",
   site_description: "",

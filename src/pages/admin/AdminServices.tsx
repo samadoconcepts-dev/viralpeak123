@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -9,8 +9,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Plus, Pencil, Trash2, Search, Package, AlertTriangle, TrendingUp } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Plus, Pencil, Trash2, Search, Package, AlertTriangle, TrendingUp, Download, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatNaira } from "@/lib/utils";
@@ -38,6 +39,12 @@ interface MappingInfo {
   provider_name: string;
 }
 
+interface ProviderOption {
+  id: string;
+  name: string;
+  slug: string;
+}
+
 const emptyService: Omit<Service, "id"> = {
   platform: "instagram",
   category: "Followers",
@@ -55,6 +62,7 @@ const emptyService: Omit<Service, "id"> = {
 };
 
 const platforms = ["instagram", "youtube", "tiktok", "facebook", "twitter", "telegram"];
+const qualityTiers = ["Standard", "Premium", "Elite"];
 
 export default function AdminServices() {
   const [services, setServices] = useState<Service[]>([]);
@@ -66,13 +74,25 @@ export default function AdminServices() {
   const [isNew, setIsNew] = useState(false);
   const { toast } = useToast();
 
+  // Import state
+  const [providers, setProviders] = useState<ProviderOption[]>([]);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importProvider, setImportProvider] = useState("");
+  const [fetchingExternal, setFetchingExternal] = useState(false);
+  const [externalServices, setExternalServices] = useState<any[]>([]);
+  const [selectedExternal, setSelectedExternal] = useState<Set<string>>(new Set());
+  const [importing, setImporting] = useState(false);
+  const [importSearch, setImportSearch] = useState("");
+
   const load = async () => {
-    const [{ data: svcData }, { data: mapData }, { data: rateData }] = await Promise.all([
+    const [{ data: svcData }, { data: mapData }, { data: rateData }, { data: provData }] = await Promise.all([
       supabase.from("services").select("*").order("sort_order").order("created_at", { ascending: false }),
       supabase.from("service_mappings").select("internal_service_id, provider_price, provider:smm_providers(name)").eq("is_active", true),
       supabase.from("site_settings").select("value").eq("key", "exchange_rate").single(),
+      supabase.from("smm_providers").select("id, name, slug").eq("status", "active").order("created_at"),
     ]);
     setServices((svcData as Service[]) ?? []);
+    setProviders((provData as ProviderOption[]) ?? []);
 
     if (rateData?.value) {
       setExchangeRate((rateData.value as any).usd_to_ngn || 1600);
@@ -81,7 +101,6 @@ export default function AdminServices() {
     const mapLookup: Record<string, MappingInfo> = {};
     (mapData || []).forEach((m: any) => {
       const providerName = Array.isArray(m.provider) ? m.provider[0]?.name : m.provider?.name;
-      // Keep cheapest mapping per service
       if (!mapLookup[m.internal_service_id] || m.provider_price < mapLookup[m.internal_service_id].provider_price) {
         mapLookup[m.internal_service_id] = {
           provider_price: m.provider_price,
@@ -126,12 +145,67 @@ export default function AdminServices() {
   const getProfitInfo = (service: Service) => {
     const map = mappings[service.id];
     if (!map) return null;
-    const apiCostNgn = map.provider_price * exchangeRate; // cost per 1K in NGN
-    const sellingPrice = service.price; // per 1K in NGN
+    const apiCostNgn = map.provider_price * exchangeRate;
+    const sellingPrice = service.price;
     const profit = sellingPrice - apiCostNgn;
     const marginPercent = sellingPrice > 0 ? (profit / sellingPrice) * 100 : 0;
     return { apiCostNgn, profit, marginPercent, providerName: map.provider_name };
   };
+
+  // Import functions
+  const fetchProviderServices = async () => {
+    if (!importProvider) return;
+    setFetchingExternal(true);
+    setExternalServices([]);
+    setSelectedExternal(new Set());
+    const { data, error } = await supabase.functions.invoke("smm-order-route", {
+      body: { action: "provider_services", provider_id: importProvider },
+    });
+    setFetchingExternal(false);
+    if (error || data?.error) {
+      toast({ title: "Failed to fetch", description: data?.error, variant: "destructive" });
+    } else {
+      const list = Array.isArray(data?.services) ? data.services : [];
+      setExternalServices(list);
+      toast({ title: `Fetched ${list.length} services from provider` });
+    }
+  };
+
+  const toggleSelectAll = () => {
+    const visible = filteredExternal.map((s: any) => String(s.service || s.id));
+    if (visible.every(id => selectedExternal.has(id))) {
+      const next = new Set(selectedExternal);
+      visible.forEach(id => next.delete(id));
+      setSelectedExternal(next);
+    } else {
+      const next = new Set(selectedExternal);
+      visible.forEach(id => next.add(id));
+      setSelectedExternal(next);
+    }
+  };
+
+  const runImport = async () => {
+    if (selectedExternal.size === 0) return;
+    setImporting(true);
+    const selected = externalServices.filter((s: any) => selectedExternal.has(String(s.service || s.id)));
+    const { data, error } = await supabase.functions.invoke("smm-order-route", {
+      body: { action: "import_services", provider_id: importProvider, services: selected },
+    });
+    setImporting(false);
+    if (error || data?.error) {
+      toast({ title: "Import failed", description: data?.error, variant: "destructive" });
+    } else {
+      toast({ title: `Imported ${data.imported} services, ${data.skipped} updated` });
+      setImportOpen(false);
+      load();
+    }
+  };
+
+  const filteredExternal = externalServices.filter((s: any) => {
+    if (!importSearch) return true;
+    const q = importSearch.toLowerCase();
+    return (s.name || "").toLowerCase().includes(q) || String(s.service || "").includes(q) || (s.category || "").toLowerCase().includes(q);
+  });
 
   const filtered = services
     .filter((s) => platformFilter === "all" || s.platform === platformFilter)
@@ -154,9 +228,14 @@ export default function AdminServices() {
               </SelectContent>
             </Select>
           </div>
-          <Button className="gap-2 rounded-lg" onClick={() => { setEditing({ ...emptyService }); setIsNew(true); }}>
-            <Plus className="w-4 h-4" /> Add Service
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" className="gap-2 rounded-lg" onClick={() => { setImportOpen(true); setExternalServices([]); setImportProvider(""); }}>
+              <Download className="w-4 h-4" /> Import from Provider
+            </Button>
+            <Button className="gap-2 rounded-lg" onClick={() => { setEditing({ ...emptyService }); setIsNew(true); }}>
+              <Plus className="w-4 h-4" /> Add Service
+            </Button>
+          </div>
         </div>
 
         <Card className="border-border/60">
@@ -216,7 +295,7 @@ export default function AdminServices() {
                             )}
                           </TableCell>
                           <TableCell>
-                            <Badge variant={s.quality === "Premium" ? "default" : "secondary"} className="text-[10px]">{s.quality}</Badge>
+                            <Badge variant={s.quality === "Elite" ? "default" : s.quality === "Premium" ? "secondary" : "outline"} className="text-[10px]">{s.quality}</Badge>
                           </TableCell>
                           <TableCell>
                             <Switch checked={s.is_active} onCheckedChange={() => toggleActive(s.id, s.is_active)} />
@@ -248,7 +327,6 @@ export default function AdminServices() {
           </DialogHeader>
           {editing && (
             <div className="space-y-4 mt-2">
-              {/* Show profit info when editing */}
               {!isNew && editing.id && mappings[editing.id] && (
                 <div className="p-3 rounded-lg bg-muted/50 border border-border/40">
                   <div className="flex items-center gap-2 mb-1">
@@ -313,12 +391,11 @@ export default function AdminServices() {
                   <Input value={editing.unit ?? "1K"} onChange={(e) => setEditing({ ...editing, unit: e.target.value })} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Quality</Label>
+                  <Label className="text-xs">Quality Tier</Label>
                   <Select value={editing.quality} onValueChange={(v) => setEditing({ ...editing, quality: v })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="Premium">Premium</SelectItem>
-                      <SelectItem value="Standard">Standard</SelectItem>
+                      {qualityTiers.map((q) => <SelectItem key={q} value={q}>{q}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -357,6 +434,92 @@ export default function AdminServices() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Import from Provider Dialog */}
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Download className="w-4 h-4 text-primary" /> Import Services from Provider</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <Select value={importProvider} onValueChange={(v) => { setImportProvider(v); setExternalServices([]); setSelectedExternal(new Set()); }}>
+                <SelectTrigger className="flex-1"><SelectValue placeholder="Select provider" /></SelectTrigger>
+                <SelectContent>
+                  {providers.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Button onClick={fetchProviderServices} disabled={!importProvider || fetchingExternal}>
+                {fetchingExternal ? <Loader2 className="w-4 h-4 animate-spin" /> : "Fetch Services"}
+              </Button>
+            </div>
+
+            {externalServices.length > 0 && (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="relative flex-1 max-w-xs">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                    <Input placeholder="Filter services..." value={importSearch} onChange={(e) => setImportSearch(e.target.value)} className="pl-8 text-xs h-8" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={toggleSelectAll} className="text-xs">
+                      {filteredExternal.every((s: any) => selectedExternal.has(String(s.service || s.id))) ? "Deselect All" : "Select All"}
+                    </Button>
+                    <Badge variant="outline" className="text-xs">{selectedExternal.size} selected</Badge>
+                  </div>
+                </div>
+                <div className="border rounded-lg max-h-[40vh] overflow-y-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-10"></TableHead>
+                        <TableHead className="text-xs">ID</TableHead>
+                        <TableHead className="text-xs">Name</TableHead>
+                        <TableHead className="text-xs">Rate (USD)</TableHead>
+                        <TableHead className="text-xs">Min/Max</TableHead>
+                        <TableHead className="text-xs">Category</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredExternal.slice(0, 200).map((s: any) => {
+                        const extId = String(s.service || s.id);
+                        return (
+                          <TableRow key={extId} className="cursor-pointer hover:bg-muted/30" onClick={() => {
+                            const next = new Set(selectedExternal);
+                            next.has(extId) ? next.delete(extId) : next.add(extId);
+                            setSelectedExternal(next);
+                          }}>
+                            <TableCell>
+                              <Checkbox checked={selectedExternal.has(extId)} />
+                            </TableCell>
+                            <TableCell className="text-xs font-mono">{extId}</TableCell>
+                            <TableCell className="text-xs max-w-[200px] truncate">{s.name}</TableCell>
+                            <TableCell className="text-xs font-mono">${Number(s.rate).toFixed(4)}</TableCell>
+                            <TableCell className="text-[10px] text-muted-foreground">{s.min}–{s.max}</TableCell>
+                            <TableCell className="text-[10px]">{s.category}</TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                  {filteredExternal.length > 200 && (
+                    <p className="text-center text-[10px] text-muted-foreground py-2">Showing 200 of {filteredExternal.length}. Use search to filter.</p>
+                  )}
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  Services will be auto-grouped by platform and type. Quality tier is assigned based on provider (JAP → Standard, USDSMM/SMMWiz → Premium, MTP → Elite). Auto-pricing at 50% margin above API cost.
+                </p>
+              </>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button>
+            <Button onClick={runImport} disabled={importing || selectedExternal.size === 0}>
+              {importing ? <><Loader2 className="w-4 h-4 animate-spin mr-1" /> Importing...</> : `Import ${selectedExternal.size} Services`}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </AdminLayout>

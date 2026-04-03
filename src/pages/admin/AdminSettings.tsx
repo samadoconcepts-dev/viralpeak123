@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
-import { Settings, Globe, Bell, Palette } from "lucide-react";
+import { Settings, Globe, Bell, Palette, DollarSign } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import AdminLayout from "@/components/admin/AdminLayout";
@@ -26,6 +26,11 @@ interface SiteConfig {
   meta_description: string;
 }
 
+interface ExchangeRateConfig {
+  usd_to_ngn: number;
+  updated_at?: string;
+}
+
 const defaultConfig: SiteConfig = {
   site_name: "ViralPeak",
   site_description: "",
@@ -43,12 +48,17 @@ const defaultConfig: SiteConfig = {
 
 export default function AdminSettings() {
   const [config, setConfig] = useState<SiteConfig>({ ...defaultConfig });
+  const [exchangeRate, setExchangeRate] = useState<ExchangeRateConfig>({ usd_to_ngn: 1600 });
   const [saving, setSaving] = useState(false);
+  const [savingRate, setSavingRate] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase.from("site_settings").select("key, value");
+      const [{ data }, { data: rateData }] = await Promise.all([
+        supabase.from("site_settings").select("key, value"),
+        supabase.from("site_settings").select("value, updated_at").eq("key", "exchange_rate").single(),
+      ]);
       if (data) {
         const map: Record<string, string> = {};
         data.forEach((d) => (map[d.key] = (d.value as any)?.value ?? ""));
@@ -58,6 +68,12 @@ export default function AdminSettings() {
             if (map[key]) updated[key] = map[key];
           }
           return updated;
+        });
+      }
+      if (rateData?.value) {
+        setExchangeRate({
+          usd_to_ngn: (rateData.value as any).usd_to_ngn || 1600,
+          updated_at: rateData.updated_at,
         });
       }
     };
@@ -74,6 +90,17 @@ export default function AdminSettings() {
     }
     toast({ title: "Settings saved successfully" });
     setSaving(false);
+  };
+
+  const saveExchangeRate = async () => {
+    setSavingRate(true);
+    await supabase.from("site_settings").upsert(
+      { key: "exchange_rate", value: { usd_to_ngn: exchangeRate.usd_to_ngn } as any, is_public: false },
+      { onConflict: "key" }
+    );
+    setExchangeRate(prev => ({ ...prev, updated_at: new Date().toISOString() }));
+    toast({ title: "Exchange rate updated!" });
+    setSavingRate(false);
   };
 
   const field = (key: keyof SiteConfig, label: string, multiline = false) => (
@@ -111,6 +138,38 @@ export default function AdminSettings() {
           </CardContent>
         </Card>
 
+        {/* Exchange Rate */}
+        <Card className="border-border/60 border-primary/20">
+          <CardHeader>
+            <CardTitle className="text-sm flex items-center gap-2"><DollarSign className="w-4 h-4 text-primary" /> Exchange Rate</CardTitle>
+            <CardDescription className="text-xs">
+              USD → NGN conversion rate used across all pricing calculations.
+              {exchangeRate.updated_at && (
+                <span className="ml-1 text-muted-foreground/60">
+                  Last updated: {new Date(exchangeRate.updated_at).toLocaleString()}
+                </span>
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="flex-1 space-y-1.5">
+                <Label className="text-xs font-medium">$1 USD = ₦</Label>
+                <Input
+                  type="number"
+                  step="1"
+                  value={exchangeRate.usd_to_ngn}
+                  onChange={(e) => setExchangeRate(prev => ({ ...prev, usd_to_ngn: Number(e.target.value) }))}
+                  className="text-lg font-semibold"
+                />
+              </div>
+              <Button onClick={saveExchangeRate} disabled={savingRate} className="mt-6">
+                {savingRate ? "Saving..." : "Update Rate"}
+              </Button>
+            </div>
+            <p className="text-[10px] text-muted-foreground">This rate is applied instantly to all service pricing and profit calculations.</p>
+          </CardContent>
+        </Card>
         {/* Announcement */}
         <Card className="border-border/60">
           <CardHeader>

@@ -437,6 +437,136 @@ serve(async (req) => {
       return jsonError(result.error || "Failed to fetch services");
     }
 
+    // ===== IMPORT SERVICES (auto-map provider services into internal catalog) =====
+    if (action === "import_services") {
+      if (!isAdmin) return jsonError("Admin only", 403);
+      const { provider_id, services: selectedServices } = body;
+
+      if (!provider_id || !Array.isArray(selectedServices) || selectedServices.length === 0) {
+        return jsonError("provider_id and services array required");
+      }
+
+      const { data: provider } = await supabase
+        .from("smm_providers")
+        .select("id, name, slug")
+        .eq("id", provider_id)
+        .single();
+      if (!provider) return jsonError("Provider not found");
+
+      // Determine quality tier from provider slug
+      const qualityMap: Record<string, string> = {
+        morethanpanel: "Elite",
+        mtp: "Elite",
+        jap: "Standard",
+        justanotherpanel: "Standard",
+        smmwiz: "Premium",
+        usdsmm: "Premium",
+        airsmm: "Standard",
+      };
+      const defaultQuality = qualityMap[provider.slug.toLowerCase()] || "Standard";
+
+      let imported = 0;
+      let skipped = 0;
+
+      for (const ext of selectedServices) {
+        const extId = String(ext.service || ext.id);
+        const name = String(ext.name || "");
+        const rate = Number(ext.rate || 0);
+        const minQty = Number(ext.min || 100);
+        const maxQty = Number(ext.max || 100000);
+        const category = String(ext.category || "Other");
+
+        // Detect platform from name/category
+        const combined = `${name} ${category}`.toLowerCase();
+        let platform = "instagram";
+        if (combined.includes("tiktok") || combined.includes("tik tok")) platform = "tiktok";
+        else if (combined.includes("youtube") || combined.includes("yt")) platform = "youtube";
+        else if (combined.includes("facebook") || combined.includes("fb")) platform = "facebook";
+        else if (combined.includes("twitter") || combined.includes("x.com") || combined.includes("𝕏")) platform = "twitter";
+        else if (combined.includes("telegram")) platform = "telegram";
+
+        // Detect service type
+        let serviceType = "Engagement";
+        if (combined.includes("follower")) serviceType = "Followers";
+        else if (combined.includes("like")) serviceType = "Likes";
+        else if (combined.includes("view")) serviceType = "Views";
+        else if (combined.includes("comment")) serviceType = "Comments";
+        else if (combined.includes("share")) serviceType = "Shares";
+        else if (combined.includes("live") || combined.includes("stream")) serviceType = "Live/Stream";
+        else if (combined.includes("subscriber") || combined.includes("sub")) serviceType = "Followers";
+
+        // Check if mapping already exists
+        const { data: existingMapping } = await supabase
+          .from("service_mappings")
+          .select("id")
+          .eq("provider_id", provider_id)
+          .eq("external_service_id", extId)
+          .limit(1);
+
+        if (existingMapping && existingMapping.length > 0) {
+          // Update price only
+          await supabase.from("service_mappings")
+            .update({ provider_price: rate })
+            .eq("id", existingMapping[0].id);
+          skipped++;
+          continue;
+        }
+
+        // Get exchange rate for auto-pricing
+        const exchangeRate = await getExchangeRate(supabase);
+        const apiCostNgn = rate * exchangeRate;
+        const sellingPrice = Math.ceil(apiCostNgn * 1.5); // 50% margin by default
+
+        // Create internal service
+        const internalName = `${platform.charAt(0).toUpperCase() + platform.slice(1)} ${serviceType} (${defaultQuality})`;
+        
+        // Check if similar internal service exists
+        const { data: existingSvc } = await supabase
+          .from("services")
+          .select("id")
+          .eq("platform", platform)
+          .eq("category", serviceType)
+          .eq("quality", defaultQuality)
+          .limit(1);
+
+        let internalServiceId: string;
+
+        if (existingSvc && existingSvc.length > 0) {
+          internalServiceId = existingSvc[0].id;
+        } else {
+          const { data: newSvc } = await supabase.from("services").insert({
+            name: internalName,
+            platform,
+            category: serviceType,
+            quality: defaultQuality,
+            price: sellingPrice,
+            min_order: minQty,
+            max_order: maxQty,
+            description: `${defaultQuality} ${serviceType.toLowerCase()} for ${platform}`,
+            speed: defaultQuality === "Elite" ? "0-24h" : defaultQuality === "Premium" ? "0-12h" : "0-6h",
+            is_active: true,
+          }).select("id").single();
+
+          if (!newSvc) continue;
+          internalServiceId = newSvc.id;
+        }
+
+        // Create mapping
+        await supabase.from("service_mappings").insert({
+          internal_service_id: internalServiceId,
+          provider_id: provider_id,
+          external_service_id: extId,
+          provider_price: rate,
+          markup_percent: 50,
+          is_active: true,
+        });
+
+        imported++;
+      }
+
+      return jsonResponse({ imported, skipped, total: selectedServices.length });
+    }
+
     return jsonError("Invalid action");
   } catch (e) {
     console.error("smm-order-route error:", e);

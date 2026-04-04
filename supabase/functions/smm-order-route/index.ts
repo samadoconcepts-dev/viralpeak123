@@ -484,6 +484,9 @@ serve(async (req) => {
         else if (combined.includes("facebook") || combined.includes("fb")) platform = "facebook";
         else if (combined.includes("twitter") || combined.includes("x.com") || combined.includes("𝕏")) platform = "twitter";
         else if (combined.includes("telegram")) platform = "telegram";
+        else if (combined.includes("spotify")) platform = "spotify";
+        else if (combined.includes("apple music") || combined.includes("itunes")) platform = "apple";
+        else if (combined.includes("reddit")) platform = "reddit";
 
         // Detect service type
         let serviceType = "Engagement";

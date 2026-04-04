@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWallet } from "@/contexts/WalletContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,19 +17,12 @@ import {
   Clock,
   Rocket,
   Target,
+  Layers,
 } from "lucide-react";
 import { formatNaira } from "@/lib/utils";
 import { motion } from "framer-motion";
 import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar,
 } from "recharts";
 
 interface Order {
@@ -53,64 +47,45 @@ const statusStyles: Record<string, string> = {
 export default function Dashboard() {
   const { user } = useAuth();
   const { balance } = useWallet();
+  const navigate = useNavigate();
   const [orders, setOrders] = useState<Order[]>([]);
   const [allOrders, setAllOrders] = useState<Order[]>([]);
   const [spentToday, setSpentToday] = useState(0);
 
   const loadData = useCallback(async () => {
     if (!user) return;
-
-    // Recent 5 orders
     const { data: recent } = await supabase
-      .from("orders")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(5);
+      .from("orders").select("*").eq("user_id", user.id)
+      .order("created_at", { ascending: false }).limit(5);
     if (recent) setOrders(recent as Order[]);
 
-    // All orders for charts (last 14 days)
     const twoWeeksAgo = new Date();
     twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
     const { data: allOrd } = await supabase
-      .from("orders")
-      .select("id, cost, status, created_at")
-      .eq("user_id", user.id)
-      .gte("created_at", twoWeeksAgo.toISOString())
-      .order("created_at", { ascending: true });
+      .from("orders").select("id, cost, status, created_at").eq("user_id", user.id)
+      .gte("created_at", twoWeeksAgo.toISOString()).order("created_at", { ascending: true });
     if (allOrd) setAllOrders(allOrd as Order[]);
 
-    // Today's spend
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
     const { data: todayTxns } = await supabase
-      .from("transactions")
-      .select("amount")
-      .eq("user_id", user.id)
-      .eq("type", "spend")
-      .eq("status", "completed")
-      .gte("created_at", todayStart.toISOString());
-    const todayTotal = (todayTxns || []).reduce((s, t) => s + Math.abs(Number(t.amount)), 0);
-    setSpentToday(todayTotal);
+      .from("transactions").select("amount").eq("user_id", user.id)
+      .eq("type", "spend").eq("status", "completed").gte("created_at", todayStart.toISOString());
+    setSpentToday((todayTxns || []).reduce((s, t) => s + Math.abs(Number(t.amount)), 0));
   }, [user]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
-  // Build real chart data (last 14 days, zero-filled)
   const chartData = useMemo(() => {
     const buckets: Record<string, { orders: number; spend: number }> = {};
     for (let i = 13; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
+      const d = new Date(); d.setDate(d.getDate() - i);
       const key = d.toLocaleDateString("en", { month: "short", day: "numeric" });
       buckets[key] = { orders: 0, spend: 0 };
     }
     for (const o of allOrders) {
       const key = new Date(o.created_at).toLocaleDateString("en", { month: "short", day: "numeric" });
-      if (buckets[key]) {
-        buckets[key].orders += 1;
-        buckets[key].spend += Number(o.cost);
-      }
+      if (buckets[key]) { buckets[key].orders += 1; buckets[key].spend += Number(o.cost); }
     }
     return Object.entries(buckets).map(([date, v]) => ({ date, ...v }));
   }, [allOrders]);
@@ -127,7 +102,6 @@ export default function Dashboard() {
 
   const hasOrders = totalOrders > 0;
 
-  // Dynamic insights based on real data
   const insights = useMemo(() => {
     if (!hasOrders) {
       return [
@@ -148,6 +122,16 @@ export default function Dashboard() {
 
   return (
     <DashboardLayout title="Dashboard">
+      {/* Mobile Quick Actions */}
+      <div className="grid grid-cols-2 gap-3 mb-4 lg:hidden">
+        <Button className="h-12 gap-2 text-sm font-semibold" onClick={() => navigate("/dashboard/orders")}>
+          <ShoppingCart className="w-4 h-4" /> Place Order
+        </Button>
+        <Button variant="outline" className="h-12 gap-2 text-sm font-semibold" onClick={() => navigate("/dashboard/services")}>
+          <Layers className="w-4 h-4" /> Service Catalogue
+        </Button>
+      </div>
+
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
         {stats.map((stat, i) => (
@@ -172,11 +156,8 @@ export default function Dashboard() {
       </div>
 
       <div className="grid lg:grid-cols-3 gap-4 mb-6">
-        {/* Orders Chart */}
         <Card className="dash-card lg:col-span-2">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">Order Activity</CardTitle>
-          </CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">Order Activity</CardTitle></CardHeader>
           <CardContent>
             <div className="h-[220px]">
               {!hasOrders ? (
@@ -202,7 +183,6 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        {/* Insights */}
         <Card className="dash-card">
           <CardHeader className="pb-2">
             <div className="flex items-center gap-2">
@@ -221,11 +201,8 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      {/* Spend Chart */}
       <Card className="dash-card mb-6">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold">Daily Spend</CardTitle>
-        </CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">Daily Spend</CardTitle></CardHeader>
         <CardContent>
           <div className="h-[180px]">
             {!hasOrders ? (
@@ -245,7 +222,6 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
-      {/* Recent Orders */}
       <Card className="dash-card">
         <CardHeader className="pb-2 flex flex-row items-center justify-between">
           <CardTitle className="text-sm font-semibold">Recent Orders</CardTitle>

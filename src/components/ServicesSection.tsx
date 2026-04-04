@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle, ArrowRight } from "lucide-react";
+import { Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle, ArrowRight, Radio, Apple, Hash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const services = [
@@ -11,6 +11,8 @@ const services = [
   { icon: Facebook, name: "Facebook", desc: "Page Likes, Followers & Post Engagement", items: ["Page Likes", "Followers", "Post Likes", "Views"], bg: "bg-[#1877F2]" },
   { icon: Twitter, name: "Twitter / X", desc: "Followers, Likes, Retweets & Views", items: ["Followers", "Likes", "Retweets", "Views"], bg: "bg-[#1DA1F2]" },
   { icon: MessageCircle, name: "Telegram", desc: "Members, Views, Reactions & Comments", items: ["Members", "Views", "Reactions", "Comments"], bg: "bg-[#2AABEE]" },
+  { icon: Radio, name: "Spotify", desc: "Plays, Followers, Saves & Listeners", items: ["Plays", "Followers", "Saves", "Listeners"], bg: "bg-[#1DB954]" },
+  { icon: Hash, name: "Reddit", desc: "Upvotes, Members & Comments", items: ["Upvotes", "Members", "Comments"], bg: "bg-[#FF4500]" },
 ];
 
 const ServicesSection = () => {

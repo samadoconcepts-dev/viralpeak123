@@ -61,7 +61,7 @@ const emptyService: Omit<Service, "id"> = {
   sort_order: 0,
 };
 
-const platforms = ["instagram", "youtube", "tiktok", "facebook", "twitter", "telegram"];
+const platforms = ["instagram", "youtube", "tiktok", "facebook", "twitter", "telegram", "spotify", "apple", "reddit"];
 const qualityTiers = ["Standard", "Premium", "Elite"];
 
 export default function AdminServices() {
@@ -251,8 +251,9 @@ export default function AdminServices() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Platform</TableHead>
+                     <TableHead>ID</TableHead>
+                     <TableHead>Name</TableHead>
+                     <TableHead>Platform</TableHead>
                     <TableHead>Selling Price</TableHead>
                     <TableHead>API Cost</TableHead>
                     <TableHead>Profit</TableHead>
@@ -263,15 +264,16 @@ export default function AdminServices() {
                 </TableHeader>
                 <TableBody>
                   {filtered.length === 0 ? (
-                    <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-8">No services found.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground py-8">No services found.</TableCell></TableRow>
                   ) : (
                     filtered.map((s) => {
                       const profitInfo = getProfitInfo(s);
                       const isLoss = profitInfo && profitInfo.profit <= 0;
                       const isLowMargin = profitInfo && profitInfo.marginPercent < 20 && profitInfo.marginPercent > 0;
                       return (
-                        <TableRow key={s.id} className={isLoss ? "bg-destructive/5" : ""}>
-                          <TableCell className="font-medium max-w-[200px] truncate">
+                         <TableRow key={s.id} className={isLoss ? "bg-destructive/5" : ""}>
+                           <TableCell className="font-mono text-[10px] text-muted-foreground max-w-[80px] truncate" title={s.id}>{s.id.slice(0, 8)}</TableCell>
+                           <TableCell className="font-medium max-w-[200px] truncate">
                             {s.name}
                             {isLoss && <AlertTriangle className="w-3 h-3 text-destructive inline ml-1" />}
                           </TableCell>

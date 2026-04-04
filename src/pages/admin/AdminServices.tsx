@@ -271,8 +271,9 @@ export default function AdminServices() {
                       const isLoss = profitInfo && profitInfo.profit <= 0;
                       const isLowMargin = profitInfo && profitInfo.marginPercent < 20 && profitInfo.marginPercent > 0;
                       return (
-                        <TableRow key={s.id} className={isLoss ? "bg-destructive/5" : ""}>
-                          <TableCell className="font-medium max-w-[200px] truncate">
+                         <TableRow key={s.id} className={isLoss ? "bg-destructive/5" : ""}>
+                           <TableCell className="font-mono text-[10px] text-muted-foreground max-w-[80px] truncate" title={s.id}>{s.id.slice(0, 8)}</TableCell>
+                           <TableCell className="font-medium max-w-[200px] truncate">
                             {s.name}
                             {isLoss && <AlertTriangle className="w-3 h-3 text-destructive inline ml-1" />}
                           </TableCell>

@@ -264,7 +264,7 @@ export default function AdminServices() {
                 </TableHeader>
                 <TableBody>
                   {filtered.length === 0 ? (
-                    <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-8">No services found.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground py-8">No services found.</TableCell></TableRow>
                   ) : (
                     filtered.map((s) => {
                       const profitInfo = getProfitInfo(s);

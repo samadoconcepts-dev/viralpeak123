@@ -570,6 +570,86 @@ serve(async (req) => {
       return jsonResponse({ imported, skipped, total: selectedServices.length });
     }
 
+    // ===== SYNC PRICES (cron-triggered: update prices from all providers, disable broken services) =====
+    if (action === "sync_prices") {
+      if (!isCronInvocation && !isAdmin) return jsonError("Unauthorized", 403);
+
+      const { data: allProviders } = await supabase
+        .from("smm_providers")
+        .select("id, name, slug, api_url, api_key_encrypted, status")
+        .eq("status", "active");
+
+      if (!allProviders || allProviders.length === 0) {
+        return jsonResponse({ message: "No active providers", updated: 0, disabled: 0 });
+      }
+
+      let totalUpdated = 0;
+      let totalDisabled = 0;
+
+      for (const provider of allProviders) {
+        const apiKey = decryptKey(provider.api_key_encrypted);
+        const result = await callProviderAPI(provider.api_url, apiKey, "services", {});
+
+        if (!result.success || !Array.isArray(result.data)) {
+          console.log(`Failed to fetch services from ${provider.name}: ${result.error}`);
+          continue;
+        }
+
+        const providerServices = result.data;
+        const extIdMap: Record<string, any> = {};
+        for (const ps of providerServices) {
+          extIdMap[String(ps.service || ps.id)] = ps;
+        }
+
+        // Get all mappings for this provider
+        const { data: mappings } = await supabase
+          .from("service_mappings")
+          .select("id, external_service_id, provider_price, internal_service_id, is_active")
+          .eq("provider_id", provider.id);
+
+        if (!mappings) continue;
+
+        for (const mapping of mappings) {
+          const ext = extIdMap[mapping.external_service_id];
+          if (!ext) {
+            // Service no longer available at provider - disable mapping
+            if (mapping.is_active) {
+              await supabase.from("service_mappings").update({ is_active: false }).eq("id", mapping.id);
+              totalDisabled++;
+            }
+            continue;
+          }
+
+          const newRate = Number(ext.rate || 0);
+          const newMin = Number(ext.min || 100);
+          const newMax = Number(ext.max || 100000);
+
+          // Update mapping price if changed
+          if (Math.abs(newRate - mapping.provider_price) > 0.0001) {
+            await supabase.from("service_mappings").update({ provider_price: newRate }).eq("id", mapping.id);
+
+            // Also update internal service min/max
+            const exchangeRate = await getExchangeRate(supabase);
+            const newSellingPrice = Math.ceil(newRate * exchangeRate * 1.5);
+            await supabase.from("services").update({
+              min_order: newMin,
+              max_order: newMax,
+              price: newSellingPrice,
+            }).eq("id", mapping.internal_service_id);
+
+            totalUpdated++;
+          }
+
+          // Re-enable if was disabled but now available
+          if (!mapping.is_active) {
+            await supabase.from("service_mappings").update({ is_active: true }).eq("id", mapping.id);
+          }
+        }
+      }
+
+      return jsonResponse({ updated: totalUpdated, disabled: totalDisabled });
+    }
+
     return jsonError("Invalid action");
   } catch (e) {
     console.error("smm-order-route error:", e);

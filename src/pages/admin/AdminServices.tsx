@@ -251,8 +251,9 @@ export default function AdminServices() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Platform</TableHead>
+                     <TableHead>ID</TableHead>
+                     <TableHead>Name</TableHead>
+                     <TableHead>Platform</TableHead>
                     <TableHead>Selling Price</TableHead>
                     <TableHead>API Cost</TableHead>
                     <TableHead>Profit</TableHead>

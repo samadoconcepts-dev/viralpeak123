@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle, ArrowRight } from "lucide-react";
+import { Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle, ArrowRight, Radio, Apple, Hash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const services = [

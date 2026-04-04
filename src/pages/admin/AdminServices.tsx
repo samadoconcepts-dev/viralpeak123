@@ -61,7 +61,7 @@ const emptyService: Omit<Service, "id"> = {
   sort_order: 0,
 };
 
-const platforms = ["instagram", "youtube", "tiktok", "facebook", "twitter", "telegram"];
+const platforms = ["instagram", "youtube", "tiktok", "facebook", "twitter", "telegram", "spotify", "apple", "reddit"];
 const qualityTiers = ["Standard", "Premium", "Elite"];
 
 export default function AdminServices() {

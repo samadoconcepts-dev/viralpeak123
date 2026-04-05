@@ -310,42 +310,52 @@ serve(async (req) => {
             remains: result.data.remains,
           }).eq("id", po.id);
 
-          // Propagate terminal statuses to parent order
-          if (["completed", "partial", "cancelled", "failed"].includes(newStatus)) {
-            const parentStatus = newStatus === "partial" ? "completed" : newStatus;
-            await supabase.from("orders").update({ status: parentStatus }).eq("id", po.order_id);
+          // Always sync parent order status
+          const parentStatus = newStatus === "partial" ? "completed" : newStatus;
+          await supabase.from("orders").update({ status: parentStatus }).eq("id", po.order_id);
 
-            // Auto-refund cancelled/failed orders
-            if (["cancelled", "failed"].includes(newStatus)) {
-              const { data: order } = await supabase
-                .from("orders")
-                .select("user_id, cost, service")
-                .eq("id", po.order_id)
-                .single();
-              if (order) {
-                const refRef = `RFD-${po.order_id}`;
-                const { data: existingRefund } = await supabase
-                  .from("transactions")
-                  .select("id")
-                  .eq("reference", refRef)
-                  .limit(1);
-                if (!existingRefund || existingRefund.length === 0) {
-                  await supabase.from("transactions").insert({
-                    user_id: order.user_id,
-                    type: "deposit",
-                    amount: order.cost,
-                    method: "wallet_refund",
-                    status: "completed",
-                    description: `Auto-refund: ${order.service} (provider ${newStatus})`,
-                    reference: refRef,
-                  });
-                }
+          // Auto-refund cancelled/failed orders
+          if (["cancelled", "failed"].includes(newStatus)) {
+            const { data: order } = await supabase
+              .from("orders")
+              .select("user_id, cost, service")
+              .eq("id", po.order_id)
+              .single();
+            if (order) {
+              const refRef = `RFD-${po.order_id}`;
+              const { data: existingRefund } = await supabase
+                .from("transactions")
+                .select("id")
+                .eq("reference", refRef)
+                .limit(1);
+              if (!existingRefund || existingRefund.length === 0) {
+                await supabase.from("transactions").insert({
+                  user_id: order.user_id,
+                  type: "deposit",
+                  amount: order.cost,
+                  method: "wallet_refund",
+                  status: "completed",
+                  description: `Auto-refund: ${order.service} (provider ${newStatus})`,
+                  reference: refRef,
+                });
               }
             }
           }
           synced++;
         } else {
           errors++;
+
+          // Log sync errors for debugging
+          await supabase.from("api_logs").insert({
+            provider_id: (Array.isArray(po.provider) ? po.provider[0] : po.provider).id,
+            order_id: po.order_id,
+            action: "status.sync_error",
+            request_method: "POST",
+            request_url: (Array.isArray(po.provider) ? po.provider[0] : po.provider).api_url,
+            request_body: { order: po.external_order_id },
+            error: result.error || "Status check failed during sync",
+            duration_ms: result.durationMs,
+          });
         }
       }
 

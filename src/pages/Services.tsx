@@ -216,7 +216,7 @@ const Services = () => {
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <AnimatePresence mode="popLayout">
             {filtered.map((s, i) => {
-              const country = detectCountry(s.name);
+              const country = detectCountryFromService(s.name, s.description, s.category);
               return (
                 <motion.div
                   key={s.id}

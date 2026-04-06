@@ -63,7 +63,7 @@ export default function DashboardServices() {
     const matchSearch = s.name.toLowerCase().includes(search.toLowerCase()) || s.category.toLowerCase().includes(search.toLowerCase());
     const matchCountry = (() => {
       if (countryFilter === "all") return true;
-      const c = detectCountry(s.name);
+      const c = detectCountryFromService(s.name, s.description, s.category);
       if (countryFilter === "none") return !c;
       return c?.code === countryFilter;
     })();

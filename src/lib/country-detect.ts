@@ -30,13 +30,18 @@ export interface CountryInfo {
   label: string;
 }
 
-export function detectCountry(serviceName: string): CountryInfo | null {
+export function detectCountry(text: string): CountryInfo | null {
   for (const { pattern, code, flag, label } of COUNTRY_PATTERNS) {
-    if (pattern.test(serviceName)) {
+    if (pattern.test(text)) {
       return { code, flag, label };
     }
   }
   return null;
+}
+
+/** Detect country from multiple fields (name, description, category) */
+export function detectCountryFromService(name: string, description?: string, category?: string): CountryInfo | null {
+  return detectCountry(name) || (description ? detectCountry(description) : null) || (category ? detectCountry(category) : null);
 }
 
 export function getUniqueCountries(serviceNames: string[]): CountryInfo[] {

@@ -44,20 +44,27 @@ export default function AdminApiDashboard() {
   const [providerOrders, setProviderOrders] = useState<ProviderOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
+  const [exchangeRate, setExchangeRate] = useState(1650);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [{ data: l }, { data: po }] = await Promise.all([
+    const [{ data: l }, { data: po }, { data: rateData }] = await Promise.all([
       supabase.from("api_logs").select("*, provider:smm_providers(name)").order("created_at", { ascending: false }).limit(50),
       supabase.from("provider_orders").select("*, provider:smm_providers(name)").order("created_at", { ascending: false }).limit(100),
+      supabase.from("site_settings").select("value").eq("key", "exchange_rate").maybeSingle(),
     ]);
     setLogs((l as any) || []);
     setProviderOrders((po as any) || []);
+    if (rateData?.value && typeof rateData.value === "object" && "usd_to_ngn" in (rateData.value as any)) {
+      setExchangeRate(Number((rateData.value as any).usd_to_ngn) || 1650);
+    }
     setLoading(false);
   }, []);
 
   useEffect(() => { load(); }, [load]);
 
+  // Provider values are stored in USD — convert to NGN for display
+  const toNgn = (usd: number) => usd * exchangeRate;
   const totalProfit = providerOrders.reduce((s, o) => s + Number(o.profit), 0);
   const totalProviderCost = providerOrders.reduce((s, o) => s + Number(o.cost_from_provider), 0);
   const successOrders = providerOrders.filter(o => ["completed", "processing"].includes(o.status)).length;

@@ -119,7 +119,7 @@ const Services = () => {
     .filter((s) => activePlatform === "all" || s.platform.toLowerCase() === activePlatform)
     .filter((s) => {
       if (countryFilter === "all") return true;
-      const country = detectCountry(s.name);
+      const country = detectCountryFromService(s.name, s.description, s.category);
       if (countryFilter === "none") return !country;
       return country?.code === countryFilter;
     })

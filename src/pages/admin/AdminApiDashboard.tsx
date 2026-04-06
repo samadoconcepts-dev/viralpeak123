@@ -146,11 +146,11 @@ export default function AdminApiDashboard() {
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="text-right">
                         <p className="text-[10px] text-muted-foreground">Cost</p>
-                        <p className="font-mono">{formatNaira(o.cost_from_provider)}</p>
+                        <p className="font-mono">{formatNaira(toNgn(o.cost_from_provider))}</p>
                       </div>
                       <div className="text-right">
                         <p className="text-[10px] text-muted-foreground">Profit</p>
-                        <p className="font-mono text-success">{formatNaira(o.profit)}</p>
+                        <p className="font-mono text-success">{formatNaira(toNgn(o.profit))}</p>
                       </div>
                       <Badge variant="outline" className={`text-[9px] ${statusStyles[o.status] || ""}`}>{o.status}</Badge>
                       <span className="text-[10px] text-muted-foreground hidden sm:block">

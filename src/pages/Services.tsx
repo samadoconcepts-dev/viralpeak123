@@ -109,7 +109,7 @@ const Services = () => {
   }, []);
 
   // Get unique countries from all services
-  const countries = getUniqueCountries(services.map((s) => s.name));
+  const countries = getUniqueCountries(services.map((s) => `${s.name} ${s.description} ${s.category}`));
 
   // Get active platforms from actual data
   const activePlatforms = ["all", ...new Set(services.map((s) => s.platform.toLowerCase()))];

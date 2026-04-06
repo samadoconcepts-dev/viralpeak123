@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatNaira } from "@/lib/utils";
-import { detectCountry, getUniqueCountries, CountryInfo } from "@/lib/country-detect";
+import { detectCountryFromService, getUniqueCountries, CountryInfo } from "@/lib/country-detect";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -109,7 +109,7 @@ const Services = () => {
   }, []);
 
   // Get unique countries from all services
-  const countries = getUniqueCountries(services.map((s) => s.name));
+  const countries = getUniqueCountries(services.map((s) => `${s.name} ${s.description} ${s.category}`));
 
   // Get active platforms from actual data
   const activePlatforms = ["all", ...new Set(services.map((s) => s.platform.toLowerCase()))];
@@ -119,7 +119,7 @@ const Services = () => {
     .filter((s) => activePlatform === "all" || s.platform.toLowerCase() === activePlatform)
     .filter((s) => {
       if (countryFilter === "all") return true;
-      const country = detectCountry(s.name);
+      const country = detectCountryFromService(s.name, s.description, s.category);
       if (countryFilter === "none") return !country;
       return country?.code === countryFilter;
     })
@@ -216,7 +216,7 @@ const Services = () => {
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <AnimatePresence mode="popLayout">
             {filtered.map((s, i) => {
-              const country = detectCountry(s.name);
+              const country = detectCountryFromService(s.name, s.description, s.category);
               return (
                 <motion.div
                   key={s.id}

@@ -44,20 +44,27 @@ export default function AdminApiDashboard() {
   const [providerOrders, setProviderOrders] = useState<ProviderOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
+  const [exchangeRate, setExchangeRate] = useState(1650);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [{ data: l }, { data: po }] = await Promise.all([
+    const [{ data: l }, { data: po }, { data: rateData }] = await Promise.all([
       supabase.from("api_logs").select("*, provider:smm_providers(name)").order("created_at", { ascending: false }).limit(50),
       supabase.from("provider_orders").select("*, provider:smm_providers(name)").order("created_at", { ascending: false }).limit(100),
+      supabase.from("site_settings").select("value").eq("key", "exchange_rate").maybeSingle(),
     ]);
     setLogs((l as any) || []);
     setProviderOrders((po as any) || []);
+    if (rateData?.value && typeof rateData.value === "object" && "usd_to_ngn" in (rateData.value as any)) {
+      setExchangeRate(Number((rateData.value as any).usd_to_ngn) || 1650);
+    }
     setLoading(false);
   }, []);
 
   useEffect(() => { load(); }, [load]);
 
+  // Provider values are stored in USD — convert to NGN for display
+  const toNgn = (usd: number) => usd * exchangeRate;
   const totalProfit = providerOrders.reduce((s, o) => s + Number(o.profit), 0);
   const totalProviderCost = providerOrders.reduce((s, o) => s + Number(o.cost_from_provider), 0);
   const successOrders = providerOrders.filter(o => ["completed", "processing"].includes(o.status)).length;
@@ -79,8 +86,8 @@ export default function AdminApiDashboard() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
         {[
-          { label: "Total Profit", value: formatNaira(totalProfit), icon: DollarSign, color: "text-success" },
-          { label: "Provider Cost", value: formatNaira(totalProviderCost), icon: TrendingUp, color: "text-info" },
+          { label: "Total Profit", value: formatNaira(toNgn(totalProfit)), icon: DollarSign, color: "text-success" },
+          { label: "Provider Cost", value: formatNaira(toNgn(totalProviderCost)), icon: TrendingUp, color: "text-info" },
           { label: "Routed Orders", value: providerOrders.length, icon: Zap, color: "text-primary" },
           { label: "Success Rate", value: providerOrders.length > 0 ? `${Math.round((successOrders / providerOrders.length) * 100)}%` : "—", icon: CheckCircle2, color: "text-success" },
           { label: "Avg Response", value: `${avgDuration}ms`, icon: Clock, color: "text-warning" },
@@ -139,11 +146,11 @@ export default function AdminApiDashboard() {
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="text-right">
                         <p className="text-[10px] text-muted-foreground">Cost</p>
-                        <p className="font-mono">{formatNaira(o.cost_from_provider)}</p>
+                        <p className="font-mono">{formatNaira(toNgn(o.cost_from_provider))}</p>
                       </div>
                       <div className="text-right">
                         <p className="text-[10px] text-muted-foreground">Profit</p>
-                        <p className="font-mono text-success">{formatNaira(o.profit)}</p>
+                        <p className="font-mono text-success">{formatNaira(toNgn(o.profit))}</p>
                       </div>
                       <Badge variant="outline" className={`text-[9px] ${statusStyles[o.status] || ""}`}>{o.status}</Badge>
                       <span className="text-[10px] text-muted-foreground hidden sm:block">

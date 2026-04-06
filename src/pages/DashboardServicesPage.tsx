@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { formatNaira } from "@/lib/utils";
-import { detectCountry, getUniqueCountries } from "@/lib/country-detect";
+import { detectCountryFromService, getUniqueCountries } from "@/lib/country-detect";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -56,14 +56,14 @@ export default function DashboardServices() {
 
   // Dynamic platforms from data
   const platformsList = ["All", ...new Set(services.map((s) => s.platform))];
-  const countries = getUniqueCountries(services.map((s) => s.name));
+  const countries = getUniqueCountries(services.map((s) => `${s.name} ${s.description} ${s.category}`));
 
   let filtered = services.filter((s) => {
     const matchPlatform = platform === "All" || s.platform.toLowerCase() === platform.toLowerCase();
     const matchSearch = s.name.toLowerCase().includes(search.toLowerCase()) || s.category.toLowerCase().includes(search.toLowerCase());
     const matchCountry = (() => {
       if (countryFilter === "all") return true;
-      const c = detectCountry(s.name);
+      const c = detectCountryFromService(s.name, s.description, s.category);
       if (countryFilter === "none") return !c;
       return c?.code === countryFilter;
     })();
@@ -133,7 +133,7 @@ export default function DashboardServices() {
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filtered.map((s, i) => {
-            const country = detectCountry(s.name);
+            const country = detectCountryFromService(s.name, s.description, s.category);
             return (
               <motion.div key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
                 <Card

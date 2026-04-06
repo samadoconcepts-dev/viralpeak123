@@ -580,6 +580,117 @@ serve(async (req) => {
       return jsonResponse({ imported, skipped, total: selectedServices.length });
     }
 
+    // ===== AUTO-MAP BACKUP PROVIDER =====
+    if (action === "map_backup_provider") {
+      if (!isAdmin) return jsonError("Admin only", 403);
+      const { provider_id } = body;
+      if (!provider_id) return jsonError("provider_id required");
+
+      // Fetch provider info + its services from API
+      const { data: provider } = await supabase
+        .from("smm_providers")
+        .select("id, name, slug, api_url, api_key_encrypted")
+        .eq("id", provider_id)
+        .single();
+      if (!provider) return jsonError("Provider not found");
+
+      const apiKey = decryptKey(provider.api_key_encrypted);
+      const result = await callProviderAPI(provider.api_url, apiKey, "services", {});
+      if (!result.success || !Array.isArray(result.data)) {
+        return jsonError(`Failed to fetch services: ${result.error}`);
+      }
+
+      // Get all internal services that already have mappings from OTHER providers
+      const { data: existingMappings } = await supabase
+        .from("service_mappings")
+        .select("internal_service_id, provider_id")
+        .neq("provider_id", provider_id);
+
+      const internalServiceIds = [...new Set((existingMappings || []).map((m: any) => m.internal_service_id))];
+
+      // Get internal service details
+      const { data: internalServices } = await supabase
+        .from("services")
+        .select("id, name, platform, category, quality")
+        .in("id", internalServiceIds);
+
+      if (!internalServices || internalServices.length === 0) {
+        return jsonResponse({ mapped: 0, message: "No internal services to map" });
+      }
+
+      // Check existing mappings for this provider to avoid duplicates
+      const { data: alreadyMapped } = await supabase
+        .from("service_mappings")
+        .select("internal_service_id")
+        .eq("provider_id", provider_id);
+      const alreadyMappedIds = new Set((alreadyMapped || []).map((m: any) => m.internal_service_id));
+
+      // Build keyword matcher from provider services
+      const providerServices = result.data as any[];
+      let mapped = 0;
+
+      for (const svc of internalServices) {
+        if (alreadyMappedIds.has(svc.id)) continue;
+
+        // Find best matching provider service by keywords
+        const keywords = svc.name.toLowerCase().split(/[\s()]+/).filter((w: string) => w.length > 2);
+        const platform = svc.platform.toLowerCase();
+
+        let bestMatch: any = null;
+        let bestScore = 0;
+
+        for (const ps of providerServices) {
+          const psName = (ps.name || "").toLowerCase();
+          const psCategory = (ps.category || "").toLowerCase();
+          const combined = `${psName} ${psCategory}`;
+
+          // Must match platform
+          const platformPatterns: Record<string, string[]> = {
+            instagram: ["instagram", "ig "],
+            tiktok: ["tiktok", "tik tok"],
+            youtube: ["youtube", "yt "],
+            facebook: ["facebook", "fb "],
+            twitter: ["twitter", "x.com", "𝕏", "x "],
+            telegram: ["telegram"],
+            spotify: ["spotify"],
+            apple: ["apple music", "itunes"],
+            reddit: ["reddit"],
+          };
+
+          const patterns = platformPatterns[platform] || [platform];
+          if (!patterns.some(p => combined.includes(p))) continue;
+
+          // Score by keyword matches
+          let score = 0;
+          for (const kw of keywords) {
+            if (["standard", "premium", "elite", "bot", "real"].includes(kw)) continue;
+            if (combined.includes(kw)) score += 1;
+          }
+
+          // Prefer cheaper services
+          const rate = Number(ps.rate || 999);
+          if (score > bestScore || (score === bestScore && bestMatch && rate < Number(bestMatch.rate))) {
+            bestScore = score;
+            bestMatch = ps;
+          }
+        }
+
+        if (bestMatch && bestScore >= 2) {
+          await supabase.from("service_mappings").insert({
+            internal_service_id: svc.id,
+            provider_id: provider_id,
+            external_service_id: String(bestMatch.service || bestMatch.id),
+            provider_price: Number(bestMatch.rate || 0),
+            markup_percent: 50,
+            is_active: true,
+          });
+          mapped++;
+        }
+      }
+
+      return jsonResponse({ mapped, total_internal: internalServices.length, provider: provider.name });
+    }
+
     // ===== SYNC PRICES (cron-triggered: update prices from all providers, disable broken services) =====
     if (action === "sync_prices") {
       if (!isCronInvocation && !isAdmin) return jsonError("Unauthorized", 403);

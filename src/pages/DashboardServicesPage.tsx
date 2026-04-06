@@ -56,7 +56,7 @@ export default function DashboardServices() {
 
   // Dynamic platforms from data
   const platformsList = ["All", ...new Set(services.map((s) => s.platform))];
-  const countries = getUniqueCountries(services.map((s) => s.name));
+  const countries = getUniqueCountries(services.map((s) => `${s.name} ${s.description} ${s.category}`));
 
   let filtered = services.filter((s) => {
     const matchPlatform = platform === "All" || s.platform.toLowerCase() === platform.toLowerCase();

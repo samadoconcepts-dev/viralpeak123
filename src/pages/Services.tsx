@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatNaira } from "@/lib/utils";
-import { detectCountry, getUniqueCountries, CountryInfo } from "@/lib/country-detect";
+import { detectCountryFromService, getUniqueCountries, CountryInfo } from "@/lib/country-detect";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

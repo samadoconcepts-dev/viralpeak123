@@ -86,8 +86,8 @@ export default function AdminApiDashboard() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
         {[
-          { label: "Total Profit", value: formatNaira(totalProfit), icon: DollarSign, color: "text-success" },
-          { label: "Provider Cost", value: formatNaira(totalProviderCost), icon: TrendingUp, color: "text-info" },
+          { label: "Total Profit", value: formatNaira(toNgn(totalProfit)), icon: DollarSign, color: "text-success" },
+          { label: "Provider Cost", value: formatNaira(toNgn(totalProviderCost)), icon: TrendingUp, color: "text-info" },
           { label: "Routed Orders", value: providerOrders.length, icon: Zap, color: "text-primary" },
           { label: "Success Rate", value: providerOrders.length > 0 ? `${Math.round((successOrders / providerOrders.length) * 100)}%` : "—", icon: CheckCircle2, color: "text-success" },
           { label: "Avg Response", value: `${avgDuration}ms`, icon: Clock, color: "text-warning" },

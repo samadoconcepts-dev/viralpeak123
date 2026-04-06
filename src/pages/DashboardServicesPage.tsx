@@ -133,7 +133,7 @@ export default function DashboardServices() {
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filtered.map((s, i) => {
-            const country = detectCountry(s.name);
+            const country = detectCountryFromService(s.name, s.description, s.category);
             return (
               <motion.div key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
                 <Card

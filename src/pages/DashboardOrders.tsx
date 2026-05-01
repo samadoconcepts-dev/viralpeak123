@@ -112,6 +112,7 @@ export default function DashboardOrders() {
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [link, setLink] = useState("");
   const [quantity, setQuantity] = useState(1000);
+  const [quantityInput, setQuantityInput] = useState("1000");
   const [submitting, setSubmitting] = useState(false);
   const [filter, setFilter] = useState("all");
   const [depositOpen, setDepositOpen] = useState(false);
@@ -154,8 +155,14 @@ export default function DashboardOrders() {
   // Clamp quantity to service limits when service changes
   useEffect(() => {
     if (selectedService) {
-      if (quantity < selectedService.min_order) setQuantity(selectedService.min_order);
-      if (quantity > selectedService.max_order) setQuantity(selectedService.max_order);
+      if (quantity < selectedService.min_order) {
+        setQuantity(selectedService.min_order);
+        setQuantityInput(String(selectedService.min_order));
+      }
+      if (quantity > selectedService.max_order) {
+        setQuantity(selectedService.max_order);
+        setQuantityInput(String(selectedService.max_order));
+      }
     }
   }, [selectedServiceId]);
 
@@ -273,7 +280,11 @@ export default function DashboardOrders() {
       }
 
       setLink("");
-      setQuantity(selectedService?.min_order || 1000);
+      {
+        const reset = selectedService?.min_order || 1000;
+        setQuantity(reset);
+        setQuantityInput(String(reset));
+      }
       setAiData(null);
     } catch (err: any) {
       toast({ title: "Order failed", description: err.message, variant: "destructive" });
@@ -291,6 +302,7 @@ export default function DashboardOrders() {
     );
     if (match) setSelectedServiceId(match.id);
     setQuantity(rec.quantity);
+    setQuantityInput(String(rec.quantity));
   };
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
@@ -403,9 +415,35 @@ export default function DashboardOrders() {
                 Quantity {selectedService && <span className="text-muted-foreground/60">({selectedService.min_order.toLocaleString()}–{selectedService.max_order.toLocaleString()})</span>}
               </label>
               <Input
-                type="number"
-                value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                value={quantityInput}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  // allow empty + digits only while typing; do NOT clamp/format here
+                  if (raw === "" || /^\d+$/.test(raw)) {
+                    setQuantityInput(raw);
+                    if (raw !== "") setQuantity(Number(raw));
+                  }
+                }}
+                onBlur={() => {
+                  // validate & clamp on blur only
+                  const n = parseInt(quantityInput, 10);
+                  if (isNaN(n)) {
+                    const fallback = selectedService?.min_order || 100;
+                    setQuantity(fallback);
+                    setQuantityInput(String(fallback));
+                    return;
+                  }
+                  let clamped = n;
+                  if (selectedService) {
+                    if (n < selectedService.min_order) clamped = selectedService.min_order;
+                    else if (n > selectedService.max_order) clamped = selectedService.max_order;
+                  }
+                  setQuantity(clamped);
+                  setQuantityInput(String(clamped));
+                }}
                 className={`text-xs ${quantityError ? "border-destructive" : ""}`}
                 min={selectedService?.min_order || 100}
                 max={selectedService?.max_order || 100000}

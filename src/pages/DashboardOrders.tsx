@@ -112,6 +112,7 @@ export default function DashboardOrders() {
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [link, setLink] = useState("");
   const [quantity, setQuantity] = useState(1000);
+  const [quantityInput, setQuantityInput] = useState("1000");
   const [submitting, setSubmitting] = useState(false);
   const [filter, setFilter] = useState("all");
   const [depositOpen, setDepositOpen] = useState(false);
@@ -154,8 +155,14 @@ export default function DashboardOrders() {
   // Clamp quantity to service limits when service changes
   useEffect(() => {
     if (selectedService) {
-      if (quantity < selectedService.min_order) setQuantity(selectedService.min_order);
-      if (quantity > selectedService.max_order) setQuantity(selectedService.max_order);
+      if (quantity < selectedService.min_order) {
+        setQuantity(selectedService.min_order);
+        setQuantityInput(String(selectedService.min_order));
+      }
+      if (quantity > selectedService.max_order) {
+        setQuantity(selectedService.max_order);
+        setQuantityInput(String(selectedService.max_order));
+      }
     }
   }, [selectedServiceId]);
 

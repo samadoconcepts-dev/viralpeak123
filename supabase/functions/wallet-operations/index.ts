@@ -43,6 +43,22 @@ serve(async (req) => {
       return await handlePlaceOrder(supabase, user, body, supabaseUrl, serviceKey);
     }
 
+    if (action === "admin_adjust_balance") {
+      return await handleAdminAdjustBalance(supabase, user, body);
+    }
+
+    if (action === "admin_refund_order") {
+      return await handleAdminRefundOrder(supabase, user, body);
+    }
+
+    if (action === "admin_get_user_balance") {
+      return await handleAdminGetUserBalance(supabase, user, body);
+    }
+
+    if (action === "admin_list_user_balances") {
+      return await handleAdminListUserBalances(supabase, user);
+    }
+
     return jsonResponse({ error: "Invalid action" }, 400);
   } catch (e) {
     console.error("wallet-operations error:", e);

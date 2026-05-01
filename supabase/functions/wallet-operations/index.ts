@@ -43,6 +43,22 @@ serve(async (req) => {
       return await handlePlaceOrder(supabase, user, body, supabaseUrl, serviceKey);
     }
 
+    if (action === "admin_adjust_balance") {
+      return await handleAdminAdjustBalance(supabase, user, body);
+    }
+
+    if (action === "admin_refund_order") {
+      return await handleAdminRefundOrder(supabase, user, body);
+    }
+
+    if (action === "admin_get_user_balance") {
+      return await handleAdminGetUserBalance(supabase, user, body);
+    }
+
+    if (action === "admin_list_user_balances") {
+      return await handleAdminListUserBalances(supabase, user);
+    }
+
     return jsonResponse({ error: "Invalid action" }, 400);
   } catch (e) {
     console.error("wallet-operations error:", e);
@@ -368,4 +384,133 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
   }
 
   return jsonResponse({ success: true, order: orderData, routed, provider: routeProvider });
+}
+
+// ============= ADMIN HELPERS =============
+
+async function assertAdmin(supabase: any, userId: string): Promise<boolean> {
+  const { data } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("role", "admin")
+    .maybeSingle();
+  return !!data;
+}
+
+async function handleAdminAdjustBalance(supabase: any, user: any, body: any) {
+  if (!(await assertAdmin(supabase, user.id))) {
+    return jsonResponse({ error: "Forbidden" }, 403);
+  }
+
+  const targetUserId = String(body.user_id || "").trim();
+  const amount = Number(body.amount);
+  const type = body.type === "debit" ? "debit" : "credit";
+  const note = String(body.note || "").trim().slice(0, 500);
+
+  if (!targetUserId) return jsonResponse({ error: "user_id required" }, 400);
+  if (!amount || isNaN(amount) || amount <= 0) {
+    return jsonResponse({ error: "Amount must be greater than 0" }, 400);
+  }
+
+  if (type === "debit") {
+    const bal = await getBalance(supabase, targetUserId);
+    if (amount > bal) {
+      return jsonResponse({ error: `Cannot debit more than current balance (₦${bal.toFixed(2)})` }, 400);
+    }
+  }
+
+  const isCredit = type === "credit";
+  const { error } = await supabase.from("transactions").insert({
+    user_id: targetUserId,
+    type: isCredit ? "deposit" : "spend",
+    amount: isCredit ? amount : amount, // stored as positive; spend logic uses Math.abs
+    method: "admin_adjustment",
+    status: "completed",
+    description: `Admin ${isCredit ? "credit" : "debit"}${note ? `: ${note}` : ""}`,
+    reference: `ADM-${type.toUpperCase()}-${Date.now()}`,
+  });
+
+  if (error) {
+    console.error("Admin adjust error:", error);
+    return jsonResponse({ error: "Failed to adjust balance" }, 500);
+  }
+
+  const newBalance = await getBalance(supabase, targetUserId);
+  return jsonResponse({ success: true, new_balance: newBalance });
+}
+
+async function handleAdminRefundOrder(supabase: any, user: any, body: any) {
+  if (!(await assertAdmin(supabase, user.id))) {
+    return jsonResponse({ error: "Forbidden" }, 403);
+  }
+
+  const orderId = String(body.order_id || "").trim();
+  if (!orderId) return jsonResponse({ error: "order_id required" }, 400);
+
+  const { data: order } = await supabase
+    .from("orders")
+    .select("id, user_id, cost, service, status")
+    .eq("id", orderId)
+    .single();
+
+  if (!order) return jsonResponse({ error: "Order not found" }, 404);
+
+  const refundReference = `RFD-${orderId}`;
+  const { data: existing } = await supabase
+    .from("transactions")
+    .select("id")
+    .eq("reference", refundReference)
+    .limit(1);
+
+  if (existing && existing.length > 0) {
+    return jsonResponse({ error: "This order has already been refunded" }, 400);
+  }
+
+  await supabase.from("transactions").insert({
+    user_id: order.user_id,
+    type: "deposit",
+    amount: Number(order.cost),
+    method: "wallet_refund",
+    status: "completed",
+    description: `Admin refund for order: ${order.service}`,
+    reference: refundReference,
+  });
+
+  await supabase.from("orders").update({ status: "cancelled" }).eq("id", orderId);
+
+  return jsonResponse({ success: true });
+}
+
+async function handleAdminGetUserBalance(supabase: any, user: any, body: any) {
+  if (!(await assertAdmin(supabase, user.id))) {
+    return jsonResponse({ error: "Forbidden" }, 403);
+  }
+  const targetUserId = String(body.user_id || "").trim();
+  if (!targetUserId) return jsonResponse({ error: "user_id required" }, 400);
+  const balance = await getBalance(supabase, targetUserId);
+  return jsonResponse({ balance });
+}
+
+async function handleAdminListUserBalances(supabase: any, user: any) {
+  if (!(await assertAdmin(supabase, user.id))) {
+    return jsonResponse({ error: "Forbidden" }, 403);
+  }
+
+  const { data: txns } = await supabase
+    .from("transactions")
+    .select("user_id, type, amount, status");
+
+  const balances: Record<string, number> = {};
+  (txns || []).forEach((t: any) => {
+    if (t.status !== "completed" && !(t.type === "withdraw" && t.status === "pending")) return;
+    const amt = Math.abs(Number(t.amount));
+    if (t.type === "deposit" && t.status === "completed") {
+      balances[t.user_id] = (balances[t.user_id] || 0) + amt;
+    } else if ((t.type === "spend" || t.type === "withdraw") && (t.status === "completed" || (t.type === "withdraw" && t.status === "pending"))) {
+      balances[t.user_id] = (balances[t.user_id] || 0) - amt;
+    }
+  });
+
+  return jsonResponse({ balances });
 }

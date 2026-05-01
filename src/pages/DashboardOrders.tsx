@@ -280,7 +280,11 @@ export default function DashboardOrders() {
       }
 
       setLink("");
-      setQuantity(selectedService?.min_order || 1000);
+      {
+        const reset = selectedService?.min_order || 1000;
+        setQuantity(reset);
+        setQuantityInput(String(reset));
+      }
       setAiData(null);
     } catch (err: any) {
       toast({ title: "Order failed", description: err.message, variant: "destructive" });
@@ -298,6 +302,7 @@ export default function DashboardOrders() {
     );
     if (match) setSelectedServiceId(match.id);
     setQuantity(rec.quantity);
+    setQuantityInput(String(rec.quantity));
   };
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
@@ -410,9 +415,35 @@ export default function DashboardOrders() {
                 Quantity {selectedService && <span className="text-muted-foreground/60">({selectedService.min_order.toLocaleString()}–{selectedService.max_order.toLocaleString()})</span>}
               </label>
               <Input
-                type="number"
-                value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                value={quantityInput}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  // allow empty + digits only while typing; do NOT clamp/format here
+                  if (raw === "" || /^\d+$/.test(raw)) {
+                    setQuantityInput(raw);
+                    if (raw !== "") setQuantity(Number(raw));
+                  }
+                }}
+                onBlur={() => {
+                  // validate & clamp on blur only
+                  const n = parseInt(quantityInput, 10);
+                  if (isNaN(n)) {
+                    const fallback = selectedService?.min_order || 100;
+                    setQuantity(fallback);
+                    setQuantityInput(String(fallback));
+                    return;
+                  }
+                  let clamped = n;
+                  if (selectedService) {
+                    if (n < selectedService.min_order) clamped = selectedService.min_order;
+                    else if (n > selectedService.max_order) clamped = selectedService.max_order;
+                  }
+                  setQuantity(clamped);
+                  setQuantityInput(String(clamped));
+                }}
                 className={`text-xs ${quantityError ? "border-destructive" : ""}`}
                 min={selectedService?.min_order || 100}
                 max={selectedService?.max_order || 100000}

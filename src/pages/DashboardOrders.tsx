@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown, Loader2, AlertTriangle, CheckCircle2, Wallet, ArrowDownLeft, CreditCard } from "lucide-react";
+import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown, Loader2, AlertTriangle, CheckCircle2, Wallet, ArrowDownLeft, CreditCard, RefreshCw, Pause, Play, X as XIcon } from "lucide-react";
 import { formatNaira } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -65,6 +65,8 @@ const statusStyles: Record<string, string> = {
   completed: "bg-success/15 text-success border-success/25",
   cancelled: "bg-destructive/15 text-destructive border-destructive/25",
   failed: "bg-destructive/15 text-destructive border-destructive/25",
+  paused: "bg-muted text-muted-foreground border-border",
+  partial: "bg-accent/15 text-accent-foreground border-border",
 };
 
 const riskColors: Record<string, string> = {

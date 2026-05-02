@@ -262,7 +262,8 @@ export default function DashboardOrders() {
         : null
     : null;
 
-  const placeOrder = async () => {
+  const placeOrder = () => {
+    // Pre-validate before showing the policy modal
     if (!user || !link.trim()) {
       toast({ title: "Please enter a link", variant: "destructive" });
       return;
@@ -283,6 +284,19 @@ export default function DashboardOrders() {
       });
       return;
     }
+    // Show social media policy unless user opted out
+    try {
+      if (localStorage.getItem("vp_skip_order_policy") === "1") {
+        executePlaceOrder();
+        return;
+      }
+    } catch {}
+    setPolicyDontShow(false);
+    setPolicyOpen(true);
+  };
+
+  const executePlaceOrder = async () => {
+    if (!user || !selectedService) return;
     setSubmitting(true);
 
     try {

@@ -404,6 +404,105 @@ serve(async (req) => {
       return jsonResponse({ encrypted: encryptKey(raw_key) });
     }
 
+    // ===== USER ORDER ACTION (cancel / pause / resume) =====
+    if (action === "user_order_action") {
+      if (!user) return jsonError("Unauthorized", 401);
+      const { order_id, op } = body as { order_id: string; op: "cancel" | "pause" | "resume" };
+      if (!order_id || !["cancel", "pause", "resume"].includes(op)) {
+        return jsonError("order_id and op (cancel|pause|resume) required");
+      }
+
+      // Verify ownership
+      const { data: order } = await supabase
+        .from("orders")
+        .select("id, user_id, status, cost, service")
+        .eq("id", order_id)
+        .single();
+      if (!order || order.user_id !== user.id) return jsonError("Order not found", 404);
+
+      // Only allow actions while still in flight
+      if (!["pending", "processing", "in_progress", "paused"].includes(order.status)) {
+        return jsonError(`Cannot ${op} order in status "${order.status}"`);
+      }
+
+      const { data: pos } = await supabase
+        .from("provider_orders")
+        .select("*, provider:smm_providers(id, api_url, api_key_encrypted)")
+        .eq("order_id", order_id);
+
+      const targetPo = (pos || []).find((p: any) => p.external_order_id && p.status !== "failed");
+
+      if (op === "cancel") {
+        let providerCancelled = false;
+        let providerError: string | null = null;
+        if (targetPo) {
+          const provider = Array.isArray(targetPo.provider) ? targetPo.provider[0] : targetPo.provider;
+          const apiKey = decryptKey(provider.api_key_encrypted);
+          const result = await callProviderAPI(provider.api_url, apiKey, "cancel", {
+            order: targetPo.external_order_id,
+          });
+          await supabase.from("api_logs").insert({
+            provider_id: provider.id,
+            order_id,
+            action: "order.cancel",
+            request_method: "POST",
+            request_url: provider.api_url,
+            request_body: { order: targetPo.external_order_id },
+            response_status: result.status,
+            response_body: result.data,
+            error: result.error,
+            duration_ms: result.durationMs,
+          });
+          providerCancelled = result.success;
+          providerError = result.error || null;
+        }
+
+        // Refund the user (idempotent via reference)
+        const refRef = `RFD-${order_id}`;
+        const { data: existingRefund } = await supabase
+          .from("transactions")
+          .select("id")
+          .eq("reference", refRef)
+          .limit(1);
+        if (!existingRefund || existingRefund.length === 0) {
+          await supabase.from("transactions").insert({
+            user_id: order.user_id,
+            type: "deposit",
+            amount: order.cost,
+            method: "wallet_refund",
+            status: "completed",
+            description: `Refund: ${order.service} (user-cancelled)`,
+            reference: refRef,
+          });
+        }
+
+        await supabase.from("orders").update({ status: "cancelled" }).eq("id", order_id);
+        if (targetPo) {
+          await supabase.from("provider_orders").update({ status: "cancelled" }).eq("id", targetPo.id);
+        }
+
+        return jsonResponse({
+          ok: true,
+          cancelled: true,
+          refunded: order.cost,
+          provider_cancelled: providerCancelled,
+          provider_error: providerError,
+        });
+      }
+
+      if (op === "pause" || op === "resume") {
+        // Provider APIs do not universally support pause; we mark locally and stop syncing.
+        const newStatus = op === "pause" ? "paused" : "processing";
+        await supabase.from("orders").update({ status: newStatus }).eq("id", order_id);
+        if (targetPo) {
+          await supabase.from("provider_orders").update({ status: newStatus }).eq("id", targetPo.id);
+        }
+        return jsonResponse({ ok: true, status: newStatus });
+      }
+
+      return jsonError("Unknown op");
+    }
+
     // ===== PROVIDER BALANCE =====
     if (action === "provider_balance") {
       if (!isAdmin) return jsonError("Admin only", 403);

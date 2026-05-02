@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown, Loader2, AlertTriangle, CheckCircle2, Wallet, ArrowDownLeft, CreditCard, RefreshCw, Pause, Play, X as XIcon } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown, Loader2, AlertTriangle, CheckCircle2, Wallet, ArrowDownLeft, CreditCard, RefreshCw, Pause, Play, X as XIcon, ShieldCheck } from "lucide-react";
 import { formatNaira } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -120,6 +121,8 @@ export default function DashboardOrders() {
   const [depositOpen, setDepositOpen] = useState(false);
   const [depositAmount, setDepositAmount] = useState("");
   const [depositing, setDepositing] = useState(false);
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const [policyDontShow, setPolicyDontShow] = useState(false);
   const paystackLoaded = usePaystackScript();
   const [actingOrderId, setActingOrderId] = useState<string | null>(null);
   const [refreshingStatus, setRefreshingStatus] = useState(false);
@@ -259,7 +262,8 @@ export default function DashboardOrders() {
         : null
     : null;
 
-  const placeOrder = async () => {
+  const placeOrder = () => {
+    // Pre-validate before showing the policy modal
     if (!user || !link.trim()) {
       toast({ title: "Please enter a link", variant: "destructive" });
       return;
@@ -280,6 +284,19 @@ export default function DashboardOrders() {
       });
       return;
     }
+    // Show social media policy unless user opted out
+    try {
+      if (localStorage.getItem("vp_skip_order_policy") === "1") {
+        executePlaceOrder();
+        return;
+      }
+    } catch {}
+    setPolicyDontShow(false);
+    setPolicyOpen(true);
+  };
+
+  const executePlaceOrder = async () => {
+    if (!user || !selectedService) return;
     setSubmitting(true);
 
     try {
@@ -716,6 +733,64 @@ export default function DashboardOrders() {
           )}
         </CardContent>
       </Card>
+
+      {/* Social Media Policy Confirmation */}
+      <Dialog open={policyOpen} onOpenChange={setPolicyOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-heading flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-primary" />
+              Social Media Policy
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 mt-1">
+            <div className="rounded-lg border border-border/60 bg-muted/30 p-3 space-y-2">
+              <p className="text-xs text-foreground/90 leading-relaxed">
+                By placing this order, you confirm that:
+              </p>
+              <ul className="text-xs text-muted-foreground space-y-1.5 list-disc pl-4">
+                <li>Your link is <span className="text-foreground">public</span> and not private or restricted.</li>
+                <li>You will not change your username or delete the post during delivery.</li>
+                <li>The content complies with the platform's terms of service.</li>
+                <li>Refunds are not issued for drops caused by the platform after delivery.</li>
+              </ul>
+            </div>
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <Checkbox
+                checked={policyDontShow}
+                onCheckedChange={(c) => setPolicyDontShow(!!c)}
+                id="policy-skip"
+              />
+              <span className="text-xs text-muted-foreground">Don't show this message again</span>
+            </label>
+            <div className="flex gap-2 pt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={() => setPolicyOpen(false)}
+                disabled={submitting}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                className="flex-1 gap-1"
+                disabled={submitting}
+                onClick={() => {
+                  if (policyDontShow) {
+                    try { localStorage.setItem("vp_skip_order_policy", "1"); } catch {}
+                  }
+                  setPolicyOpen(false);
+                  executePlaceOrder();
+                }}
+              >
+                {submitting ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Placing...</> : <>I Agree & Continue</>}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Inline Deposit Modal */}
       <Dialog open={depositOpen} onOpenChange={setDepositOpen}>

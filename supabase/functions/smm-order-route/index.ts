@@ -115,8 +115,10 @@ serve(async (req) => {
 
     const authHeader = req.headers.get("authorization");
     const isInternalService = req.headers.get("x-internal-service") === "wallet-operations";
+    // Cron is identified by the dedicated header (auth header may be a legacy
+    // JWT anon key that no longer matches the current SUPABASE_ANON_KEY env
+    // var after Supabase rotated to publishable keys).
     const isCronInvocation =
-      authHeader === `Bearer ${anonKey}` &&
       req.headers.get("x-cron-source") === "provider-status-sync";
 
     let user: any = null;

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown, Loader2, AlertTriangle, CheckCircle2, Wallet, ArrowDownLeft, CreditCard } from "lucide-react";
+import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown, Loader2, AlertTriangle, CheckCircle2, Wallet, ArrowDownLeft, CreditCard, RefreshCw, Pause, Play, X as XIcon } from "lucide-react";
 import { formatNaira } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -65,6 +65,8 @@ const statusStyles: Record<string, string> = {
   completed: "bg-success/15 text-success border-success/25",
   cancelled: "bg-destructive/15 text-destructive border-destructive/25",
   failed: "bg-destructive/15 text-destructive border-destructive/25",
+  paused: "bg-muted text-muted-foreground border-border",
+  partial: "bg-accent/15 text-accent-foreground border-border",
 };
 
 const riskColors: Record<string, string> = {
@@ -119,6 +121,8 @@ export default function DashboardOrders() {
   const [depositAmount, setDepositAmount] = useState("");
   const [depositing, setDepositing] = useState(false);
   const paystackLoaded = usePaystackScript();
+  const [actingOrderId, setActingOrderId] = useState<string | null>(null);
+  const [refreshingStatus, setRefreshingStatus] = useState(false);
 
   // Load services from DB
   useEffect(() => {
@@ -182,6 +186,41 @@ export default function DashboardOrders() {
   }, [user]);
 
   useEffect(() => { loadOrders(); }, [loadOrders]);
+
+  const refreshOrderStatuses = async () => {
+    setRefreshingStatus(true);
+    try {
+      await supabase.functions.invoke("smm-order-route", {
+        body: { action: "sync_orders" },
+        headers: { "x-cron-source": "provider-status-sync" },
+      });
+      await loadOrders();
+      toast({ title: "Order statuses refreshed" });
+    } catch (e: any) {
+      toast({ title: "Refresh failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRefreshingStatus(false);
+    }
+  };
+
+  const orderAction = async (orderId: string, op: "cancel" | "pause" | "resume") => {
+    if (op === "cancel" && !confirm("Cancel this order and refund the cost to your wallet?")) return;
+    setActingOrderId(orderId);
+    try {
+      const { data, error } = await supabase.functions.invoke("smm-order-route", {
+        body: { action: "user_order_action", order_id: orderId, op },
+      });
+      if (error || (data as any)?.error) throw new Error((data as any)?.error || error?.message);
+      const labels = { cancel: "cancelled & refunded", pause: "paused", resume: "resumed" } as const;
+      toast({ title: `Order ${labels[op]}` });
+      await loadOrders();
+      if (op === "cancel") refreshWallet();
+    } catch (e: any) {
+      toast({ title: `Failed to ${op}`, description: e.message, variant: "destructive" });
+    } finally {
+      setActingOrderId(null);
+    }
+  };
 
   // Debounced AI recommendation fetch
   useEffect(() => {
@@ -567,18 +606,30 @@ export default function DashboardOrders() {
       </Card>
 
       {/* Filters */}
-      <div className="flex gap-2 mb-4 flex-wrap">
-        {["all", "pending", "processing", "completed", "failed", "cancelled"].map((s) => (
-          <Button
-            key={s}
-            size="sm"
-            variant={filter === s ? "default" : "outline"}
-            className="text-xs capitalize"
-            onClick={() => setFilter(s)}
-          >
-            {s}
-          </Button>
-        ))}
+      <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
+        <div className="flex gap-2 flex-wrap">
+          {["all", "pending", "processing", "paused", "completed", "partial", "failed", "cancelled"].map((s) => (
+            <Button
+              key={s}
+              size="sm"
+              variant={filter === s ? "default" : "outline"}
+              className="text-xs capitalize"
+              onClick={() => setFilter(s)}
+            >
+              {s}
+            </Button>
+          ))}
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          className="text-xs gap-1.5"
+          onClick={refreshOrderStatuses}
+          disabled={refreshingStatus}
+        >
+          <RefreshCw className={`w-3 h-3 ${refreshingStatus ? "animate-spin" : ""}`} />
+          Refresh statuses
+        </Button>
       </div>
 
       {/* Orders List */}
@@ -591,13 +642,18 @@ export default function DashboardOrders() {
             </div>
           ) : (
             <div className="divide-y divide-border">
-              {filtered.map((order, i) => (
+              {filtered.map((order, i) => {
+                const isInFlight = ["pending", "processing", "in_progress"].includes(order.status);
+                const isPaused = order.status === "paused";
+                const canCancel = isInFlight || isPaused;
+                const acting = actingOrderId === order.id;
+                return (
                 <motion.div
                   key={order.id}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: i * 0.03 }}
-                  className="flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
+                  className="flex items-center justify-between gap-3 p-4 hover:bg-muted/30 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium truncate">{order.service}</p>
@@ -614,9 +670,48 @@ export default function DashboardOrders() {
                     <Badge className={`text-[9px] capitalize ${statusStyles[order.status] || ""}`}>
                       {order.status}
                     </Badge>
+                    <div className="flex items-center gap-1">
+                      {isInFlight && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          title="Pause"
+                          disabled={acting}
+                          onClick={() => orderAction(order.id, "pause")}
+                        >
+                          {acting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Pause className="w-3 h-3" />}
+                        </Button>
+                      )}
+                      {isPaused && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          title="Resume"
+                          disabled={acting}
+                          onClick={() => orderAction(order.id, "resume")}
+                        >
+                          {acting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3" />}
+                        </Button>
+                      )}
+                      {canCancel && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                          title="Cancel & refund"
+                          disabled={acting}
+                          onClick={() => orderAction(order.id, "cancel")}
+                        >
+                          {acting ? <Loader2 className="w-3 h-3 animate-spin" /> : <XIcon className="w-3 h-3" />}
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </motion.div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>

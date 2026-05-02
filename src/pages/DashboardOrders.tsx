@@ -121,6 +121,8 @@ export default function DashboardOrders() {
   const [depositOpen, setDepositOpen] = useState(false);
   const [depositAmount, setDepositAmount] = useState("");
   const [depositing, setDepositing] = useState(false);
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const [policyDontShow, setPolicyDontShow] = useState(false);
   const paystackLoaded = usePaystackScript();
   const [actingOrderId, setActingOrderId] = useState<string | null>(null);
   const [refreshingStatus, setRefreshingStatus] = useState(false);

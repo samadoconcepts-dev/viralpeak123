@@ -734,6 +734,64 @@ export default function DashboardOrders() {
         </CardContent>
       </Card>
 
+      {/* Social Media Policy Confirmation */}
+      <Dialog open={policyOpen} onOpenChange={setPolicyOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-heading flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-primary" />
+              Social Media Policy
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 mt-1">
+            <div className="rounded-lg border border-border/60 bg-muted/30 p-3 space-y-2">
+              <p className="text-xs text-foreground/90 leading-relaxed">
+                By placing this order, you confirm that:
+              </p>
+              <ul className="text-xs text-muted-foreground space-y-1.5 list-disc pl-4">
+                <li>Your link is <span className="text-foreground">public</span> and not private or restricted.</li>
+                <li>You will not change your username or delete the post during delivery.</li>
+                <li>The content complies with the platform's terms of service.</li>
+                <li>Refunds are not issued for drops caused by the platform after delivery.</li>
+              </ul>
+            </div>
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <Checkbox
+                checked={policyDontShow}
+                onCheckedChange={(c) => setPolicyDontShow(!!c)}
+                id="policy-skip"
+              />
+              <span className="text-xs text-muted-foreground">Don't show this message again</span>
+            </label>
+            <div className="flex gap-2 pt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={() => setPolicyOpen(false)}
+                disabled={submitting}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                className="flex-1 gap-1"
+                disabled={submitting}
+                onClick={() => {
+                  if (policyDontShow) {
+                    try { localStorage.setItem("vp_skip_order_policy", "1"); } catch {}
+                  }
+                  setPolicyOpen(false);
+                  executePlaceOrder();
+                }}
+              >
+                {submitting ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Placing...</> : <>I Agree & Continue</>}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Inline Deposit Modal */}
       <Dialog open={depositOpen} onOpenChange={setDepositOpen}>
         <DialogContent className="sm:max-w-md">

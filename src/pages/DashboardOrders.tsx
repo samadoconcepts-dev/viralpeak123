@@ -121,6 +121,8 @@ export default function DashboardOrders() {
   const [depositAmount, setDepositAmount] = useState("");
   const [depositing, setDepositing] = useState(false);
   const paystackLoaded = usePaystackScript();
+  const [actingOrderId, setActingOrderId] = useState<string | null>(null);
+  const [refreshingStatus, setRefreshingStatus] = useState(false);
 
   // Load services from DB
   useEffect(() => {
@@ -184,6 +186,41 @@ export default function DashboardOrders() {
   }, [user]);
 
   useEffect(() => { loadOrders(); }, [loadOrders]);
+
+  const refreshOrderStatuses = async () => {
+    setRefreshingStatus(true);
+    try {
+      await supabase.functions.invoke("smm-order-route", {
+        body: { action: "sync_orders" },
+        headers: { "x-cron-source": "provider-status-sync" },
+      });
+      await loadOrders();
+      toast({ title: "Order statuses refreshed" });
+    } catch (e: any) {
+      toast({ title: "Refresh failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRefreshingStatus(false);
+    }
+  };
+
+  const orderAction = async (orderId: string, op: "cancel" | "pause" | "resume") => {
+    if (op === "cancel" && !confirm("Cancel this order and refund the cost to your wallet?")) return;
+    setActingOrderId(orderId);
+    try {
+      const { data, error } = await supabase.functions.invoke("smm-order-route", {
+        body: { action: "user_order_action", order_id: orderId, op },
+      });
+      if (error || (data as any)?.error) throw new Error((data as any)?.error || error?.message);
+      const labels = { cancel: "cancelled & refunded", pause: "paused", resume: "resumed" } as const;
+      toast({ title: `Order ${labels[op]}` });
+      await loadOrders();
+      if (op === "cancel") refreshWallet();
+    } catch (e: any) {
+      toast({ title: `Failed to ${op}`, description: e.message, variant: "destructive" });
+    } finally {
+      setActingOrderId(null);
+    }
+  };
 
   // Debounced AI recommendation fetch
   useEffect(() => {

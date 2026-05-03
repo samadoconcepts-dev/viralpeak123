@@ -15,6 +15,7 @@ import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown
 import { formatNaira } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
+import { detectCountryFromService, detectAccountType } from "@/lib/country-detect";
 
 interface Order {
   id: string;
@@ -34,6 +35,8 @@ interface ServiceOption {
   price: number;
   min_order: number;
   max_order: number;
+  description?: string;
+  category?: string;
 }
 
 interface AIRecommendation {
@@ -132,7 +135,7 @@ export default function DashboardOrders() {
     const loadServices = async () => {
       const { data } = await supabase
         .from("services")
-        .select("id, name, platform, price, min_order, max_order")
+        .select("id, name, platform, price, min_order, max_order, description, category")
         .eq("is_active", true)
         .order("sort_order");
       if (data) {
@@ -458,13 +461,51 @@ export default function DashboardOrders() {
               <Select value={selectedServiceId} onValueChange={setSelectedServiceId}>
                 <SelectTrigger className="text-xs"><SelectValue placeholder="Select service" /></SelectTrigger>
                 <SelectContent>
-                  {platformServices.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name} — {formatNaira(s.price)}/1K
-                    </SelectItem>
-                  ))}
+                  {platformServices.map((s) => {
+                    const c = detectCountryFromService(s.name, s.description, s.category);
+                    const at = detectAccountType(s.name, s.description, s.category);
+                    return (
+                      <SelectItem key={s.id} value={s.id}>
+                        <span className="flex items-center gap-1.5">
+                          {c && <span aria-hidden>{c.flag}</span>}
+                          <span className="truncate">{s.name}</span>
+                          {at.type !== "unknown" && (
+                            <span className={`text-[9px] px-1 rounded border ${at.type === "real" ? "border-success/40 text-success" : at.type === "bot" ? "border-destructive/40 text-destructive" : "border-warning/40 text-warning"}`}>
+                              {at.label}
+                            </span>
+                          )}
+                          <span className="text-muted-foreground">— {formatNaira(s.price)}/1K</span>
+                        </span>
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
+              {selectedService && (() => {
+                const c = detectCountryFromService(selectedService.name, selectedService.description, selectedService.category);
+                const at = detectAccountType(selectedService.name, selectedService.description, selectedService.category);
+                if (!c && at.type === "unknown") return null;
+                return (
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    {c && (
+                      <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-md border border-border bg-muted/40 text-foreground">
+                        <span aria-hidden>{c.flag}</span> {c.label}
+                      </span>
+                    )}
+                    {at.type !== "unknown" && (
+                      <span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-md border ${
+                        at.type === "real"
+                          ? "border-success/40 text-success bg-success/10"
+                          : at.type === "bot"
+                            ? "border-destructive/40 text-destructive bg-destructive/10"
+                            : "border-warning/40 text-warning bg-warning/10"
+                      }`}>
+                        <ShieldCheck className="w-2.5 h-2.5" /> {at.label}
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">

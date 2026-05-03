@@ -56,3 +56,21 @@ export function getUniqueCountries(serviceNames: string[]): CountryInfo[] {
   }
   return result.sort((a, b) => a.label.localeCompare(b.label));
 }
+
+/** Detect whether a service is powered by Real Accounts or Bots, from text. */
+export type AccountType = "real" | "bot" | "mixed" | "unknown";
+export interface AccountTypeInfo {
+  type: AccountType;
+  label: string;
+}
+
+export function detectAccountType(...texts: (string | undefined | null)[]): AccountTypeInfo {
+  const t = texts.filter(Boolean).join(" ").toLowerCase();
+  if (!t) return { type: "unknown", label: "Unknown" };
+  const real = /(real\s*accounts?|real\s*users?|real\s*people|organic|genuine|active\s*users?|premium\s*accounts?|hq\s*accounts?|high\s*quality)/i.test(t);
+  const bot = /(\bbots?\b|bot\s*accounts?|fake|low\s*quality|cheap|mass)/i.test(t);
+  if (real && bot) return { type: "mixed", label: "Mixed" };
+  if (real) return { type: "real", label: "Real Accounts" };
+  if (bot) return { type: "bot", label: "Bot" };
+  return { type: "unknown", label: "Unknown" };
+}

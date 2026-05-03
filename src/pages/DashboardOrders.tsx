@@ -482,6 +482,24 @@ export default function DashboardOrders() {
             </div>
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">Service</label>
+              {availableCountries.length > 0 && (
+                <div className="mb-1.5">
+                  <Select value={countryFilter} onValueChange={setCountryFilter}>
+                    <SelectTrigger className="text-[11px] h-8">
+                      <SelectValue placeholder="Filter by country" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">🌐 All countries</SelectItem>
+                      {availableCountries.map((c) => (
+                        <SelectItem key={c.code} value={c.code}>
+                          {c.flag} {c.label}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="none">🔘 No country target</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <Select value={selectedServiceId} onValueChange={setSelectedServiceId}>
                 <SelectTrigger className="text-xs"><SelectValue placeholder="Select service" /></SelectTrigger>
                 <SelectContent>

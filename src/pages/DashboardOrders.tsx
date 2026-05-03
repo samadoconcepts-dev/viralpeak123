@@ -15,6 +15,7 @@ import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown
 import { formatNaira } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
+import { detectCountryFromService, detectAccountType } from "@/lib/country-detect";
 
 interface Order {
   id: string;
@@ -34,6 +35,8 @@ interface ServiceOption {
   price: number;
   min_order: number;
   max_order: number;
+  description?: string;
+  category?: string;
 }
 
 interface AIRecommendation {
@@ -132,7 +135,7 @@ export default function DashboardOrders() {
     const loadServices = async () => {
       const { data } = await supabase
         .from("services")
-        .select("id, name, platform, price, min_order, max_order")
+        .select("id, name, platform, price, min_order, max_order, description, category")
         .eq("is_active", true)
         .order("sort_order");
       if (data) {

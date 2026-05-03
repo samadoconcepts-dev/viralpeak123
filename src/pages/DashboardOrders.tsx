@@ -129,7 +129,20 @@ export default function DashboardOrders() {
   const paystackLoaded = usePaystackScript();
   const [actingOrderId, setActingOrderId] = useState<string | null>(null);
   const [refreshingStatus, setRefreshingStatus] = useState(false);
-  const [countryFilter, setCountryFilter] = useState<string>("all");
+  const [countryFilter, setCountryFilter] = useState<string>(() => {
+    try { return localStorage.getItem("vp_country_filter") || "all"; } catch { return "all"; }
+  });
+  const [sortMode, setSortMode] = useState<"smart" | "price_asc" | "price_desc" | "newest">(() => {
+    try { return (localStorage.getItem("vp_service_sort") as any) || "smart"; } catch { return "smart"; }
+  });
+  const [serviceSearch, setServiceSearch] = useState("");
+
+  useEffect(() => {
+    try { localStorage.setItem("vp_country_filter", countryFilter); } catch {}
+  }, [countryFilter]);
+  useEffect(() => {
+    try { localStorage.setItem("vp_service_sort", sortMode); } catch {}
+  }, [sortMode]);
 
   // Load services from DB
   useEffect(() => {
@@ -380,12 +393,28 @@ export default function DashboardOrders() {
   const filteredByCountry = basePlatformServices.filter((s) => {
     if (countryFilter === "all") return true;
     const c = detectCountryFromService(s.name, s.description, s.category);
-    if (countryFilter === "none") return !c;
+    if (countryFilter === "unrecognized") return !c;
     return c?.code === countryFilter;
   });
 
-  // Smart sort: grouped by country (alphabetical), untargeted last
-  const platformServices = [...filteredByCountry].sort((a, b) => {
+  // Search filter
+  const searchedServices = serviceSearch.trim()
+    ? filteredByCountry.filter((s) => {
+        const q = serviceSearch.toLowerCase();
+        return (
+          s.name.toLowerCase().includes(q) ||
+          (s.description?.toLowerCase().includes(q) ?? false) ||
+          (s.category?.toLowerCase().includes(q) ?? false)
+        );
+      })
+    : filteredByCountry;
+
+  // Sort modes
+  const platformServices = [...searchedServices].sort((a, b) => {
+    if (sortMode === "price_asc") return a.price - b.price;
+    if (sortMode === "price_desc") return b.price - a.price;
+    if (sortMode === "newest") return b.id.localeCompare(a.id);
+    // smart: group by country, "Unrecognized" last
     const ca = detectCountryFromService(a.name, a.description, a.category);
     const cb = detectCountryFromService(b.name, b.description, b.category);
     if (ca && !cb) return -1;
@@ -482,26 +511,41 @@ export default function DashboardOrders() {
             </div>
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">Service</label>
-              {availableCountries.length > 0 && (
-                <div className="mb-1.5">
-                  <Select value={countryFilter} onValueChange={setCountryFilter}>
-                    <SelectTrigger className="text-[11px] h-8">
-                      <SelectValue placeholder="Filter by country" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">🌐 All countries</SelectItem>
-                      {availableCountries.map((c) => (
-                        <SelectItem key={c.code} value={c.code}>
-                          {c.flag} {c.label}
-                        </SelectItem>
-                      ))}
-                      <SelectItem value="none">🔘 No country target</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+              <div className="grid grid-cols-2 gap-1.5 mb-1.5">
+                <Select value={countryFilter} onValueChange={setCountryFilter}>
+                  <SelectTrigger className="text-[11px] h-8">
+                    <SelectValue placeholder="Country" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">🌐 All countries</SelectItem>
+                    {availableCountries.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.flag} {c.label}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="unrecognized">❔ Unrecognized</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={sortMode} onValueChange={(v) => setSortMode(v as any)}>
+                  <SelectTrigger className="text-[11px] h-8">
+                    <SelectValue placeholder="Sort" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="smart">🧠 Smart (by country)</SelectItem>
+                    <SelectItem value="price_asc">💰 Price: Low → High</SelectItem>
+                    <SelectItem value="price_desc">💎 Price: High → Low</SelectItem>
+                    <SelectItem value="newest">🆕 Newest</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <Input
+                placeholder="Search services..."
+                value={serviceSearch}
+                onChange={(e) => setServiceSearch(e.target.value)}
+                className="text-[11px] h-8 mb-1.5"
+              />
               <Select value={selectedServiceId} onValueChange={setSelectedServiceId}>
-                <SelectTrigger className="text-xs"><SelectValue placeholder="Select service" /></SelectTrigger>
+                <SelectTrigger className="text-xs"><SelectValue placeholder={platformServices.length ? "Select service" : "No services match"} /></SelectTrigger>
                 <SelectContent>
                   {platformServices.map((s) => {
                     const c = detectCountryFromService(s.name, s.description, s.category);

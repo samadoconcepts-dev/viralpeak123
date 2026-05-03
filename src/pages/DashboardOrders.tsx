@@ -751,7 +751,7 @@ export default function DashboardOrders() {
               <ul className="text-xs text-muted-foreground space-y-1.5 list-disc pl-4">
                 <li>Your link is <span className="text-foreground">public</span> and not private or restricted.</li>
                 <li>You will not change your username or delete the post during delivery.</li>
-                <li>The content complies with the platform's terms of service.</li>
+                <li>The action &amp; content complies with the platform's terms of service.</li>
                 <li>Refunds are not issued for drops caused by the platform after delivery.</li>
               </ul>
             </div>

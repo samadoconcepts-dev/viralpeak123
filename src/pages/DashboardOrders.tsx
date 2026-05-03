@@ -129,7 +129,20 @@ export default function DashboardOrders() {
   const paystackLoaded = usePaystackScript();
   const [actingOrderId, setActingOrderId] = useState<string | null>(null);
   const [refreshingStatus, setRefreshingStatus] = useState(false);
-  const [countryFilter, setCountryFilter] = useState<string>("all");
+  const [countryFilter, setCountryFilter] = useState<string>(() => {
+    try { return localStorage.getItem("vp_country_filter") || "all"; } catch { return "all"; }
+  });
+  const [sortMode, setSortMode] = useState<"smart" | "price_asc" | "price_desc" | "newest">(() => {
+    try { return (localStorage.getItem("vp_service_sort") as any) || "smart"; } catch { return "smart"; }
+  });
+  const [serviceSearch, setServiceSearch] = useState("");
+
+  useEffect(() => {
+    try { localStorage.setItem("vp_country_filter", countryFilter); } catch {}
+  }, [countryFilter]);
+  useEffect(() => {
+    try { localStorage.setItem("vp_service_sort", sortMode); } catch {}
+  }, [sortMode]);
 
   // Load services from DB
   useEffect(() => {
@@ -380,12 +393,28 @@ export default function DashboardOrders() {
   const filteredByCountry = basePlatformServices.filter((s) => {
     if (countryFilter === "all") return true;
     const c = detectCountryFromService(s.name, s.description, s.category);
-    if (countryFilter === "none") return !c;
+    if (countryFilter === "unrecognized") return !c;
     return c?.code === countryFilter;
   });
 
-  // Smart sort: grouped by country (alphabetical), untargeted last
-  const platformServices = [...filteredByCountry].sort((a, b) => {
+  // Search filter
+  const searchedServices = serviceSearch.trim()
+    ? filteredByCountry.filter((s) => {
+        const q = serviceSearch.toLowerCase();
+        return (
+          s.name.toLowerCase().includes(q) ||
+          (s.description?.toLowerCase().includes(q) ?? false) ||
+          (s.category?.toLowerCase().includes(q) ?? false)
+        );
+      })
+    : filteredByCountry;
+
+  // Sort modes
+  const platformServices = [...searchedServices].sort((a, b) => {
+    if (sortMode === "price_asc") return a.price - b.price;
+    if (sortMode === "price_desc") return b.price - a.price;
+    if (sortMode === "newest") return b.id.localeCompare(a.id);
+    // smart: group by country, "Unrecognized" last
     const ca = detectCountryFromService(a.name, a.description, a.category);
     const cb = detectCountryFromService(b.name, b.description, b.category);
     if (ca && !cb) return -1;

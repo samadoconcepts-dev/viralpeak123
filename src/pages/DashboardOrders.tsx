@@ -511,26 +511,41 @@ export default function DashboardOrders() {
             </div>
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">Service</label>
-              {availableCountries.length > 0 && (
-                <div className="mb-1.5">
-                  <Select value={countryFilter} onValueChange={setCountryFilter}>
-                    <SelectTrigger className="text-[11px] h-8">
-                      <SelectValue placeholder="Filter by country" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">🌐 All countries</SelectItem>
-                      {availableCountries.map((c) => (
-                        <SelectItem key={c.code} value={c.code}>
-                          {c.flag} {c.label}
-                        </SelectItem>
-                      ))}
-                      <SelectItem value="none">🔘 No country target</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+              <div className="grid grid-cols-2 gap-1.5 mb-1.5">
+                <Select value={countryFilter} onValueChange={setCountryFilter}>
+                  <SelectTrigger className="text-[11px] h-8">
+                    <SelectValue placeholder="Country" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">🌐 All countries</SelectItem>
+                    {availableCountries.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.flag} {c.label}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="unrecognized">❔ Unrecognized</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={sortMode} onValueChange={(v) => setSortMode(v as any)}>
+                  <SelectTrigger className="text-[11px] h-8">
+                    <SelectValue placeholder="Sort" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="smart">🧠 Smart (by country)</SelectItem>
+                    <SelectItem value="price_asc">💰 Price: Low → High</SelectItem>
+                    <SelectItem value="price_desc">💎 Price: High → Low</SelectItem>
+                    <SelectItem value="newest">🆕 Newest</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <Input
+                placeholder="Search services..."
+                value={serviceSearch}
+                onChange={(e) => setServiceSearch(e.target.value)}
+                className="text-[11px] h-8 mb-1.5"
+              />
               <Select value={selectedServiceId} onValueChange={setSelectedServiceId}>
-                <SelectTrigger className="text-xs"><SelectValue placeholder="Select service" /></SelectTrigger>
+                <SelectTrigger className="text-xs"><SelectValue placeholder={platformServices.length ? "Select service" : "No services match"} /></SelectTrigger>
                 <SelectContent>
                   {platformServices.map((s) => {
                     const c = detectCountryFromService(s.name, s.description, s.category);

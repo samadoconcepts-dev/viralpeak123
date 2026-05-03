@@ -15,7 +15,7 @@ import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown
 import { formatNaira } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import { detectCountryFromService, detectAccountType } from "@/lib/country-detect";
+import { detectCountryFromService, detectAccountType, getUniqueCountries } from "@/lib/country-detect";
 
 interface Order {
   id: string;
@@ -129,6 +129,7 @@ export default function DashboardOrders() {
   const paystackLoaded = usePaystackScript();
   const [actingOrderId, setActingOrderId] = useState<string | null>(null);
   const [refreshingStatus, setRefreshingStatus] = useState(false);
+  const [countryFilter, setCountryFilter] = useState<string>("all");
 
   // Load services from DB
   useEffect(() => {
@@ -366,9 +367,32 @@ export default function DashboardOrders() {
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
 
-  const platformServices = link.trim()
+  const basePlatformServices = link.trim()
     ? services.filter((s) => s.platform === platform)
     : services;
+
+  // Available countries within current platform scope
+  const availableCountries = getUniqueCountries(
+    basePlatformServices.map((s) => `${s.name} ${s.description ?? ""} ${s.category ?? ""}`)
+  );
+
+  // Apply country filter
+  const filteredByCountry = basePlatformServices.filter((s) => {
+    if (countryFilter === "all") return true;
+    const c = detectCountryFromService(s.name, s.description, s.category);
+    if (countryFilter === "none") return !c;
+    return c?.code === countryFilter;
+  });
+
+  // Smart sort: grouped by country (alphabetical), untargeted last
+  const platformServices = [...filteredByCountry].sort((a, b) => {
+    const ca = detectCountryFromService(a.name, a.description, a.category);
+    const cb = detectCountryFromService(b.name, b.description, b.category);
+    if (ca && !cb) return -1;
+    if (!ca && cb) return 1;
+    if (ca && cb && ca.code !== cb.code) return ca.label.localeCompare(cb.label);
+    return a.name.localeCompare(b.name);
+  });
 
   // Inline deposit handler
   const handleDeposit = async () => {

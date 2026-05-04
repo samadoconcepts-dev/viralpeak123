@@ -518,35 +518,47 @@ export default function DashboardOrders() {
             </div>
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">Service</label>
-              <div className="grid grid-cols-2 gap-1.5 mb-1.5">
+              <div className="flex items-center gap-1.5 mb-1.5">
                 <Select value={countryFilter} onValueChange={setCountryFilter}>
-                  <SelectTrigger className="text-[11px] h-8">
-                    <SelectValue placeholder="Country" />
+                  <SelectTrigger className="text-[11px] h-8 flex-1">
+                    <SelectValue placeholder="Filter by country" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">🌐 All countries</SelectItem>
-                    {availableCountries.map((c) => (
-                      <SelectItem key={c.code} value={c.code}>
-                        {c.flag} {c.label}
+                    <SelectItem value="all">🌐 All countries ({basePlatformServices.length})</SelectItem>
+                    {availableCountries.length === 0 && (
+                      <SelectItem value="all" disabled>
+                        No country tags detected
                       </SelectItem>
-                    ))}
-                    <SelectItem value="unrecognized">❔ Unrecognized</SelectItem>
+                    )}
+                    {availableCountries.map((c) => {
+                      const count = basePlatformServices.filter((s) => {
+                        const cc = detectCountryFromService(s.name, s.description, s.category);
+                        return cc?.code === c.code;
+                      }).length;
+                      return (
+                        <SelectItem key={c.code} value={c.code}>
+                          {c.flag} {c.label} ({count})
+                        </SelectItem>
+                      );
+                    })}
+                    {basePlatformServices.some((s) => !detectCountryFromService(s.name, s.description, s.category)) && (
+                      <SelectItem value="unrecognized">
+                        ❔ Other / Untargeted
+                      </SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
-                <Select value={sortMode} onValueChange={(v) => setSortMode(v as any)}>
-                  <SelectTrigger className="text-[11px] h-8">
-                    <SelectValue placeholder="Sort" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="smart">🧠 Smart (by country)</SelectItem>
-                    <SelectItem value="newest">🆕 Newest</SelectItem>
-                    {availableCountries.map((c) => (
-                      <SelectItem key={`sort-${c.code}`} value={`country:${c.code}`}>
-                        {c.flag} {c.label} first
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {countryFilter !== "all" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2 text-[10px]"
+                    onClick={() => setCountryFilter("all")}
+                  >
+                    Clear
+                  </Button>
+                )}
               </div>
               <Input
                 placeholder="Search services..."

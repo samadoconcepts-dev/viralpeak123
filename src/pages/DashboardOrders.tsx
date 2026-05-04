@@ -132,17 +132,13 @@ export default function DashboardOrders() {
   const [countryFilter, setCountryFilter] = useState<string>(() => {
     try { return localStorage.getItem("vp_country_filter") || "all"; } catch { return "all"; }
   });
-  const [sortMode, setSortMode] = useState<string>(() => {
-    try { return localStorage.getItem("vp_service_sort") || "smart"; } catch { return "smart"; }
-  });
   const [serviceSearch, setServiceSearch] = useState("");
+  // Smart grouping is the default and only sort mode now
+  const sortMode = "smart";
 
   useEffect(() => {
     try { localStorage.setItem("vp_country_filter", countryFilter); } catch {}
   }, [countryFilter]);
-  useEffect(() => {
-    try { localStorage.setItem("vp_service_sort", sortMode); } catch {}
-  }, [sortMode]);
 
   // Load services from DB
   useEffect(() => {
@@ -409,20 +405,8 @@ export default function DashboardOrders() {
       })
     : filteredByCountry;
 
-  // Sort modes
+  // Smart sort: group by country, "Unrecognized" last
   const platformServices = [...searchedServices].sort((a, b) => {
-    if (sortMode === "newest") return b.id.localeCompare(a.id);
-    // Specific country sort: matching country first, then by name
-    if (sortMode.startsWith("country:")) {
-      const code = sortMode.slice("country:".length);
-      const ca = detectCountryFromService(a.name, a.description, a.category);
-      const cb = detectCountryFromService(b.name, b.description, b.category);
-      const am = ca?.code === code ? 0 : 1;
-      const bm = cb?.code === code ? 0 : 1;
-      if (am !== bm) return am - bm;
-      return a.name.localeCompare(b.name);
-    }
-    // smart: group by country, "Unrecognized" last
     const ca = detectCountryFromService(a.name, a.description, a.category);
     const cb = detectCountryFromService(b.name, b.description, b.category);
     if (ca && !cb) return -1;
@@ -430,6 +414,21 @@ export default function DashboardOrders() {
     if (ca && cb && ca.code !== cb.code) return ca.label.localeCompare(cb.label);
     return a.name.localeCompare(b.name);
   });
+
+  // Auto-reset country filter if it isn't available within current platform scope
+  useEffect(() => {
+    if (countryFilter === "all") return;
+    if (countryFilter === "unrecognized") {
+      const hasUnrec = basePlatformServices.some(
+        (s) => !detectCountryFromService(s.name, s.description, s.category)
+      );
+      if (!hasUnrec) setCountryFilter("all");
+      return;
+    }
+    const exists = availableCountries.some((c) => c.code === countryFilter);
+    if (!exists) setCountryFilter("all");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [platform, services.length]);
 
   // Inline deposit handler
   const handleDeposit = async () => {
@@ -519,35 +518,47 @@ export default function DashboardOrders() {
             </div>
             <div>
               <label className="text-[10px] text-muted-foreground mb-1 block">Service</label>
-              <div className="grid grid-cols-2 gap-1.5 mb-1.5">
+              <div className="flex items-center gap-1.5 mb-1.5">
                 <Select value={countryFilter} onValueChange={setCountryFilter}>
-                  <SelectTrigger className="text-[11px] h-8">
-                    <SelectValue placeholder="Country" />
+                  <SelectTrigger className="text-[11px] h-8 flex-1">
+                    <SelectValue placeholder="Filter by country" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">🌐 All countries</SelectItem>
-                    {availableCountries.map((c) => (
-                      <SelectItem key={c.code} value={c.code}>
-                        {c.flag} {c.label}
+                    <SelectItem value="all">🌐 All countries ({basePlatformServices.length})</SelectItem>
+                    {availableCountries.length === 0 && (
+                      <SelectItem value="all" disabled>
+                        No country tags detected
                       </SelectItem>
-                    ))}
-                    <SelectItem value="unrecognized">❔ Unrecognized</SelectItem>
+                    )}
+                    {availableCountries.map((c) => {
+                      const count = basePlatformServices.filter((s) => {
+                        const cc = detectCountryFromService(s.name, s.description, s.category);
+                        return cc?.code === c.code;
+                      }).length;
+                      return (
+                        <SelectItem key={c.code} value={c.code}>
+                          {c.flag} {c.label} ({count})
+                        </SelectItem>
+                      );
+                    })}
+                    {basePlatformServices.some((s) => !detectCountryFromService(s.name, s.description, s.category)) && (
+                      <SelectItem value="unrecognized">
+                        ❔ Other / Untargeted
+                      </SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
-                <Select value={sortMode} onValueChange={(v) => setSortMode(v as any)}>
-                  <SelectTrigger className="text-[11px] h-8">
-                    <SelectValue placeholder="Sort" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="smart">🧠 Smart (by country)</SelectItem>
-                    <SelectItem value="newest">🆕 Newest</SelectItem>
-                    {availableCountries.map((c) => (
-                      <SelectItem key={`sort-${c.code}`} value={`country:${c.code}`}>
-                        {c.flag} {c.label} first
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {countryFilter !== "all" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2 text-[10px]"
+                    onClick={() => setCountryFilter("all")}
+                  >
+                    Clear
+                  </Button>
+                )}
               </div>
               <Input
                 placeholder="Search services..."

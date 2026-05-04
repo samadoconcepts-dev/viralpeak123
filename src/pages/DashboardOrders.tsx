@@ -132,17 +132,13 @@ export default function DashboardOrders() {
   const [countryFilter, setCountryFilter] = useState<string>(() => {
     try { return localStorage.getItem("vp_country_filter") || "all"; } catch { return "all"; }
   });
-  const [sortMode, setSortMode] = useState<string>(() => {
-    try { return localStorage.getItem("vp_service_sort") || "smart"; } catch { return "smart"; }
-  });
   const [serviceSearch, setServiceSearch] = useState("");
+  // Smart grouping is the default and only sort mode now
+  const sortMode = "smart";
 
   useEffect(() => {
     try { localStorage.setItem("vp_country_filter", countryFilter); } catch {}
   }, [countryFilter]);
-  useEffect(() => {
-    try { localStorage.setItem("vp_service_sort", sortMode); } catch {}
-  }, [sortMode]);
 
   // Load services from DB
   useEffect(() => {
@@ -409,20 +405,8 @@ export default function DashboardOrders() {
       })
     : filteredByCountry;
 
-  // Sort modes
+  // Smart sort: group by country, "Unrecognized" last
   const platformServices = [...searchedServices].sort((a, b) => {
-    if (sortMode === "newest") return b.id.localeCompare(a.id);
-    // Specific country sort: matching country first, then by name
-    if (sortMode.startsWith("country:")) {
-      const code = sortMode.slice("country:".length);
-      const ca = detectCountryFromService(a.name, a.description, a.category);
-      const cb = detectCountryFromService(b.name, b.description, b.category);
-      const am = ca?.code === code ? 0 : 1;
-      const bm = cb?.code === code ? 0 : 1;
-      if (am !== bm) return am - bm;
-      return a.name.localeCompare(b.name);
-    }
-    // smart: group by country, "Unrecognized" last
     const ca = detectCountryFromService(a.name, a.description, a.category);
     const cb = detectCountryFromService(b.name, b.description, b.category);
     if (ca && !cb) return -1;
@@ -430,6 +414,21 @@ export default function DashboardOrders() {
     if (ca && cb && ca.code !== cb.code) return ca.label.localeCompare(cb.label);
     return a.name.localeCompare(b.name);
   });
+
+  // Auto-reset country filter if it isn't available within current platform scope
+  useEffect(() => {
+    if (countryFilter === "all") return;
+    if (countryFilter === "unrecognized") {
+      const hasUnrec = basePlatformServices.some(
+        (s) => !detectCountryFromService(s.name, s.description, s.category)
+      );
+      if (!hasUnrec) setCountryFilter("all");
+      return;
+    }
+    const exists = availableCountries.some((c) => c.code === countryFilter);
+    if (!exists) setCountryFilter("all");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [platform, services.length]);
 
   // Inline deposit handler
   const handleDeposit = async () => {

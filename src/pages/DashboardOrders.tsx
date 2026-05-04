@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue, SelectSeparator } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown, Loader2, AlertTriangle, CheckCircle2, Wallet, ArrowDownLeft, CreditCard, RefreshCw, Pause, Play, X as XIcon, ShieldCheck } from "lucide-react";
@@ -547,7 +547,8 @@ export default function DashboardOrders() {
               <Select value={selectedServiceId} onValueChange={setSelectedServiceId}>
                 <SelectTrigger className="text-xs"><SelectValue placeholder={platformServices.length ? "Select service" : "No services match"} /></SelectTrigger>
                 <SelectContent>
-                  {platformServices.map((s) => {
+                  {(() => {
+                    const renderItem = (s: ServiceOption) => {
                     const c = detectCountryFromService(s.name, s.description, s.category);
                     const at = detectAccountType(s.name, s.description, s.category);
                     return (
@@ -564,7 +565,43 @@ export default function DashboardOrders() {
                         </span>
                       </SelectItem>
                     );
-                  })}
+                    };
+                    if (sortMode !== "smart") {
+                      return platformServices.map(renderItem);
+                    }
+                    // Group by country for smart sorting
+                    const groups = new Map<string, { label: string; flag: string; items: ServiceOption[] }>();
+                    const unrecognized: ServiceOption[] = [];
+                    for (const s of platformServices) {
+                      const c = detectCountryFromService(s.name, s.description, s.category);
+                      if (!c) { unrecognized.push(s); continue; }
+                      if (!groups.has(c.code)) groups.set(c.code, { label: c.label, flag: c.flag, items: [] });
+                      groups.get(c.code)!.items.push(s);
+                    }
+                    const sortedGroups = Array.from(groups.values()).sort((a, b) => a.label.localeCompare(b.label));
+                    const nodes: React.ReactNode[] = [];
+                    sortedGroups.forEach((g, idx) => {
+                      if (idx > 0) nodes.push(<SelectSeparator key={`sep-${g.label}`} />);
+                      nodes.push(
+                        <SelectLabel key={`lbl-${g.label}`} className="text-[10px] uppercase tracking-wide text-muted-foreground/80 flex items-center gap-1.5 pl-2">
+                          <span aria-hidden>{g.flag}</span> {g.label}
+                          <span className="text-muted-foreground/50 normal-case tracking-normal">({g.items.length})</span>
+                        </SelectLabel>
+                      );
+                      g.items.forEach((s) => nodes.push(renderItem(s)));
+                    });
+                    if (unrecognized.length) {
+                      if (nodes.length) nodes.push(<SelectSeparator key="sep-unrec" />);
+                      nodes.push(
+                        <SelectLabel key="lbl-unrec" className="text-[10px] uppercase tracking-wide text-muted-foreground/80 flex items-center gap-1.5 pl-2">
+                          <span aria-hidden>❔</span> Unrecognized
+                          <span className="text-muted-foreground/50 normal-case tracking-normal">({unrecognized.length})</span>
+                        </SelectLabel>
+                      );
+                      unrecognized.forEach((s) => nodes.push(renderItem(s)));
+                    }
+                    return nodes;
+                  })()}
                 </SelectContent>
               </Select>
               {selectedService && (() => {

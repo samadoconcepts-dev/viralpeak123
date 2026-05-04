@@ -540,9 +540,12 @@ export default function DashboardOrders() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="smart">🧠 Smart (by country)</SelectItem>
-                    <SelectItem value="price_asc">💰 Price: Low → High</SelectItem>
-                    <SelectItem value="price_desc">💎 Price: High → Low</SelectItem>
                     <SelectItem value="newest">🆕 Newest</SelectItem>
+                    {availableCountries.map((c) => (
+                      <SelectItem key={`sort-${c.code}`} value={`country:${c.code}`}>
+                        {c.flag} {c.label} first
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

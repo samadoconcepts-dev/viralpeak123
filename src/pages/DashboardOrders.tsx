@@ -132,8 +132,8 @@ export default function DashboardOrders() {
   const [countryFilter, setCountryFilter] = useState<string>(() => {
     try { return localStorage.getItem("vp_country_filter") || "all"; } catch { return "all"; }
   });
-  const [sortMode, setSortMode] = useState<"smart" | "price_asc" | "price_desc" | "newest">(() => {
-    try { return (localStorage.getItem("vp_service_sort") as any) || "smart"; } catch { return "smart"; }
+  const [sortMode, setSortMode] = useState<string>(() => {
+    try { return localStorage.getItem("vp_service_sort") || "smart"; } catch { return "smart"; }
   });
   const [serviceSearch, setServiceSearch] = useState("");
 
@@ -411,9 +411,17 @@ export default function DashboardOrders() {
 
   // Sort modes
   const platformServices = [...searchedServices].sort((a, b) => {
-    if (sortMode === "price_asc") return a.price - b.price;
-    if (sortMode === "price_desc") return b.price - a.price;
     if (sortMode === "newest") return b.id.localeCompare(a.id);
+    // Specific country sort: matching country first, then by name
+    if (sortMode.startsWith("country:")) {
+      const code = sortMode.slice("country:".length);
+      const ca = detectCountryFromService(a.name, a.description, a.category);
+      const cb = detectCountryFromService(b.name, b.description, b.category);
+      const am = ca?.code === code ? 0 : 1;
+      const bm = cb?.code === code ? 0 : 1;
+      if (am !== bm) return am - bm;
+      return a.name.localeCompare(b.name);
+    }
     // smart: group by country, "Unrecognized" last
     const ca = detectCountryFromService(a.name, a.description, a.category);
     const cb = detectCountryFromService(b.name, b.description, b.category);
@@ -532,9 +540,12 @@ export default function DashboardOrders() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="smart">🧠 Smart (by country)</SelectItem>
-                    <SelectItem value="price_asc">💰 Price: Low → High</SelectItem>
-                    <SelectItem value="price_desc">💎 Price: High → Low</SelectItem>
                     <SelectItem value="newest">🆕 Newest</SelectItem>
+                    {availableCountries.map((c) => (
+                      <SelectItem key={`sort-${c.code}`} value={`country:${c.code}`}>
+                        {c.flag} {c.label} first
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

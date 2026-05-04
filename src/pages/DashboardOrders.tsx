@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue, SelectSeparator } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectSeparator } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ShoppingCart, Plus, ExternalLink, Sparkles, Clock, Shield, TrendingDown, Loader2, AlertTriangle, CheckCircle2, Wallet, ArrowDownLeft, CreditCard, RefreshCw, Pause, Play, X as XIcon, ShieldCheck } from "lucide-react";
@@ -583,20 +583,20 @@ export default function DashboardOrders() {
                     sortedGroups.forEach((g, idx) => {
                       if (idx > 0) nodes.push(<SelectSeparator key={`sep-${g.label}`} />);
                       nodes.push(
-                        <SelectLabel key={`lbl-${g.label}`} className="text-[10px] uppercase tracking-wide text-muted-foreground/80 flex items-center gap-1.5 pl-2">
+                        <div key={`lbl-${g.label}`} className="text-[10px] uppercase tracking-wide text-muted-foreground/80 flex items-center gap-1.5 px-2 py-1.5">
                           <span aria-hidden>{g.flag}</span> {g.label}
                           <span className="text-muted-foreground/50 normal-case tracking-normal">({g.items.length})</span>
-                        </SelectLabel>
+                        </div>
                       );
                       g.items.forEach((s) => nodes.push(renderItem(s)));
                     });
                     if (unrecognized.length) {
                       if (nodes.length) nodes.push(<SelectSeparator key="sep-unrec" />);
                       nodes.push(
-                        <SelectLabel key="lbl-unrec" className="text-[10px] uppercase tracking-wide text-muted-foreground/80 flex items-center gap-1.5 pl-2">
+                        <div key="lbl-unrec" className="text-[10px] uppercase tracking-wide text-muted-foreground/80 flex items-center gap-1.5 px-2 py-1.5">
                           <span aria-hidden>❔</span> Unrecognized
                           <span className="text-muted-foreground/50 normal-case tracking-normal">({unrecognized.length})</span>
-                        </SelectLabel>
+                        </div>
                       );
                       unrecognized.forEach((s) => nodes.push(renderItem(s)));
                     }

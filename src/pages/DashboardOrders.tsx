@@ -132,8 +132,8 @@ export default function DashboardOrders() {
   const [countryFilter, setCountryFilter] = useState<string>(() => {
     try { return localStorage.getItem("vp_country_filter") || "all"; } catch { return "all"; }
   });
-  const [sortMode, setSortMode] = useState<"smart" | "price_asc" | "price_desc" | "newest">(() => {
-    try { return (localStorage.getItem("vp_service_sort") as any) || "smart"; } catch { return "smart"; }
+  const [sortMode, setSortMode] = useState<string>(() => {
+    try { return localStorage.getItem("vp_service_sort") || "smart"; } catch { return "smart"; }
   });
   const [serviceSearch, setServiceSearch] = useState("");
 

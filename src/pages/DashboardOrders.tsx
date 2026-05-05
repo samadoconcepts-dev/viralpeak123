@@ -527,36 +527,59 @@ export default function DashboardOrders() {
   return (
     <DashboardLayout title="Orders">
       {/* Smart Order Form */}
-      <Card className="dash-card mb-6">
-        <CardHeader className="pb-2">
-          <div className="flex items-center gap-2">
-            <Plus className="w-4 h-4 text-primary" />
-            <CardTitle className="text-sm">Smart Order</CardTitle>
-            <Badge variant="outline" className="text-[10px] border-primary/30 text-primary gap-1">
+      <Card className="dash-card mb-6 border-border/60 shadow-sm overflow-hidden">
+        <CardHeader className="pb-3 border-b border-border/50 bg-muted/20">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center">
+                <Plus className="w-4 h-4 text-primary" />
+              </div>
+              <div>
+                <CardTitle className="text-base font-heading">Smart Order</CardTitle>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Paste a link, pick a service, place your order in seconds.</p>
+              </div>
+            </div>
+            <Badge variant="outline" className="text-[10px] border-primary/30 text-primary gap-1 hidden sm:inline-flex">
               <Sparkles className="w-2.5 h-2.5" /> AI-Powered
             </Badge>
           </div>
         </CardHeader>
-        <CardContent>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <CardContent className="pt-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className="text-[10px] text-muted-foreground mb-1 block">Paste your link</label>
+              <label className="text-[11px] font-semibold text-foreground/80 mb-1.5 block">
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/15 text-primary text-[9px] font-bold mr-1.5">1</span>
+                Paste your link
+              </label>
               <Input
                 placeholder="https://instagram.com/user"
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
-                className="text-xs"
+                className="text-xs h-10"
               />
               {link && (
-                <div className="flex items-center gap-1 mt-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-primary" />
-                  <p className="text-[10px] text-primary font-medium">Detected: {platform}</p>
-                  {aiLoading && <Loader2 className="w-2.5 h-2.5 text-primary animate-spin ml-1" />}
+                <div className="mt-1.5 space-y-1">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                    <p className="text-[10px] text-primary font-medium capitalize">Detected: {platform}</p>
+                    {aiLoading && <Loader2 className="w-2.5 h-2.5 text-primary animate-spin ml-1" />}
+                  </div>
+                  {linkCleaned && (
+                    <p className="text-[10px] text-success flex items-center gap-1">
+                      <CheckCircle2 className="w-2.5 h-2.5" /> Tracking parameters removed
+                    </p>
+                  )}
+                  <p className="text-[10px] text-muted-foreground/70">
+                    Tip: remove any tracking like <span className="font-mono">?s=20</span> for a clean link.
+                  </p>
                 </div>
               )}
             </div>
             <div>
-              <label className="text-[10px] text-muted-foreground mb-1 block">Service</label>
+              <label className="text-[11px] font-semibold text-foreground/80 mb-1.5 block">
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/15 text-primary text-[9px] font-bold mr-1.5">2</span>
+                Service
+              </label>
               <div className="flex items-center gap-1.5 mb-1.5">
                 <Select value={countryFilter} onValueChange={setCountryFilter}>
                   <SelectTrigger className="text-[11px] h-8 flex-1">

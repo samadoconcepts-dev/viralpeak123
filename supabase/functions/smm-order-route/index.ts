@@ -579,7 +579,11 @@ serve(async (req) => {
       let imported = 0;
       let skipped = 0;
 
-      for (const ext of selectedServices) {
+      // Fetch exchange rate ONCE (was being called per-iteration causing CPU exhaustion)
+      const exchangeRate = await getExchangeRate(supabase);
+
+      // Process services in parallel batches to stay within CPU limits
+      const processOne = async (ext: any) => {
         const extId = String(ext.service || ext.id);
         const name = String(ext.name || "");
         const rate = Number(ext.rate || 0);
@@ -623,11 +627,9 @@ serve(async (req) => {
             .update({ provider_price: rate })
             .eq("id", existingMapping[0].id);
           skipped++;
-          continue;
+          return;
         }
 
-        // Get exchange rate for auto-pricing
-        const exchangeRate = await getExchangeRate(supabase);
         const apiCostNgn = rate * exchangeRate;
         const sellingPrice = Math.ceil(apiCostNgn * 1.5); // 50% margin by default
 
@@ -667,7 +669,7 @@ serve(async (req) => {
             is_active: true,
           }).select("id").single();
 
-          if (!newSvc) continue;
+          if (!newSvc) return;
           internalServiceId = newSvc.id;
         }
 
@@ -682,6 +684,12 @@ serve(async (req) => {
         });
 
         imported++;
+      };
+
+      const BATCH_SIZE = 10;
+      for (let i = 0; i < selectedServices.length; i += BATCH_SIZE) {
+        const batch = selectedServices.slice(i, i + BATCH_SIZE);
+        await Promise.all(batch.map((s: any) => processOne(s).catch(() => {})));
       }
 
       return jsonResponse({ imported, skipped, total: selectedServices.length });

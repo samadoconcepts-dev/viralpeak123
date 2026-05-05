@@ -125,12 +125,12 @@ serve(async (req) => {
     let isAdmin = false;
 
     if (!isInternalService && !isCronInvocation) {
-      const anonClient = createClient(supabaseUrl, anonKey, {
-        global: { headers: { Authorization: authHeader || "" } },
-      });
-      const { data: { user: u } } = await anonClient.auth.getUser();
-      user = u;
-      isAdmin = user ? await checkAdmin(supabase, user.id) : false;
+      const token = authHeader?.replace(/^Bearer\s+/i, "") || "";
+      if (token) {
+        const { data: { user: u } } = await supabase.auth.getUser(token);
+        user = u;
+        isAdmin = user ? await checkAdmin(supabase, user.id) : false;
+      }
     }
 
     // ===== PLACE ORDER =====

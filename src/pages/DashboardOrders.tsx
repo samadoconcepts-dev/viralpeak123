@@ -108,6 +108,34 @@ function detectPlatform(link: string): string {
   return "instagram";
 }
 
+// Strip known tracking / referral params from social media links so providers
+// receive a clean, canonical URL.
+const TRACKING_PARAMS = new Set([
+  "s", "si", "t", "feature", "igsh", "igshid", "fbclid", "gclid", "mc_cid", "mc_eid",
+  "ref", "ref_src", "ref_url", "_r", "share_id", "share", "_t", "is_from_webapp",
+  "sender_device", "sender_web_id", "web_id", "preview_pb", "checksum",
+  "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+]);
+function cleanSocialLink(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return trimmed;
+  try {
+    const u = new URL(trimmed);
+    let changed = false;
+    [...u.searchParams.keys()].forEach((k) => {
+      if (TRACKING_PARAMS.has(k.toLowerCase()) || k.toLowerCase().startsWith("utm_")) {
+        u.searchParams.delete(k);
+        changed = true;
+      }
+    });
+    if (!changed) return trimmed;
+    const qs = u.searchParams.toString();
+    return `${u.origin}${u.pathname}${qs ? `?${qs}` : ""}${u.hash}`.replace(/\/$/, u.pathname.endsWith("/") ? "/" : "");
+  } catch {
+    return trimmed;
+  }
+}
+
 export default function DashboardOrders() {
   const { user } = useAuth();
   const { balance, refresh: refreshWallet } = useWallet();
@@ -266,6 +294,17 @@ export default function DashboardOrders() {
   }, [link]);
 
   const platform = detectPlatform(link);
+
+  // Auto-clean tracking params from pasted link (one-shot per change)
+  const [linkCleaned, setLinkCleaned] = useState(false);
+  useEffect(() => {
+    if (!link) { setLinkCleaned(false); return; }
+    const cleaned = cleanSocialLink(link);
+    if (cleaned !== link) {
+      setLink(cleaned);
+      setLinkCleaned(true);
+    }
+  }, [link]);
 
   const quantityError = selectedService
     ? quantity < selectedService.min_order
@@ -488,36 +527,59 @@ export default function DashboardOrders() {
   return (
     <DashboardLayout title="Orders">
       {/* Smart Order Form */}
-      <Card className="dash-card mb-6">
-        <CardHeader className="pb-2">
-          <div className="flex items-center gap-2">
-            <Plus className="w-4 h-4 text-primary" />
-            <CardTitle className="text-sm">Smart Order</CardTitle>
-            <Badge variant="outline" className="text-[10px] border-primary/30 text-primary gap-1">
+      <Card className="dash-card mb-6 border-border/60 shadow-sm overflow-hidden">
+        <CardHeader className="pb-3 border-b border-border/50 bg-muted/20">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center">
+                <Plus className="w-4 h-4 text-primary" />
+              </div>
+              <div>
+                <CardTitle className="text-base font-heading">Smart Order</CardTitle>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Paste a link, pick a service, place your order in seconds.</p>
+              </div>
+            </div>
+            <Badge variant="outline" className="text-[10px] border-primary/30 text-primary gap-1 hidden sm:inline-flex">
               <Sparkles className="w-2.5 h-2.5" /> AI-Powered
             </Badge>
           </div>
         </CardHeader>
-        <CardContent>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <CardContent className="pt-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className="text-[10px] text-muted-foreground mb-1 block">Paste your link</label>
+              <label className="text-[11px] font-semibold text-foreground/80 mb-1.5 block">
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/15 text-primary text-[9px] font-bold mr-1.5">1</span>
+                Paste your link
+              </label>
               <Input
                 placeholder="https://instagram.com/user"
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
-                className="text-xs"
+                className="text-xs h-10"
               />
               {link && (
-                <div className="flex items-center gap-1 mt-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-primary" />
-                  <p className="text-[10px] text-primary font-medium">Detected: {platform}</p>
-                  {aiLoading && <Loader2 className="w-2.5 h-2.5 text-primary animate-spin ml-1" />}
+                <div className="mt-1.5 space-y-1">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                    <p className="text-[10px] text-primary font-medium capitalize">Detected: {platform}</p>
+                    {aiLoading && <Loader2 className="w-2.5 h-2.5 text-primary animate-spin ml-1" />}
+                  </div>
+                  {linkCleaned && (
+                    <p className="text-[10px] text-success flex items-center gap-1">
+                      <CheckCircle2 className="w-2.5 h-2.5" /> Tracking parameters removed
+                    </p>
+                  )}
+                  <p className="text-[10px] text-muted-foreground/70">
+                    Tip: remove any tracking like <span className="font-mono">?s=20</span> for a clean link.
+                  </p>
                 </div>
               )}
             </div>
             <div>
-              <label className="text-[10px] text-muted-foreground mb-1 block">Service</label>
+              <label className="text-[11px] font-semibold text-foreground/80 mb-1.5 block">
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/15 text-primary text-[9px] font-bold mr-1.5">2</span>
+                Service
+              </label>
               <div className="flex items-center gap-1.5 mb-1.5">
                 <Select value={countryFilter} onValueChange={setCountryFilter}>
                   <SelectTrigger className="text-[11px] h-8 flex-1">
@@ -661,8 +723,9 @@ export default function DashboardOrders() {
               })()}
             </div>
             <div>
-              <label className="text-[10px] text-muted-foreground mb-1 block">
-                Quantity {selectedService && <span className="text-muted-foreground/60">({selectedService.min_order.toLocaleString()}–{selectedService.max_order.toLocaleString()})</span>}
+              <label className="text-[11px] font-semibold text-foreground/80 mb-1.5 block">
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/15 text-primary text-[9px] font-bold mr-1.5">3</span>
+                Quantity {selectedService && <span className="text-muted-foreground/70 font-normal">({selectedService.min_order.toLocaleString()}–{selectedService.max_order.toLocaleString()})</span>}
               </label>
               <Input
                 type="text"
@@ -694,7 +757,7 @@ export default function DashboardOrders() {
                   setQuantity(clamped);
                   setQuantityInput(String(clamped));
                 }}
-                className={`text-xs ${quantityError ? "border-destructive" : ""}`}
+                className={`text-sm h-10 font-semibold ${quantityError ? "border-destructive" : ""}`}
                 min={selectedService?.min_order || 100}
                 max={selectedService?.max_order || 100000}
               />
@@ -705,32 +768,35 @@ export default function DashboardOrders() {
               )}
             </div>
             <div className="flex flex-col">
-              <label className="text-[10px] text-muted-foreground mb-1 block">Cost</label>
-              <div className="flex items-center gap-2 flex-1">
-                <div>
-                  <span className="text-lg font-heading font-bold text-primary">{formatNaira(cost)}</span>
-                  <div className="flex items-center gap-1 mt-0.5">
-                    <Wallet className="w-2.5 h-2.5 text-muted-foreground" />
-                    <span className={`text-[9px] font-medium ${insufficientBalance ? "text-destructive" : "text-success"}`}>
-                      Balance: {formatNaira(balance)}
-                    </span>
-                  </div>
+              <label className="text-[11px] font-semibold text-foreground/80 mb-1.5 block">
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/15 text-primary text-[9px] font-bold mr-1.5">4</span>
+                Total cost
+              </label>
+              <div className="rounded-lg border border-border/60 bg-gradient-to-br from-muted/40 to-muted/10 p-3 flex flex-col h-full">
+                <span className="text-2xl font-heading font-bold text-primary leading-tight">{formatNaira(cost)}</span>
+                <div className="flex items-center gap-1 mt-1">
+                  <Wallet className="w-3 h-3 text-muted-foreground" />
+                  <span className={`text-[10px] font-medium ${insufficientBalance ? "text-destructive" : "text-success"}`}>
+                    Balance: {formatNaira(balance)}
+                  </span>
                 </div>
-                {insufficientBalance ? (
-                  <Button size="sm" variant="destructive" onClick={() => setDepositOpen(true)} className="ml-auto gap-1">
-                    <ArrowDownLeft className="w-3 h-3" /> Deposit Now
-                  </Button>
-                ) : (
-                  <Button size="sm" onClick={placeOrder} disabled={submitting || !!quantityError} className="ml-auto">
-                    {submitting ? "Placing..." : "Place Order"}
-                  </Button>
+                <div className="mt-auto pt-2">
+                  {insufficientBalance ? (
+                    <Button size="sm" variant="destructive" onClick={() => setDepositOpen(true)} className="w-full gap-1 h-9">
+                      <ArrowDownLeft className="w-3.5 h-3.5" /> Deposit Now
+                    </Button>
+                  ) : (
+                    <Button size="sm" onClick={placeOrder} disabled={submitting || !!quantityError} className="w-full h-9 font-semibold">
+                      {submitting ? (<><Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> Placing...</>) : (<><ShoppingCart className="w-3.5 h-3.5 mr-1" /> Place Order</>)}
+                    </Button>
+                  )}
+                </div>
+                {insufficientBalance && (
+                  <p className="text-[10px] text-destructive mt-1.5 font-medium flex items-center gap-1">
+                    <AlertTriangle className="w-2.5 h-2.5" /> Need {formatNaira(cost - balance)} more
+                  </p>
                 )}
               </div>
-              {insufficientBalance && (
-                <p className="text-[9px] text-destructive mt-1 font-medium">
-                  ⚠️ You need {formatNaira(cost - balance)} more to place this order
-                </p>
-              )}
             </div>
           </div>
 

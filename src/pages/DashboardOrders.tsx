@@ -295,6 +295,17 @@ export default function DashboardOrders() {
 
   const platform = detectPlatform(link);
 
+  // Auto-clean tracking params from pasted link (one-shot per change)
+  const [linkCleaned, setLinkCleaned] = useState(false);
+  useEffect(() => {
+    if (!link) { setLinkCleaned(false); return; }
+    const cleaned = cleanSocialLink(link);
+    if (cleaned !== link) {
+      setLink(cleaned);
+      setLinkCleaned(true);
+    }
+  }, [link]);
+
   const quantityError = selectedService
     ? quantity < selectedService.min_order
       ? `Minimum quantity is ${selectedService.min_order}`

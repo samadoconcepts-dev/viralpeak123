@@ -576,6 +576,8 @@ serve(async (req) => {
       };
       const defaultQuality = qualityMap[provider.slug.toLowerCase()] || "Standard";
 
+      const MAX_IMPORT_PER_REQUEST = 25;
+      const requestServices = selectedServices.slice(0, MAX_IMPORT_PER_REQUEST);
       let imported = 0;
       let skipped = 0;
 
@@ -686,13 +688,19 @@ serve(async (req) => {
         imported++;
       };
 
-      const BATCH_SIZE = 10;
-      for (let i = 0; i < selectedServices.length; i += BATCH_SIZE) {
-        const batch = selectedServices.slice(i, i + BATCH_SIZE);
+      const BATCH_SIZE = 5;
+      for (let i = 0; i < requestServices.length; i += BATCH_SIZE) {
+        const batch = requestServices.slice(i, i + BATCH_SIZE);
         await Promise.all(batch.map((s: any) => processOne(s).catch(() => {})));
       }
 
-      return jsonResponse({ imported, skipped, total: selectedServices.length });
+      return jsonResponse({
+        imported,
+        skipped,
+        processed: requestServices.length,
+        total: selectedServices.length,
+        remaining: Math.max(0, selectedServices.length - requestServices.length),
+      });
     }
 
     // ===== AUTO-MAP BACKUP PROVIDER =====

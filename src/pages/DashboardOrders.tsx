@@ -108,6 +108,34 @@ function detectPlatform(link: string): string {
   return "instagram";
 }
 
+// Strip known tracking / referral params from social media links so providers
+// receive a clean, canonical URL.
+const TRACKING_PARAMS = new Set([
+  "s", "si", "t", "feature", "igsh", "igshid", "fbclid", "gclid", "mc_cid", "mc_eid",
+  "ref", "ref_src", "ref_url", "_r", "share_id", "share", "_t", "is_from_webapp",
+  "sender_device", "sender_web_id", "web_id", "preview_pb", "checksum",
+  "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+]);
+function cleanSocialLink(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return trimmed;
+  try {
+    const u = new URL(trimmed);
+    let changed = false;
+    [...u.searchParams.keys()].forEach((k) => {
+      if (TRACKING_PARAMS.has(k.toLowerCase()) || k.toLowerCase().startsWith("utm_")) {
+        u.searchParams.delete(k);
+        changed = true;
+      }
+    });
+    if (!changed) return trimmed;
+    const qs = u.searchParams.toString();
+    return `${u.origin}${u.pathname}${qs ? `?${qs}` : ""}${u.hash}`.replace(/\/$/, u.pathname.endsWith("/") ? "/" : "");
+  } catch {
+    return trimmed;
+  }
+}
+
 export default function DashboardOrders() {
   const { user } = useAuth();
   const { balance, refresh: refreshWallet } = useWallet();

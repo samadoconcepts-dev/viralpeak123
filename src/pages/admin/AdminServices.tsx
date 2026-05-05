@@ -212,7 +212,7 @@ export default function AdminServices() {
 
     setImporting(false);
     if (!failed) {
-      toast({ title: `Imported ${data.imported} services, ${data.skipped} updated` });
+      toast({ title: `Imported ${imported} services, ${skipped} updated` });
       setImportOpen(false);
       load();
     }

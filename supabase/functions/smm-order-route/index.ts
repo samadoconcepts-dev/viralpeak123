@@ -631,22 +631,28 @@ serve(async (req) => {
         const apiCostNgn = rate * exchangeRate;
         const sellingPrice = Math.ceil(apiCostNgn * 1.5); // 50% margin by default
 
-        // Create internal service
-        const internalName = `${platform.charAt(0).toUpperCase() + platform.slice(1)} ${serviceType} (${defaultQuality})`;
-        
-        // Check if similar internal service exists
+        // Preserve the provider's original service name so country/flag/quality
+        // keywords survive for client-side country grouping (matches MTP-style UX).
+        const internalName = name && name.trim().length > 0
+          ? name.trim()
+          : `${platform.charAt(0).toUpperCase() + platform.slice(1)} ${serviceType} (${defaultQuality})`;
+
+        // Dedupe by exact name + platform so re-imports don't create duplicates,
+        // but keep distinct provider variants (different country/quality) as separate rows.
         const { data: existingSvc } = await supabase
           .from("services")
           .select("id")
           .eq("platform", platform)
-          .eq("category", serviceType)
-          .eq("quality", defaultQuality)
+          .eq("name", internalName)
           .limit(1);
 
         let internalServiceId: string;
 
         if (existingSvc && existingSvc.length > 0) {
           internalServiceId = existingSvc[0].id;
+          await supabase.from("services")
+            .update({ price: sellingPrice, min_order: minQty, max_order: maxQty, is_active: true })
+            .eq("id", internalServiceId);
         } else {
           const { data: newSvc } = await supabase.from("services").insert({
             name: internalName,
@@ -656,7 +662,7 @@ serve(async (req) => {
             price: sellingPrice,
             min_order: minQty,
             max_order: maxQty,
-            description: `${defaultQuality} ${serviceType.toLowerCase()} for ${platform}`,
+            description: name || `${defaultQuality} ${serviceType.toLowerCase()} for ${platform}`,
             speed: defaultQuality === "Elite" ? "0-24h" : defaultQuality === "Premium" ? "0-12h" : "0-6h",
             is_active: true,
           }).select("id").single();

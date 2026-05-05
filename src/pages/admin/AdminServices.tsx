@@ -188,14 +188,31 @@ export default function AdminServices() {
     if (selectedExternal.size === 0) return;
     setImporting(true);
     const selected = externalServices.filter((s: any) => selectedExternal.has(String(s.service || s.id)));
-    const { data, error } = await supabase.functions.invoke("smm-order-route", {
-      body: { action: "import_services", provider_id: importProvider, services: selected },
-    });
+    const chunkSize = 25;
+    let imported = 0;
+    let skipped = 0;
+    let failed = false;
+
+    for (let i = 0; i < selected.length; i += chunkSize) {
+      const chunk = selected.slice(i, i + chunkSize);
+      const { data, error } = await supabase.functions.invoke("smm-order-route", {
+        body: { action: "import_services", provider_id: importProvider, services: chunk },
+      });
+
+      if (error || data?.error) {
+        failed = true;
+        toast({ title: "Import failed", description: data?.error || error?.message, variant: "destructive" });
+        break;
+      }
+
+      imported += Number(data?.imported || 0);
+      skipped += Number(data?.skipped || 0);
+      toast({ title: `Imported ${Math.min(i + chunk.length, selected.length)} of ${selected.length} services` });
+    }
+
     setImporting(false);
-    if (error || data?.error) {
-      toast({ title: "Import failed", description: data?.error, variant: "destructive" });
-    } else {
-      toast({ title: `Imported ${data.imported} services, ${data.skipped} updated` });
+    if (!failed) {
+      toast({ title: `Imported ${imported} services, ${skipped} updated` });
       setImportOpen(false);
       load();
     }

@@ -526,7 +526,7 @@ export default function DashboardOrders() {
                   <SelectContent>
                     <SelectItem value="all">🌐 All countries ({basePlatformServices.length})</SelectItem>
                     {availableCountries.length === 0 && (
-                      <SelectItem value="all" disabled>
+                      <SelectItem value="__none__" disabled>
                         No country tags detected
                       </SelectItem>
                     )}

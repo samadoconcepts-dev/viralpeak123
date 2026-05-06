@@ -624,30 +624,52 @@ export default function DashboardOrders() {
                   </Button>
                 )}
               </div>
-              <Input
-                placeholder="Search services..."
-                value={serviceSearch}
-                onChange={(e) => setServiceSearch(e.target.value)}
-                className="text-sm min-h-[44px] mb-2 w-full"
-              />
               <Select value={selectedServiceId} onValueChange={setSelectedServiceId}>
-                <SelectTrigger className="text-sm min-h-[44px] w-full"><SelectValue placeholder={platformServices.length ? "Select service" : "No services match"} /></SelectTrigger>
-                <SelectContent>
+                <SelectTrigger className="text-sm min-h-[56px] w-full h-auto py-2 items-start [&>span]:line-clamp-none">
+                  {selectedService ? (
+                    <span className="flex flex-col items-start text-left w-full min-w-0 gap-0.5">
+                      <span className="text-sm font-medium text-foreground break-words whitespace-normal leading-snug w-full">
+                        {selectedService.name}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {formatNaira(selectedService.price)}/1K
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">{platformServices.length ? "Select service" : "No services match"}</span>
+                  )}
+                </SelectTrigger>
+                <SelectContent
+                  position="popper"
+                  className="w-[var(--radix-select-trigger-width)] max-h-[45vh] overflow-y-auto z-[999] [-webkit-overflow-scrolling:touch] [&_[role=option]]:whitespace-normal [&_[role=option]]:break-words [&_[role=option]]:py-3 [&_[role=option]]:pr-3 [&_[role=option]]:min-h-[48px] [&_[role=option]>span:last-child]:whitespace-normal [&_[role=option]>span:last-child]:break-words"
+                >
+                  <div className="sticky top-0 z-10 bg-popover p-2 border-b border-border">
+                    <Input
+                      placeholder="Search services..."
+                      value={serviceSearch}
+                      onChange={(e) => setServiceSearch(e.target.value)}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="text-sm min-h-[40px] w-full box-border"
+                    />
+                  </div>
                   {(() => {
                     const renderItem = (s: ServiceOption) => {
                     const c = detectCountryFromService(s.name, s.description, s.category);
                     const at = detectAccountType(s.name, s.description, s.category);
                     return (
                       <SelectItem key={s.id} value={s.id}>
-                        <span className="flex items-center gap-1.5">
-                          {c && <span aria-hidden>{c.flag}</span>}
-                          <span className="truncate">{s.name}</span>
-                          {at.type !== "unknown" && (
-                            <span className={`text-[9px] px-1 rounded border ${at.type === "real" ? "border-success/40 text-success" : at.type === "bot" ? "border-destructive/40 text-destructive" : "border-warning/40 text-warning"}`}>
-                              {at.label}
-                            </span>
-                          )}
-                          <span className="text-muted-foreground">— {formatNaira(s.price)}/1K</span>
+                        <span className="flex flex-col gap-1 w-full whitespace-normal break-words">
+                          <span className="flex items-start gap-1.5 flex-wrap">
+                            {c && <span aria-hidden>{c.flag}</span>}
+                            <span className="whitespace-normal break-words leading-snug">{s.name}</span>
+                            {at.type !== "unknown" && (
+                              <span className={`text-[9px] px-1 rounded border shrink-0 ${at.type === "real" ? "border-success/40 text-success" : at.type === "bot" ? "border-destructive/40 text-destructive" : "border-warning/40 text-warning"}`}>
+                                {at.label}
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-xs text-muted-foreground">{formatNaira(s.price)}/1K</span>
                         </span>
                       </SelectItem>
                     );

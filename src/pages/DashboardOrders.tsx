@@ -544,18 +544,19 @@ export default function DashboardOrders() {
             </Badge>
           </div>
         </CardHeader>
-        <CardContent className="p-4 sm:p-6 pt-4 sm:pt-5">
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div>
-              <label className="text-[11px] font-semibold text-foreground/80 mb-1.5 block">
-                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/15 text-primary text-[9px] font-bold mr-1.5">1</span>
-                Paste your link
-              </label>
+        <CardContent className="p-4 sm:p-6 pt-4 sm:pt-5 box-border">
+          <div className="flex flex-col gap-5 lg:grid lg:grid-cols-4 lg:gap-4">
+            {/* Step 1 */}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold">1</span>
+                <label className="text-sm font-semibold text-foreground">Paste your link</label>
+              </div>
               <Input
                 placeholder="https://instagram.com/user"
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
-                className="text-xs h-10"
+                className="text-sm min-h-[44px] w-full"
               />
               {link && (
                 <div className="mt-1.5 space-y-1">
@@ -575,14 +576,15 @@ export default function DashboardOrders() {
                 </div>
               )}
             </div>
-            <div>
-              <label className="text-[11px] font-semibold text-foreground/80 mb-1.5 block">
-                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/15 text-primary text-[9px] font-bold mr-1.5">2</span>
-                Service
-              </label>
-              <div className="flex items-center gap-1.5 mb-1.5">
+            {/* Step 2 */}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold">2</span>
+                <label className="text-sm font-semibold text-foreground">Service</label>
+              </div>
+              <div className="flex items-center gap-2 mb-2">
                 <Select value={countryFilter} onValueChange={setCountryFilter}>
-                  <SelectTrigger className="text-[11px] h-8 flex-1">
+                  <SelectTrigger className="text-xs min-h-[44px] flex-1 min-w-0">
                     <SelectValue placeholder="Filter by country" />
                   </SelectTrigger>
                   <SelectContent>
@@ -615,7 +617,7 @@ export default function DashboardOrders() {
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="h-8 px-2 text-[10px]"
+                    className="min-h-[44px] px-3 text-xs shrink-0"
                     onClick={() => setCountryFilter("all")}
                   >
                     Clear
@@ -626,10 +628,10 @@ export default function DashboardOrders() {
                 placeholder="Search services..."
                 value={serviceSearch}
                 onChange={(e) => setServiceSearch(e.target.value)}
-                className="text-[11px] h-8 mb-1.5"
+                className="text-sm min-h-[44px] mb-2 w-full"
               />
               <Select value={selectedServiceId} onValueChange={setSelectedServiceId}>
-                <SelectTrigger className="text-xs"><SelectValue placeholder={platformServices.length ? "Select service" : "No services match"} /></SelectTrigger>
+                <SelectTrigger className="text-sm min-h-[44px] w-full"><SelectValue placeholder={platformServices.length ? "Select service" : "No services match"} /></SelectTrigger>
                 <SelectContent>
                   {(() => {
                     const renderItem = (s: ServiceOption) => {
@@ -722,11 +724,13 @@ export default function DashboardOrders() {
                 );
               })()}
             </div>
-            <div>
-              <label className="text-[11px] font-semibold text-foreground/80 mb-1.5 block">
-                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/15 text-primary text-[9px] font-bold mr-1.5">3</span>
-                Quantity {selectedService && <span className="text-muted-foreground/70 font-normal">({selectedService.min_order.toLocaleString()}–{selectedService.max_order.toLocaleString()})</span>}
-              </label>
+            {/* Step 3 */}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 mb-2 flex-wrap">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold">3</span>
+                <label className="text-sm font-semibold text-foreground">Quantity</label>
+                {selectedService && <span className="text-xs text-muted-foreground font-normal">({selectedService.min_order.toLocaleString()}–{selectedService.max_order.toLocaleString()})</span>}
+              </div>
               <Input
                 type="text"
                 inputMode="numeric"
@@ -757,44 +761,45 @@ export default function DashboardOrders() {
                   setQuantity(clamped);
                   setQuantityInput(String(clamped));
                 }}
-                className={`text-sm h-10 font-semibold ${quantityError ? "border-destructive" : ""}`}
+                className={`text-base min-h-[44px] w-full font-semibold ${quantityError ? "border-destructive" : ""}`}
                 min={selectedService?.min_order || 100}
                 max={selectedService?.max_order || 100000}
               />
               {quantityError && (
-                <p className="text-[10px] text-destructive mt-0.5 flex items-center gap-1">
-                  <AlertTriangle className="w-2.5 h-2.5" /> {quantityError}
+                <p className="text-xs text-destructive mt-1.5 flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3" /> {quantityError}
                 </p>
               )}
             </div>
-            <div className="flex flex-col">
-              <label className="text-[11px] font-semibold text-foreground/80 mb-1.5 block">
-                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/15 text-primary text-[9px] font-bold mr-1.5">4</span>
-                Total cost
-              </label>
-              <div className="rounded-lg border border-border/60 bg-gradient-to-br from-muted/40 to-muted/10 p-3 flex flex-col h-full">
-                <span className="text-2xl font-heading font-bold text-primary leading-tight">{formatNaira(cost)}</span>
-                <div className="flex items-center gap-1 mt-1">
-                  <Wallet className="w-3 h-3 text-muted-foreground" />
-                  <span className={`text-[10px] font-medium ${insufficientBalance ? "text-destructive" : "text-success"}`}>
-                    Balance: {formatNaira(balance)}
-                  </span>
-                </div>
-                <div className="mt-auto pt-2">
-                  {insufficientBalance ? (
-                    <Button size="sm" variant="destructive" onClick={() => setDepositOpen(true)} className="w-full gap-1 h-9">
-                      <ArrowDownLeft className="w-3.5 h-3.5" /> Deposit Now
-                    </Button>
-                  ) : (
-                    <Button size="sm" onClick={placeOrder} disabled={submitting || !!quantityError} className="w-full h-9 font-semibold">
-                      {submitting ? (<><Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> Placing...</>) : (<><ShoppingCart className="w-3.5 h-3.5 mr-1" /> Place Order</>)}
-                    </Button>
+            {/* Step 4 */}
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold">4</span>
+                <label className="text-sm font-semibold text-foreground">Total cost</label>
+              </div>
+              <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 via-muted/30 to-muted/10 p-4 flex flex-col gap-3">
+                <div>
+                  <span className="block text-3xl font-heading font-bold text-primary leading-tight break-all">{formatNaira(cost)}</span>
+                  <div className="flex items-center gap-1.5 mt-2">
+                    <Wallet className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                    <span className={`text-xs font-medium ${insufficientBalance ? "text-destructive" : "text-success"}`}>
+                      Balance: {formatNaira(balance)}
+                    </span>
+                  </div>
+                  {insufficientBalance && (
+                    <p className="text-xs text-destructive mt-1.5 font-medium flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3 shrink-0" /> Need {formatNaira(cost - balance)} more
+                    </p>
                   )}
                 </div>
-                {insufficientBalance && (
-                  <p className="text-[10px] text-destructive mt-1.5 font-medium flex items-center gap-1">
-                    <AlertTriangle className="w-2.5 h-2.5" /> Need {formatNaira(cost - balance)} more
-                  </p>
+                {insufficientBalance ? (
+                  <Button variant="destructive" onClick={() => setDepositOpen(true)} className="w-full gap-1.5 min-h-[48px] text-sm font-semibold">
+                    <ArrowDownLeft className="w-4 h-4" /> Deposit Now
+                  </Button>
+                ) : (
+                  <Button onClick={placeOrder} disabled={submitting || !!quantityError} className="w-full min-h-[48px] text-sm font-semibold gap-1.5">
+                    {submitting ? (<><Loader2 className="w-4 h-4 animate-spin" /> Placing...</>) : (<><ShoppingCart className="w-4 h-4" /> Place Order</>)}
+                  </Button>
                 )}
               </div>
             </div>

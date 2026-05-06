@@ -528,23 +528,23 @@ export default function DashboardOrders() {
     <DashboardLayout title="Orders">
       {/* Smart Order Form */}
       <Card className="dash-card mb-6 border-border/60 shadow-sm overflow-hidden">
-        <CardHeader className="pb-3 border-b border-border/50 bg-muted/20">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center">
+        <CardHeader className="p-4 sm:p-6 pb-3 sm:pb-3 border-b border-border/50 bg-muted/20">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 shrink-0 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center">
                 <Plus className="w-4 h-4 text-primary" />
               </div>
-              <div>
-                <CardTitle className="text-base font-heading">Smart Order</CardTitle>
-                <p className="text-[11px] text-muted-foreground mt-0.5">Paste a link, pick a service, place your order in seconds.</p>
+              <div className="min-w-0">
+                <CardTitle className="text-base font-heading truncate">Smart Order</CardTitle>
+                <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">Paste a link, pick a service, order in seconds.</p>
               </div>
             </div>
-            <Badge variant="outline" className="text-[10px] border-primary/30 text-primary gap-1 hidden sm:inline-flex">
+            <Badge variant="outline" className="text-[10px] border-primary/30 text-primary gap-1 hidden sm:inline-flex shrink-0">
               <Sparkles className="w-2.5 h-2.5" /> AI-Powered
             </Badge>
           </div>
         </CardHeader>
-        <CardContent className="pt-5">
+        <CardContent className="p-4 sm:p-6 pt-4 sm:pt-5">
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className="text-[11px] font-semibold text-foreground/80 mb-1.5 block">

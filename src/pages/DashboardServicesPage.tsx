@@ -9,7 +9,11 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Star, Clock, ArrowRight, Shield } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Search, Star, Clock, ArrowRight, Shield, SlidersHorizontal,
+  Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle, Radio, Hash, Globe,
+} from "lucide-react";
 import { motion } from "framer-motion";
 
 interface Service {
@@ -34,22 +38,42 @@ const qualityColor: Record<string, string> = {
   Elite: "bg-success/15 text-success border-success/25",
 };
 
+const platformMeta: Record<string, { icon: any; bg: string; label: string }> = {
+  instagram: { icon: Instagram, bg: "bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7]", label: "Instagram" },
+  youtube: { icon: Youtube, bg: "bg-[#FF0000]", label: "YouTube" },
+  tiktok: { icon: Music2, bg: "bg-foreground", label: "TikTok" },
+  facebook: { icon: Facebook, bg: "bg-[#1877F2]", label: "Facebook" },
+  twitter: { icon: Twitter, bg: "bg-[#1DA1F2]", label: "Twitter / X" },
+  telegram: { icon: MessageCircle, bg: "bg-[#2AABEE]", label: "Telegram" },
+  spotify: { icon: Radio, bg: "bg-[#1DB954]", label: "Spotify" },
+  reddit: { icon: Hash, bg: "bg-[#FF4500]", label: "Reddit" },
+};
+
+const getPlatformMeta = (p: string) => {
+  const key = p.toLowerCase().replace(/\s|\/x/g, "");
+  return platformMeta[key] || { icon: Globe, bg: "bg-muted", label: p };
+};
+
 export default function DashboardServices() {
   const navigate = useNavigate();
   const [services, setServices] = useState<Service[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [platform, setPlatform] = useState("All");
   const [sort, setSort] = useState("popular");
   const [countryFilter, setCountryFilter] = useState("all");
+  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
     const load = async () => {
+      setLoading(true);
       const { data } = await supabase
         .from("services")
         .select("*")
         .eq("is_active", true)
         .order("sort_order");
       if (data) setServices(data as Service[]);
+      setLoading(false);
     };
     load();
   }, []);
@@ -57,6 +81,15 @@ export default function DashboardServices() {
   // Dynamic platforms from data
   const platformsList = ["All", ...new Set(services.map((s) => s.platform))];
   const countries = getUniqueCountries(services.map((s) => `${s.name} ${s.description} ${s.category}`));
+
+  // Group services by platform for the hero grid
+  const platformStats = platformsList
+    .filter((p) => p !== "All")
+    .map((p) => {
+      const items = services.filter((s) => s.platform.toLowerCase() === p.toLowerCase());
+      const cats = Array.from(new Set(items.map((i) => i.category))).slice(0, 4);
+      return { platform: p, count: items.length, categories: cats };
+    });
 
   let filtered = services.filter((s) => {
     const matchPlatform = platform === "All" || s.platform.toLowerCase() === platform.toLowerCase();
@@ -80,113 +113,235 @@ export default function DashboardServices() {
 
   return (
     <DashboardLayout title="Services">
-      {/* Platform Filters */}
-      <div className="flex flex-wrap gap-2 mb-4">
-        {platformsList.map((p) => (
-          <Button
-            key={p}
-            size="sm"
-            variant={platform === p ? "default" : "outline"}
-            className="text-xs"
-            onClick={() => setPlatform(p)}
-          >
-            {p}
-          </Button>
-        ))}
-      </div>
-
-      {/* Search & Filters Row */}
-      <div className="flex gap-2 mb-6 flex-wrap">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input placeholder="Search services..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 text-xs" />
+      <div className="w-full max-w-full overflow-x-hidden box-border">
+        {/* Hero header */}
+        <div className="text-center mb-6 sm:mb-10">
+          <span className="inline-block text-[10px] sm:text-xs font-semibold text-primary uppercase tracking-[0.2em] mb-2">
+            Our Services
+          </span>
+          <h2 className="font-heading text-2xl sm:text-3xl md:text-4xl font-bold text-foreground tracking-tight">
+            All Major <span className="text-gradient-primary">Platforms</span> Covered
+          </h2>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-2 max-w-md mx-auto px-4">
+            Pick a platform to explore services, or search below for something specific.
+          </p>
         </div>
-        {countries.length > 0 && (
-          <Select value={countryFilter} onValueChange={setCountryFilter}>
-            <SelectTrigger className="w-[130px] text-xs"><SelectValue placeholder="Region" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">🌐 All</SelectItem>
-              {countries.map((c) => (
-                <SelectItem key={c.code} value={c.code}>{c.flag} {c.label}</SelectItem>
-              ))}
-              <SelectItem value="none">🔘 No Target</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
-        <Select value={sort} onValueChange={setSort}>
-          <SelectTrigger className="w-[140px] text-xs"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="popular">Popular</SelectItem>
-            <SelectItem value="price-low">Price: Low</SelectItem>
-            <SelectItem value="price-high">Price: High</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
 
-      <p className="text-[10px] text-muted-foreground mb-3">{filtered.length} services found</p>
-
-      {/* Service Grid */}
-      {filtered.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-sm text-muted-foreground">No services found</p>
-        </div>
-      ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filtered.map((s, i) => {
-            const country = detectCountryFromService(s.name, s.description, s.category);
-            return (
-              <motion.div key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
-                <Card
-                  className="dash-card hover:border-primary/20 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group h-full"
-                  onClick={() => handleServiceClick(s)}
+        {/* Platform cards (homepage-style) */}
+        {loading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-8">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <Skeleton key={i} className="h-36 rounded-xl" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-8">
+            {platformStats.map((p, i) => {
+              const meta = getPlatformMeta(p.platform);
+              const Icon = meta.icon;
+              const isActive = platform.toLowerCase() === p.platform.toLowerCase();
+              return (
+                <motion.button
+                  key={p.platform}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.04 }}
+                  onClick={() => setPlatform(p.platform)}
+                  className={`text-left rounded-xl border bg-card p-4 sm:p-5 transition-all duration-300 group hover:-translate-y-1 hover:shadow-elevated min-w-0 ${
+                    isActive ? "border-primary/50 dash-card-glow" : "border-border hover:border-primary/25"
+                  }`}
                 >
-                  <CardContent className="p-4 flex flex-col h-full">
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium group-hover:text-primary transition-colors truncate">{s.name}</p>
-                        <p className="text-[10px] text-muted-foreground">{s.platform} · {s.category}</p>
+                  <div className={`w-10 h-10 rounded-xl ${meta.bg} flex items-center justify-center mb-3 shadow-sm group-hover:scale-110 transition-transform`}>
+                    <Icon className="w-5 h-5 text-white" />
+                  </div>
+                  <h3 className="font-heading font-semibold text-base text-foreground mb-1 group-hover:text-primary transition-colors truncate">
+                    {meta.label}
+                  </h3>
+                  <p className="text-xs text-muted-foreground mb-3 truncate">
+                    {p.count} service{p.count === 1 ? "" : "s"} available
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {p.categories.map((c) => (
+                      <span
+                        key={c}
+                        className="text-[10px] px-2 py-0.5 rounded-md bg-muted text-muted-foreground font-medium border border-border truncate max-w-full"
+                      >
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                </motion.button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Browse section */}
+        <div className="rounded-xl border border-border bg-card/50 p-3 sm:p-5 mb-4">
+          {/* Horizontal scroll category pills */}
+          <div className="-mx-3 sm:mx-0 px-3 sm:px-0 mb-3">
+            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none [-webkit-overflow-scrolling:touch]">
+              {platformsList.map((p) => (
+                <Button
+                  key={p}
+                  size="sm"
+                  variant={platform === p ? "default" : "outline"}
+                  className="text-xs shrink-0 capitalize min-h-[36px]"
+                  onClick={() => setPlatform(p)}
+                >
+                  {p}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          {/* Search + filter toggle */}
+          <div className="flex gap-2 items-stretch">
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              <Input
+                placeholder="Search services..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9 text-sm min-h-[44px] w-full"
+              />
+            </div>
+            <Button
+              variant="outline"
+              size="icon"
+              className="sm:hidden shrink-0 min-h-[44px] min-w-[44px]"
+              onClick={() => setShowFilters((v) => !v)}
+              aria-label="Toggle filters"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+            </Button>
+            <div className="hidden sm:flex gap-2">
+              {countries.length > 0 && (
+                <Select value={countryFilter} onValueChange={setCountryFilter}>
+                  <SelectTrigger className="w-[140px] text-xs min-h-[44px]"><SelectValue placeholder="Region" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">🌐 All</SelectItem>
+                    {countries.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>{c.flag} {c.label}</SelectItem>
+                    ))}
+                    <SelectItem value="none">🔘 No Target</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+              <Select value={sort} onValueChange={setSort}>
+                <SelectTrigger className="w-[140px] text-xs min-h-[44px]"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="popular">Popular</SelectItem>
+                  <SelectItem value="price-low">Price: Low</SelectItem>
+                  <SelectItem value="price-high">Price: High</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Mobile collapsible filters */}
+          {showFilters && (
+            <div className="grid grid-cols-1 gap-2 mt-3 sm:hidden">
+              {countries.length > 0 && (
+                <Select value={countryFilter} onValueChange={setCountryFilter}>
+                  <SelectTrigger className="text-xs min-h-[44px] w-full"><SelectValue placeholder="Region" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">🌐 All</SelectItem>
+                    {countries.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>{c.flag} {c.label}</SelectItem>
+                    ))}
+                    <SelectItem value="none">🔘 No Target</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+              <Select value={sort} onValueChange={setSort}>
+                <SelectTrigger className="text-xs min-h-[44px] w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="popular">Popular</SelectItem>
+                  <SelectItem value="price-low">Price: Low</SelectItem>
+                  <SelectItem value="price-high">Price: High</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
+
+        <p className="text-[11px] text-muted-foreground mb-3 px-1">{filtered.length} services found</p>
+
+        {/* Service results */}
+        {loading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-44 rounded-lg" />
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-16 border border-dashed border-border rounded-xl">
+            <Search className="w-8 h-8 text-muted-foreground mx-auto mb-2 opacity-60" />
+            <p className="text-sm font-medium text-foreground mb-1">No services found</p>
+            <p className="text-xs text-muted-foreground">Try changing your search or filters</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {filtered.map((s, i) => {
+              const country = detectCountryFromService(s.name, s.description, s.category);
+              return (
+                <motion.div key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.02, 0.3) }}>
+                  <Card
+                    className="dash-card hover:border-primary/30 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group h-full overflow-hidden"
+                    onClick={() => handleServiceClick(s)}
+                  >
+                    <CardContent className="p-4 flex flex-col h-full gap-3 min-w-0">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors break-words leading-snug">
+                            {s.name}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5 capitalize">{s.platform} · {s.category}</p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {country && (
+                            <Badge variant="outline" className="text-[10px] border-border px-1.5">
+                              {country.flag}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0 ml-2">
-                        {country && (
-                          <Badge variant="outline" className="text-[9px] border-border px-1.5">
-                            {country.flag}
-                          </Badge>
-                        )}
+
+                      <p className="text-[11px] text-muted-foreground line-clamp-2 break-words flex-1">{s.description}</p>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border">
+                          <Clock className="w-3 h-3" /> {s.speed}
+                        </span>
                         <Badge variant="outline" className={`text-[10px] ${qualityColor[s.quality] || ""}`}>
-                          {s.quality}
+                          <Shield className="w-3 h-3 mr-1" /> {s.quality}
                         </Badge>
-                      </div>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground mb-3 line-clamp-2 flex-1">{s.description}</p>
-
-                    <div className="flex flex-wrap gap-1 mb-2">
-                      <span className="inline-flex items-center gap-0.5 text-[9px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">
-                        <Clock className="w-2.5 h-2.5" /> {s.speed}
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 text-[9px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">
-                        <Shield className="w-2.5 h-2.5" /> {s.quality}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-border/50">
-                      <div className="flex items-center gap-2">
-                        <span className="flex items-center gap-0.5 text-[10px]">
+                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border">
                           <Star className="w-3 h-3 text-primary fill-primary" /> {s.rating}
                         </span>
-                        <span className="text-[9px] text-muted-foreground">Min: {s.min_order}</span>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <span className="text-sm font-heading font-bold text-primary">{formatNaira(s.price, 0)}<span className="text-[10px] font-normal text-muted-foreground">/{s.unit}</span></span>
-                        <ArrowRight className="w-3 h-3 text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
+
+                      <div className="flex items-center justify-between pt-3 border-t border-border/50 gap-2 flex-wrap">
+                        <div className="min-w-0">
+                          <p className="text-[10px] text-muted-foreground">Min order: {s.min_order}</p>
+                          <p className="text-base font-heading font-bold text-primary leading-tight">
+                            {formatNaira(s.price, 0)}
+                            <span className="text-[10px] font-normal text-muted-foreground">/{s.unit}</span>
+                          </p>
+                        </div>
+                        <Button size="sm" className="shrink-0 h-8 text-xs gap-1">
+                          Order Now <ArrowRight className="w-3 h-3" />
+                        </Button>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            );
-          })}
-        </div>
-      )}
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </DashboardLayout>
   );
 }

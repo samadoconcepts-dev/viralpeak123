@@ -404,13 +404,33 @@ export default function DashboardOrders() {
   };
 
   const applyRecommendation = (rec: AIRecommendation) => {
-    const match = services.find(
-      (s) => s.name.toLowerCase().includes(rec.service.toLowerCase()) ||
-             rec.service.toLowerCase().includes(s.name.toLowerCase())
-    );
-    if (match) setSelectedServiceId(match.id);
-    setQuantity(rec.quantity);
-    setQuantityInput(String(rec.quantity));
+    const recName = rec.service.toLowerCase();
+    const recTokens = recName.split(/[^a-z0-9]+/).filter((t) => t.length > 2);
+    // Restrict candidates to detected platform when available
+    const pool = services.filter((s) => !platform || s.platform === platform);
+    const candidates = pool.length ? pool : services;
+
+    let best: { svc: ServiceOption; score: number } | null = null;
+    for (const s of candidates) {
+      const name = s.name.toLowerCase();
+      let score = 0;
+      if (name === recName) score += 100;
+      if (name.includes(recName) || recName.includes(name)) score += 40;
+      for (const t of recTokens) if (name.includes(t)) score += 5;
+      if (s.category && recTokens.some((t) => s.category!.toLowerCase().includes(t))) score += 10;
+      if (!best || score > best.score) best = { svc: s, score };
+    }
+    if (best && best.score > 0) {
+      setSelectedServiceId(best.svc.id);
+      const clamped = Math.min(Math.max(rec.quantity, best.svc.min_order), best.svc.max_order);
+      setQuantity(clamped);
+      setQuantityInput(String(clamped));
+      toast({ title: "Service applied", description: best.svc.name });
+    } else {
+      setQuantity(rec.quantity);
+      setQuantityInput(String(rec.quantity));
+      toast({ title: "No matching service found", description: "Pick one manually from the dropdown.", variant: "destructive" });
+    }
   };
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
@@ -545,9 +565,9 @@ export default function DashboardOrders() {
           </div>
         </CardHeader>
         <CardContent className="p-4 sm:p-6 pt-4 sm:pt-5 box-border">
-          <div className="flex flex-col gap-5 lg:grid lg:grid-cols-4 lg:gap-4">
+          <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-4">
             {/* Step 1 */}
-            <div className="min-w-0">
+            <div className="min-w-0 lg:col-span-3">
               <div className="flex items-center gap-2 mb-2">
                 <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold">1</span>
                 <label className="text-sm font-semibold text-foreground">Paste your link</label>
@@ -577,7 +597,7 @@ export default function DashboardOrders() {
               )}
             </div>
             {/* Step 2 */}
-            <div className="min-w-0">
+            <div className="min-w-0 lg:col-span-5">
               <div className="flex items-center gap-2 mb-2">
                 <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold">2</span>
                 <label className="text-sm font-semibold text-foreground">Service</label>
@@ -628,7 +648,7 @@ export default function DashboardOrders() {
                 <SelectTrigger className="text-sm min-h-[56px] w-full h-auto py-2 items-start [&>span]:line-clamp-none">
                   {selectedService ? (
                     <span className="flex flex-col items-start text-left w-full min-w-0 gap-0.5">
-                      <span className="text-sm font-medium text-foreground break-words whitespace-normal leading-snug w-full">
+                      <span className="text-sm font-medium text-foreground break-words whitespace-normal leading-snug w-full line-clamp-2 lg:line-clamp-2">
                         {selectedService.name}
                       </span>
                       <span className="text-xs text-muted-foreground">
@@ -641,7 +661,7 @@ export default function DashboardOrders() {
                 </SelectTrigger>
                 <SelectContent
                   position="popper"
-                  className="w-[var(--radix-select-trigger-width)] max-h-[45vh] overflow-y-auto z-[999] [-webkit-overflow-scrolling:touch] [&_[role=option]]:whitespace-normal [&_[role=option]]:break-words [&_[role=option]]:py-3 [&_[role=option]]:pr-3 [&_[role=option]]:min-h-[48px] [&_[role=option]>span:last-child]:whitespace-normal [&_[role=option]>span:last-child]:break-words"
+                  className="w-[var(--radix-select-trigger-width)] lg:w-[min(640px,90vw)] lg:min-w-[var(--radix-select-trigger-width)] max-h-[60vh] overflow-y-auto z-[999] [-webkit-overflow-scrolling:touch] [&_[role=option]]:whitespace-normal [&_[role=option]]:break-words [&_[role=option]]:py-3 [&_[role=option]]:pr-3 [&_[role=option]]:min-h-[48px] [&_[role=option]>span:last-child]:whitespace-normal [&_[role=option]>span:last-child]:break-words"
                 >
                   <div className="sticky top-0 z-10 bg-popover p-2 border-b border-border">
                     <Input
@@ -747,7 +767,7 @@ export default function DashboardOrders() {
               })()}
             </div>
             {/* Step 3 */}
-            <div className="min-w-0">
+            <div className="min-w-0 lg:col-span-2">
               <div className="flex items-center gap-2 mb-2 flex-wrap">
                 <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold">3</span>
                 <label className="text-sm font-semibold text-foreground">Quantity</label>
@@ -794,14 +814,14 @@ export default function DashboardOrders() {
               )}
             </div>
             {/* Step 4 */}
-            <div className="flex flex-col min-w-0">
+            <div className="flex flex-col min-w-0 lg:col-span-2">
               <div className="flex items-center gap-2 mb-2">
                 <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold">4</span>
                 <label className="text-sm font-semibold text-foreground">Total cost</label>
               </div>
-              <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 via-muted/30 to-muted/10 p-4 flex flex-col gap-3">
+              <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 via-muted/30 to-muted/10 p-3 sm:p-4 flex flex-col gap-3">
                 <div>
-                  <span className="block text-3xl font-heading font-bold text-primary leading-tight break-all">{formatNaira(cost)}</span>
+                  <span className="block text-2xl lg:text-xl xl:text-2xl font-heading font-bold text-primary leading-tight break-words">{formatNaira(cost)}</span>
                   <div className="flex items-center gap-1.5 mt-2">
                     <Wallet className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                     <span className={`text-xs font-medium ${insufficientBalance ? "text-destructive" : "text-success"}`}>

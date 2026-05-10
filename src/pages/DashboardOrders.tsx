@@ -404,13 +404,33 @@ export default function DashboardOrders() {
   };
 
   const applyRecommendation = (rec: AIRecommendation) => {
-    const match = services.find(
-      (s) => s.name.toLowerCase().includes(rec.service.toLowerCase()) ||
-             rec.service.toLowerCase().includes(s.name.toLowerCase())
-    );
-    if (match) setSelectedServiceId(match.id);
-    setQuantity(rec.quantity);
-    setQuantityInput(String(rec.quantity));
+    const recName = rec.service.toLowerCase();
+    const recTokens = recName.split(/[^a-z0-9]+/).filter((t) => t.length > 2);
+    // Restrict candidates to detected platform when available
+    const pool = services.filter((s) => !platform || s.platform === platform);
+    const candidates = pool.length ? pool : services;
+
+    let best: { svc: ServiceOption; score: number } | null = null;
+    for (const s of candidates) {
+      const name = s.name.toLowerCase();
+      let score = 0;
+      if (name === recName) score += 100;
+      if (name.includes(recName) || recName.includes(name)) score += 40;
+      for (const t of recTokens) if (name.includes(t)) score += 5;
+      if (s.category && recTokens.some((t) => s.category!.toLowerCase().includes(t))) score += 10;
+      if (!best || score > best.score) best = { svc: s, score };
+    }
+    if (best && best.score > 0) {
+      setSelectedServiceId(best.svc.id);
+      const clamped = Math.min(Math.max(rec.quantity, best.svc.min_order), best.svc.max_order);
+      setQuantity(clamped);
+      setQuantityInput(String(clamped));
+      toast({ title: "Service applied", description: best.svc.name });
+    } else {
+      setQuantity(rec.quantity);
+      setQuantityInput(String(rec.quantity));
+      toast({ title: "No matching service found", description: "Pick one manually from the dropdown.", variant: "destructive" });
+    }
   };
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);

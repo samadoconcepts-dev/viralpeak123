@@ -16,6 +16,7 @@ import { formatNaira } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { detectCountryFromService, detectAccountType, getUniqueCountries } from "@/lib/country-detect";
+import { matchRecommendedService } from "@/lib/service-match";
 
 interface Order {
   id: string;
@@ -143,7 +144,9 @@ export default function DashboardOrders() {
   const [searchParams] = useSearchParams();
   const [orders, setOrders] = useState<Order[]>([]);
   const [services, setServices] = useState<ServiceOption[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(true);
   const [selectedServiceId, setSelectedServiceId] = useState("");
+  const [recentlyAppliedId, setRecentlyAppliedId] = useState<string | null>(null);
   const [link, setLink] = useState("");
   const [quantity, setQuantity] = useState(1000);
   const [quantityInput, setQuantityInput] = useState("1000");
@@ -171,6 +174,7 @@ export default function DashboardOrders() {
   // Load services from DB
   useEffect(() => {
     const loadServices = async () => {
+      setServicesLoading(true);
       const { data } = await supabase
         .from("services")
         .select("id, name, platform, price, min_order, max_order, description, category")
@@ -192,6 +196,7 @@ export default function DashboardOrders() {
           setSelectedServiceId(data[0].id);
         }
       }
+      setServicesLoading(false);
     };
     loadServices();
   }, [searchParams]);
@@ -404,32 +409,25 @@ export default function DashboardOrders() {
   };
 
   const applyRecommendation = (rec: AIRecommendation) => {
-    const recName = rec.service.toLowerCase();
-    const recTokens = recName.split(/[^a-z0-9]+/).filter((t) => t.length > 2);
-    // Restrict candidates to detected platform when available
-    const pool = services.filter((s) => !platform || s.platform === platform);
-    const candidates = pool.length ? pool : services;
-
-    let best: { svc: ServiceOption; score: number } | null = null;
-    for (const s of candidates) {
-      const name = s.name.toLowerCase();
-      let score = 0;
-      if (name === recName) score += 100;
-      if (name.includes(recName) || recName.includes(name)) score += 40;
-      for (const t of recTokens) if (name.includes(t)) score += 5;
-      if (s.category && recTokens.some((t) => s.category!.toLowerCase().includes(t))) score += 10;
-      if (!best || score > best.score) best = { svc: s, score };
-    }
-    if (best && best.score > 0) {
-      setSelectedServiceId(best.svc.id);
-      const clamped = Math.min(Math.max(rec.quantity, best.svc.min_order), best.svc.max_order);
-      setQuantity(clamped);
-      setQuantityInput(String(clamped));
-      toast({ title: "Service applied", description: best.svc.name });
+    const result = matchRecommendedService(rec, services, platform);
+    if (result.service) {
+      setSelectedServiceId(result.service.id);
+      setRecentlyAppliedId(result.service.id);
+      setQuantity(result.quantity);
+      setQuantityInput(String(result.quantity));
+      toast({ title: "Service applied", description: result.service.name });
+      // Clear the highlight after a few seconds
+      window.setTimeout(() => {
+        setRecentlyAppliedId((curr) => (curr === result.service!.id ? null : curr));
+      }, 5000);
     } else {
-      setQuantity(rec.quantity);
-      setQuantityInput(String(rec.quantity));
-      toast({ title: "No matching service found", description: "Pick one manually from the dropdown.", variant: "destructive" });
+      setQuantity(result.quantity);
+      setQuantityInput(String(result.quantity));
+      toast({
+        title: "No matching service found",
+        description: "Pick one manually from the dropdown.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -677,12 +675,22 @@ export default function DashboardOrders() {
                     const renderItem = (s: ServiceOption) => {
                     const c = detectCountryFromService(s.name, s.description, s.category);
                     const at = detectAccountType(s.name, s.description, s.category);
+                    const isRecent = recentlyAppliedId === s.id;
                     return (
-                      <SelectItem key={s.id} value={s.id}>
+                      <SelectItem
+                        key={s.id}
+                        value={s.id}
+                        className={isRecent ? "bg-primary/10 ring-1 ring-primary/40 data-[highlighted]:bg-primary/15" : ""}
+                      >
                         <span className="flex flex-col gap-1 w-full whitespace-normal break-words">
                           <span className="flex items-start gap-1.5 flex-wrap">
                             {c && <span aria-hidden>{c.flag}</span>}
                             <span className="whitespace-normal break-words leading-snug">{s.name}</span>
+                            {isRecent && (
+                              <span className="text-[9px] px-1 rounded border border-primary/40 text-primary bg-primary/10 shrink-0">
+                                AI pick
+                              </span>
+                            )}
                             {at.type !== "unknown" && (
                               <span className={`text-[9px] px-1 rounded border shrink-0 ${at.type === "real" ? "border-success/40 text-success" : at.type === "bot" ? "border-destructive/40 text-destructive" : "border-warning/40 text-warning"}`}>
                                 {at.label}
@@ -694,6 +702,41 @@ export default function DashboardOrders() {
                       </SelectItem>
                     );
                     };
+                    if (servicesLoading) {
+                      return (
+                        <div className="px-3 py-6 text-center space-y-2">
+                          <Loader2 className="w-4 h-4 animate-spin text-primary mx-auto" />
+                          <p className="text-xs text-muted-foreground">Loading services…</p>
+                        </div>
+                      );
+                    }
+                    if (platformServices.length === 0) {
+                      return (
+                        <div className="px-3 py-6 text-center space-y-2">
+                          <AlertTriangle className="w-5 h-5 text-muted-foreground/60 mx-auto" />
+                          <p className="text-xs font-medium text-foreground">No services available</p>
+                          <p className="text-[11px] text-muted-foreground leading-relaxed">
+                            {serviceSearch
+                              ? "No services match your search. Try a different keyword."
+                              : countryFilter !== "all"
+                                ? "No services in this country for the detected platform."
+                                : "Try pasting a different link or check back soon while we add more services."}
+                          </p>
+                          {(serviceSearch || countryFilter !== "all") && (
+                            <button
+                              type="button"
+                              className="text-[11px] text-primary underline"
+                              onClick={() => {
+                                setServiceSearch("");
+                                setCountryFilter("all");
+                              }}
+                            >
+                              Clear filters
+                            </button>
+                          )}
+                        </div>
+                      );
+                    }
                     if (sortMode !== "smart") {
                       return platformServices.map(renderItem);
                     }

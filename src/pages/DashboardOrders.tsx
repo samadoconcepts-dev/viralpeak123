@@ -675,12 +675,22 @@ export default function DashboardOrders() {
                     const renderItem = (s: ServiceOption) => {
                     const c = detectCountryFromService(s.name, s.description, s.category);
                     const at = detectAccountType(s.name, s.description, s.category);
+                    const isRecent = recentlyAppliedId === s.id;
                     return (
-                      <SelectItem key={s.id} value={s.id}>
+                      <SelectItem
+                        key={s.id}
+                        value={s.id}
+                        className={isRecent ? "bg-primary/10 ring-1 ring-primary/40 data-[highlighted]:bg-primary/15" : ""}
+                      >
                         <span className="flex flex-col gap-1 w-full whitespace-normal break-words">
                           <span className="flex items-start gap-1.5 flex-wrap">
                             {c && <span aria-hidden>{c.flag}</span>}
                             <span className="whitespace-normal break-words leading-snug">{s.name}</span>
+                            {isRecent && (
+                              <span className="text-[9px] px-1 rounded border border-primary/40 text-primary bg-primary/10 shrink-0">
+                                AI pick
+                              </span>
+                            )}
                             {at.type !== "unknown" && (
                               <span className={`text-[9px] px-1 rounded border shrink-0 ${at.type === "real" ? "border-success/40 text-success" : at.type === "bot" ? "border-destructive/40 text-destructive" : "border-warning/40 text-warning"}`}>
                                 {at.label}
@@ -692,6 +702,41 @@ export default function DashboardOrders() {
                       </SelectItem>
                     );
                     };
+                    if (servicesLoading) {
+                      return (
+                        <div className="px-3 py-6 text-center space-y-2">
+                          <Loader2 className="w-4 h-4 animate-spin text-primary mx-auto" />
+                          <p className="text-xs text-muted-foreground">Loading services…</p>
+                        </div>
+                      );
+                    }
+                    if (platformServices.length === 0) {
+                      return (
+                        <div className="px-3 py-6 text-center space-y-2">
+                          <AlertTriangle className="w-5 h-5 text-muted-foreground/60 mx-auto" />
+                          <p className="text-xs font-medium text-foreground">No services available</p>
+                          <p className="text-[11px] text-muted-foreground leading-relaxed">
+                            {serviceSearch
+                              ? "No services match your search. Try a different keyword."
+                              : countryFilter !== "all"
+                                ? "No services in this country for the detected platform."
+                                : "Try pasting a different link or check back soon while we add more services."}
+                          </p>
+                          {(serviceSearch || countryFilter !== "all") && (
+                            <button
+                              type="button"
+                              className="text-[11px] text-primary underline"
+                              onClick={() => {
+                                setServiceSearch("");
+                                setCountryFilter("all");
+                              }}
+                            >
+                              Clear filters
+                            </button>
+                          )}
+                        </div>
+                      );
+                    }
                     if (sortMode !== "smart") {
                       return platformServices.map(renderItem);
                     }

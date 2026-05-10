@@ -545,9 +545,9 @@ export default function DashboardOrders() {
           </div>
         </CardHeader>
         <CardContent className="p-4 sm:p-6 pt-4 sm:pt-5 box-border">
-          <div className="flex flex-col gap-5 lg:grid lg:grid-cols-4 lg:gap-4">
+          <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-4">
             {/* Step 1 */}
-            <div className="min-w-0">
+            <div className="min-w-0 lg:col-span-3">
               <div className="flex items-center gap-2 mb-2">
                 <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold">1</span>
                 <label className="text-sm font-semibold text-foreground">Paste your link</label>
@@ -577,7 +577,7 @@ export default function DashboardOrders() {
               )}
             </div>
             {/* Step 2 */}
-            <div className="min-w-0">
+            <div className="min-w-0 lg:col-span-5">
               <div className="flex items-center gap-2 mb-2">
                 <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold">2</span>
                 <label className="text-sm font-semibold text-foreground">Service</label>
@@ -628,7 +628,7 @@ export default function DashboardOrders() {
                 <SelectTrigger className="text-sm min-h-[56px] w-full h-auto py-2 items-start [&>span]:line-clamp-none">
                   {selectedService ? (
                     <span className="flex flex-col items-start text-left w-full min-w-0 gap-0.5">
-                      <span className="text-sm font-medium text-foreground break-words whitespace-normal leading-snug w-full">
+                      <span className="text-sm font-medium text-foreground break-words whitespace-normal leading-snug w-full line-clamp-2 lg:line-clamp-2">
                         {selectedService.name}
                       </span>
                       <span className="text-xs text-muted-foreground">
@@ -641,7 +641,7 @@ export default function DashboardOrders() {
                 </SelectTrigger>
                 <SelectContent
                   position="popper"
-                  className="w-[var(--radix-select-trigger-width)] max-h-[45vh] overflow-y-auto z-[999] [-webkit-overflow-scrolling:touch] [&_[role=option]]:whitespace-normal [&_[role=option]]:break-words [&_[role=option]]:py-3 [&_[role=option]]:pr-3 [&_[role=option]]:min-h-[48px] [&_[role=option]>span:last-child]:whitespace-normal [&_[role=option]>span:last-child]:break-words"
+                  className="w-[var(--radix-select-trigger-width)] lg:w-[min(640px,90vw)] lg:min-w-[var(--radix-select-trigger-width)] max-h-[60vh] overflow-y-auto z-[999] [-webkit-overflow-scrolling:touch] [&_[role=option]]:whitespace-normal [&_[role=option]]:break-words [&_[role=option]]:py-3 [&_[role=option]]:pr-3 [&_[role=option]]:min-h-[48px] [&_[role=option]>span:last-child]:whitespace-normal [&_[role=option]>span:last-child]:break-words"
                 >
                   <div className="sticky top-0 z-10 bg-popover p-2 border-b border-border">
                     <Input
@@ -747,7 +747,7 @@ export default function DashboardOrders() {
               })()}
             </div>
             {/* Step 3 */}
-            <div className="min-w-0">
+            <div className="min-w-0 lg:col-span-2">
               <div className="flex items-center gap-2 mb-2 flex-wrap">
                 <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold">3</span>
                 <label className="text-sm font-semibold text-foreground">Quantity</label>
@@ -794,14 +794,14 @@ export default function DashboardOrders() {
               )}
             </div>
             {/* Step 4 */}
-            <div className="flex flex-col min-w-0">
+            <div className="flex flex-col min-w-0 lg:col-span-2">
               <div className="flex items-center gap-2 mb-2">
                 <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold">4</span>
                 <label className="text-sm font-semibold text-foreground">Total cost</label>
               </div>
-              <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 via-muted/30 to-muted/10 p-4 flex flex-col gap-3">
+              <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 via-muted/30 to-muted/10 p-3 sm:p-4 flex flex-col gap-3">
                 <div>
-                  <span className="block text-3xl font-heading font-bold text-primary leading-tight break-all">{formatNaira(cost)}</span>
+                  <span className="block text-2xl lg:text-xl xl:text-2xl font-heading font-bold text-primary leading-tight break-words">{formatNaira(cost)}</span>
                   <div className="flex items-center gap-1.5 mt-2">
                     <Wallet className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                     <span className={`text-xs font-medium ${insufficientBalance ? "text-destructive" : "text-success"}`}>

@@ -16,6 +16,7 @@ import { formatNaira } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { detectCountryFromService, detectAccountType, getUniqueCountries } from "@/lib/country-detect";
+import { matchRecommendedService } from "@/lib/service-match";
 
 interface Order {
   id: string;
@@ -143,7 +144,9 @@ export default function DashboardOrders() {
   const [searchParams] = useSearchParams();
   const [orders, setOrders] = useState<Order[]>([]);
   const [services, setServices] = useState<ServiceOption[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(true);
   const [selectedServiceId, setSelectedServiceId] = useState("");
+  const [recentlyAppliedId, setRecentlyAppliedId] = useState<string | null>(null);
   const [link, setLink] = useState("");
   const [quantity, setQuantity] = useState(1000);
   const [quantityInput, setQuantityInput] = useState("1000");
@@ -171,6 +174,7 @@ export default function DashboardOrders() {
   // Load services from DB
   useEffect(() => {
     const loadServices = async () => {
+      setServicesLoading(true);
       const { data } = await supabase
         .from("services")
         .select("id, name, platform, price, min_order, max_order, description, category")
@@ -192,6 +196,7 @@ export default function DashboardOrders() {
           setSelectedServiceId(data[0].id);
         }
       }
+      setServicesLoading(false);
     };
     loadServices();
   }, [searchParams]);
@@ -404,32 +409,25 @@ export default function DashboardOrders() {
   };
 
   const applyRecommendation = (rec: AIRecommendation) => {
-    const recName = rec.service.toLowerCase();
-    const recTokens = recName.split(/[^a-z0-9]+/).filter((t) => t.length > 2);
-    // Restrict candidates to detected platform when available
-    const pool = services.filter((s) => !platform || s.platform === platform);
-    const candidates = pool.length ? pool : services;
-
-    let best: { svc: ServiceOption; score: number } | null = null;
-    for (const s of candidates) {
-      const name = s.name.toLowerCase();
-      let score = 0;
-      if (name === recName) score += 100;
-      if (name.includes(recName) || recName.includes(name)) score += 40;
-      for (const t of recTokens) if (name.includes(t)) score += 5;
-      if (s.category && recTokens.some((t) => s.category!.toLowerCase().includes(t))) score += 10;
-      if (!best || score > best.score) best = { svc: s, score };
-    }
-    if (best && best.score > 0) {
-      setSelectedServiceId(best.svc.id);
-      const clamped = Math.min(Math.max(rec.quantity, best.svc.min_order), best.svc.max_order);
-      setQuantity(clamped);
-      setQuantityInput(String(clamped));
-      toast({ title: "Service applied", description: best.svc.name });
+    const result = matchRecommendedService(rec, services, platform);
+    if (result.service) {
+      setSelectedServiceId(result.service.id);
+      setRecentlyAppliedId(result.service.id);
+      setQuantity(result.quantity);
+      setQuantityInput(String(result.quantity));
+      toast({ title: "Service applied", description: result.service.name });
+      // Clear the highlight after a few seconds
+      window.setTimeout(() => {
+        setRecentlyAppliedId((curr) => (curr === result.service!.id ? null : curr));
+      }, 5000);
     } else {
-      setQuantity(rec.quantity);
-      setQuantityInput(String(rec.quantity));
-      toast({ title: "No matching service found", description: "Pick one manually from the dropdown.", variant: "destructive" });
+      setQuantity(result.quantity);
+      setQuantityInput(String(result.quantity));
+      toast({
+        title: "No matching service found",
+        description: "Pick one manually from the dropdown.",
+        variant: "destructive",
+      });
     }
   };
 

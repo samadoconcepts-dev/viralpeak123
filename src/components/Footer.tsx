@@ -1,4 +1,4 @@
-import { Zap } from "lucide-react";
+import Logo from "@/components/Logo";
 
 const footerLinks = {
   Product: [
@@ -24,11 +24,8 @@ const Footer = () => {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 mb-8">
           {/* Logo col */}
           <div>
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-6 h-6 rounded-md gradient-primary flex items-center justify-center">
-                <Zap className="w-3 h-3 text-primary-foreground" />
-              </div>
-              <span className="font-heading font-bold text-sm text-foreground tracking-tight">ViralPeak</span>
+            <div className="mb-3">
+              <Logo className="h-7 w-auto" />
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
               AI-powered social growth platform trusted by 140K+ users worldwide.

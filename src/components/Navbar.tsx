@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Menu, X, Zap, Moon, Sun } from "lucide-react";
+import { Menu, X, Moon, Sun } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAdmin } from "@/hooks/use-admin";
+import Logo from "@/components/Logo";
 
 const navLinks = [
   { label: "Features", href: "#features" },
@@ -23,13 +24,8 @@ const Navbar = () => {
     <nav className="fixed top-0 left-0 right-0 z-50 border-b border-border/40 bg-[hsl(var(--surface-dark)/0.92)] backdrop-blur-2xl">
       <div className="container mx-auto flex items-center justify-between h-14 px-4">
         {/* Logo */}
-        <a href="/" className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-md gradient-primary flex items-center justify-center">
-            <Zap className="w-3.5 h-3.5 text-primary-foreground" />
-          </div>
-          <span className="font-heading text-base font-bold text-surface-dark-foreground tracking-tight">
-            ViralPeak
-          </span>
+        <a href="/" className="flex items-center" aria-label="ViralPeak home">
+          <Logo variant="dark" className="h-7 w-auto" />
         </a>
 
         {/* Desktop nav */}

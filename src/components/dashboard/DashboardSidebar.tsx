@@ -9,8 +9,8 @@ import {
   Settings,
   Zap,
   LogOut,
-  ChevronLeft,
 } from "lucide-react";
+import Logo from "@/components/Logo";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -70,14 +70,13 @@ export function DashboardSidebar() {
   return (
     <Sidebar collapsible="icon" className="bg-sidebar border-r border-sidebar-border">
       <SidebarHeader className="p-3 border-b border-sidebar-border">
-        <a href="/" className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-            <Zap className="w-4 h-4 text-primary-foreground" />
-          </div>
-          {!collapsed && (
-            <span className="font-heading font-bold text-sm text-sidebar-accent-foreground tracking-tight">
-              ViralPeak
-            </span>
+        <a href="/" className="flex items-center" aria-label="ViralPeak home">
+          {collapsed ? (
+            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
+              <Zap className="w-4 h-4 text-primary-foreground" />
+            </div>
+          ) : (
+            <Logo className="h-8 w-auto" />
           )}
         </a>
       </SidebarHeader>

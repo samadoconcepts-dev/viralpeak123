@@ -1,6 +1,6 @@
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Code, Copy, Eye, EyeOff, RefreshCw, Plus, Trash2, Loader2 } from "lucide-react";
+import { Copy, Plus, Trash2, Loader2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useEffect, useState, useCallback } from "react";
@@ -12,7 +12,6 @@ import { useAuth } from "@/contexts/AuthContext";
 
 interface ApiKey {
   id: string;
-  api_key: string;
   name: string;
   is_active: boolean;
   rate_limit: number;
@@ -29,6 +28,7 @@ export default function DashboardApi() {
   const [creating, setCreating] = useState(false);
   const [showKeys, setShowKeys] = useState<Record<string, boolean>>({});
   const [newName, setNewName] = useState("Default");
+  const [revealedKey, setRevealedKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -47,13 +47,16 @@ export default function DashboardApi() {
   const createKey = async () => {
     if (!user) return;
     setCreating(true);
-    // Generate key using DB function
-    const { data: keyData } = await supabase.rpc("generate_api_key" as any);
-    const apiKey = keyData || `vp_${crypto.randomUUID().replace(/-/g, "")}`;
+    // Generate key client-side (cryptographically random) and store ONLY the hash.
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    const apiKey = "vp_" + Array.from(bytes).map(b => b.toString(16).padStart(2, "0")).join("");
+    const hashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(apiKey));
+    const apiKeyHash = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
 
     const { error } = await supabase.from("user_api_keys").insert({
       user_id: user.id,
-      api_key: apiKey,
+      api_key_hash: apiKeyHash,
       name: newName || "Default",
     } as any);
 
@@ -61,7 +64,7 @@ export default function DashboardApi() {
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } else {
-      toast({ title: "API key created!" });
+      setRevealedKey(apiKey);
       setNewName("Default");
       load();
     }
@@ -92,6 +95,29 @@ export default function DashboardApi() {
           </div>
         </CardHeader>
         <CardContent>
+          {revealedKey && (
+            <div className="mb-4 p-3 rounded-lg border border-primary/40 bg-primary/10">
+              <div className="flex items-start gap-2 mb-2">
+                <AlertTriangle className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                <div className="text-[11px] text-foreground/90">
+                  <p className="font-semibold mb-0.5">Copy your new API key now</p>
+                  <p className="text-muted-foreground">For your security, this key will not be shown again. If you lose it, generate a new one.</p>
+                </div>
+              </div>
+              <div className="flex gap-2 items-center">
+                <Input value={revealedKey} readOnly className="text-xs font-mono h-8" />
+                <Button size="icon" variant="outline" className="shrink-0 h-8 w-8" onClick={() => {
+                  navigator.clipboard.writeText(revealedKey);
+                  toast({ title: "Copied!" });
+                }}>
+                  <Copy className="w-3.5 h-3.5" />
+                </Button>
+                <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setRevealedKey(null)}>
+                  Done
+                </Button>
+              </div>
+            </div>
+          )}
           {loading ? (
             <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>
           ) : (
@@ -109,19 +135,10 @@ export default function DashboardApi() {
                   </div>
                   <div className="flex gap-2 items-center">
                     <Input
-                      value={showKeys[k.id] ? k.api_key : k.api_key.slice(0, 6) + "••••••••••••••••"}
+                      value={"vp_••••••••••••••••••••••••••••••••"}
                       readOnly
                       className="text-xs font-mono h-8"
                     />
-                    <Button size="icon" variant="outline" className="shrink-0 h-8 w-8" onClick={() => setShowKeys(p => ({ ...p, [k.id]: !p[k.id] }))}>
-                      {showKeys[k.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </Button>
-                    <Button size="icon" variant="outline" className="shrink-0 h-8 w-8" onClick={() => {
-                      navigator.clipboard.writeText(k.api_key);
-                      toast({ title: "Copied!" });
-                    }}>
-                      <Copy className="w-3.5 h-3.5" />
-                    </Button>
                     <Button size="icon" variant="ghost" className="shrink-0 h-8 w-8 text-destructive" onClick={() => deleteKey(k.id)}>
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>

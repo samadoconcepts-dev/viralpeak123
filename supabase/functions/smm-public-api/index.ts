@@ -24,25 +24,12 @@ serve(async (req) => {
     const hashBuffer = await crypto.subtle.digest("SHA-256", encoder.encode(apiKeyHeader));
     const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
 
-    let keyRecord = null;
-    const { data: hashMatch } = await supabase
+    const { data: keyRecord } = await supabase
       .from("user_api_keys")
       .select("*")
       .eq("api_key_hash", hashHex)
       .eq("is_active", true)
       .single();
-
-    if (hashMatch) {
-      keyRecord = hashMatch;
-    } else {
-      const { data: plainMatch } = await supabase
-        .from("user_api_keys")
-        .select("*")
-        .eq("api_key", apiKeyHeader)
-        .eq("is_active", true)
-        .single();
-      keyRecord = plainMatch;
-    }
 
     if (!keyRecord) {
       return jsonError("Invalid or inactive API key", 401);

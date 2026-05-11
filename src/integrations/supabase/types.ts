@@ -688,8 +688,7 @@ export type Database = {
       }
       user_api_keys: {
         Row: {
-          api_key: string
-          api_key_hash: string | null
+          api_key_hash: string
           created_at: string
           id: string
           is_active: boolean
@@ -701,8 +700,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
-          api_key: string
-          api_key_hash?: string | null
+          api_key_hash: string
           created_at?: string
           id?: string
           is_active?: boolean
@@ -714,8 +712,7 @@ export type Database = {
           user_id: string
         }
         Update: {
-          api_key?: string
-          api_key_hash?: string | null
+          api_key_hash?: string
           created_at?: string
           id?: string
           is_active?: boolean

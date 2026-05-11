@@ -69,14 +69,18 @@ export function DashboardSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="bg-sidebar border-r border-sidebar-border">
-      <SidebarHeader className="p-3 border-b border-sidebar-border">
-        <a href="/" className="flex items-center" aria-label="ViralPeak home">
+      <SidebarHeader className={`border-b border-sidebar-border ${collapsed ? "p-2" : "px-3 py-3"}`}>
+        <a
+          href="/"
+          className={`flex items-center ${collapsed ? "justify-center" : ""}`}
+          aria-label="ViralPeak home"
+        >
           {collapsed ? (
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center shrink-0">
               <Zap className="w-4 h-4 text-primary-foreground" />
             </div>
           ) : (
-            <Logo className="h-8 w-auto" />
+            <Logo className="h-9 w-auto max-w-full" />
           )}
         </a>
       </SidebarHeader>

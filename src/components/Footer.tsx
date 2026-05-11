@@ -24,8 +24,8 @@ const Footer = () => {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 mb-8">
           {/* Logo col */}
           <div>
-            <div className="mb-3">
-              <Logo className="h-7 w-auto" />
+            <div className="mb-3 flex items-center">
+              <Logo className="h-8 sm:h-10 w-auto" />
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
               AI-powered social growth platform trusted by 140K+ users worldwide.

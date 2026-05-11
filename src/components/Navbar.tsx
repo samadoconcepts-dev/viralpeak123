@@ -24,8 +24,8 @@ const Navbar = () => {
     <nav className="fixed top-0 left-0 right-0 z-50 border-b border-border/40 bg-[hsl(var(--surface-dark)/0.92)] backdrop-blur-2xl">
       <div className="container mx-auto flex items-center justify-between h-14 px-4">
         {/* Logo */}
-        <a href="/" className="flex items-center" aria-label="ViralPeak home">
-          <Logo variant="dark" className="h-7 w-auto" />
+        <a href="/" className="flex items-center shrink-0" aria-label="ViralPeak home">
+          <Logo variant="dark" className="h-8 sm:h-9 w-auto" />
         </a>
 
         {/* Desktop nav */}

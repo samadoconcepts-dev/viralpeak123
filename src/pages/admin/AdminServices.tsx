@@ -85,13 +85,33 @@ export default function AdminServices() {
   const [importSearch, setImportSearch] = useState("");
 
   const load = async () => {
-    const [{ data: svcData }, { data: mapData }, { data: rateData }, { data: provData }] = await Promise.all([
-      supabase.from("services").select("*").order("sort_order").order("created_at", { ascending: false }).range(0, 9999),
-      supabase.from("service_mappings").select("internal_service_id, provider_price, provider:smm_providers(name)").eq("is_active", true).range(0, 9999),
+    // Paginate services + mappings since Supabase enforces a hard 1000-row cap per request.
+    const fetchAllPaged = async <T,>(builder: (from: number, to: number) => any): Promise<T[]> => {
+      const pageSize = 1000;
+      let from = 0;
+      const all: T[] = [];
+      while (true) {
+        const { data, error } = await builder(from, from + pageSize - 1);
+        if (error) break;
+        const rows = (data as T[]) || [];
+        all.push(...rows);
+        if (rows.length < pageSize) break;
+        from += pageSize;
+      }
+      return all;
+    };
+
+    const [svcData, mapData, { data: rateData }, { data: provData }] = await Promise.all([
+      fetchAllPaged<Service>((from, to) =>
+        supabase.from("services").select("*").order("sort_order").order("created_at", { ascending: false }).range(from, to)
+      ),
+      fetchAllPaged<any>((from, to) =>
+        supabase.from("service_mappings").select("internal_service_id, provider_price, provider:smm_providers(name)").eq("is_active", true).range(from, to)
+      ),
       supabase.from("site_settings").select("value").eq("key", "exchange_rate").single(),
       supabase.from("smm_providers").select("id, name, slug").eq("status", "active").order("created_at"),
     ]);
-    setServices((svcData as Service[]) ?? []);
+    setServices(svcData);
     setProviders((provData as ProviderOption[]) ?? []);
 
     if (rateData?.value) {
@@ -99,7 +119,7 @@ export default function AdminServices() {
     }
 
     const mapLookup: Record<string, MappingInfo> = {};
-    (mapData || []).forEach((m: any) => {
+    mapData.forEach((m: any) => {
       const providerName = Array.isArray(m.provider) ? m.provider[0]?.name : m.provider?.name;
       if (!mapLookup[m.internal_service_id] || m.provider_price < mapLookup[m.internal_service_id].provider_price) {
         mapLookup[m.internal_service_id] = {

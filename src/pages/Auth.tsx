@@ -3,7 +3,8 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Zap, Mail, Lock, User, ArrowLeft } from "lucide-react";
+import { Mail, Lock, User, ArrowLeft } from "lucide-react";
+import Logo from "@/components/Logo";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
@@ -74,11 +75,8 @@ const Auth = () => {
         className="w-full max-w-md"
       >
         <div className="flex justify-center mb-8">
-          <a href="/" className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center shadow-professional">
-              <Zap className="w-5 h-5 text-primary-foreground" />
-            </div>
-            <span className="font-heading text-2xl font-bold text-foreground tracking-tight">ViralPeak</span>
+          <a href="/" className="flex items-center" aria-label="ViralPeak home">
+            <Logo className="h-10 sm:h-12 w-auto" />
           </a>
         </div>
 

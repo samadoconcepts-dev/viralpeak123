@@ -54,23 +54,41 @@ export default function AdminServiceMappings() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [{ data: m }, { data: s }, { data: p }] = await Promise.all([
-      supabase.from("service_mappings").select("*").order("created_at"),
-      supabase.from("services").select("id, name, platform, price").eq("is_active", true).order("sort_order"),
+    const fetchAllPaged = async <T,>(builder: (from: number, to: number) => any): Promise<T[]> => {
+      const pageSize = 1000;
+      let from = 0;
+      const all: T[] = [];
+      while (true) {
+        const { data, error } = await builder(from, from + pageSize - 1);
+        if (error) break;
+        const rows = (data as T[]) || [];
+        all.push(...rows);
+        if (rows.length < pageSize) break;
+        from += pageSize;
+      }
+      return all;
+    };
+    const [m, s, { data: p }] = await Promise.all([
+      fetchAllPaged<any>((from, to) =>
+        supabase.from("service_mappings").select("*").order("created_at").range(from, to)
+      ),
+      fetchAllPaged<any>((from, to) =>
+        supabase.from("services").select("id, name, platform, price").eq("is_active", true).order("sort_order").range(from, to)
+      ),
       supabase.from("smm_providers").select("id, name, slug, status").order("created_at"),
     ]);
 
     // Enrich mappings with service/provider data
-    const svcMap = Object.fromEntries((s || []).map((sv: any) => [sv.id, sv]));
+    const svcMap = Object.fromEntries(s.map((sv: any) => [sv.id, sv]));
     const provMap = Object.fromEntries((p || []).map((pv: any) => [pv.id, pv]));
-    const enriched = (m || []).map((mp: any) => ({
+    const enriched = m.map((mp: any) => ({
       ...mp,
       service: svcMap[mp.internal_service_id],
       provider: provMap[mp.provider_id],
     }));
 
     setMappings(enriched);
-    setServices(s as any || []);
+    setServices(s as any);
     setProviders(p as any || []);
     setLoading(false);
   }, []);

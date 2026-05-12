@@ -86,8 +86,8 @@ export default function AdminServices() {
 
   const load = async () => {
     const [{ data: svcData }, { data: mapData }, { data: rateData }, { data: provData }] = await Promise.all([
-      supabase.from("services").select("*").order("sort_order").order("created_at", { ascending: false }),
-      supabase.from("service_mappings").select("internal_service_id, provider_price, provider:smm_providers(name)").eq("is_active", true),
+      supabase.from("services").select("*").order("sort_order").order("created_at", { ascending: false }).range(0, 9999),
+      supabase.from("service_mappings").select("internal_service_id, provider_price, provider:smm_providers(name)").eq("is_active", true).range(0, 9999),
       supabase.from("site_settings").select("value").eq("key", "exchange_rate").single(),
       supabase.from("smm_providers").select("id, name, slug").eq("status", "active").order("created_at"),
     ]);

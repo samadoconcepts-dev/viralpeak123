@@ -650,6 +650,57 @@ export type Database = {
         }
         Relationships: []
       }
+      social_boost_orders: {
+        Row: {
+          activation_data: Json | null
+          cost_ngn: number
+          created_at: string
+          external_id: string | null
+          id: string
+          identifier: string | null
+          kind: string
+          label: string | null
+          metadata: Json | null
+          provider: string
+          qr_code: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          activation_data?: Json | null
+          cost_ngn?: number
+          created_at?: string
+          external_id?: string | null
+          id?: string
+          identifier?: string | null
+          kind: string
+          label?: string | null
+          metadata?: Json | null
+          provider: string
+          qr_code?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          activation_data?: Json | null
+          cost_ngn?: number
+          created_at?: string
+          external_id?: string | null
+          id?: string
+          identifier?: string | null
+          kind?: string
+          label?: string | null
+          metadata?: Json | null
+          provider?: string
+          qr_code?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       transactions: {
         Row: {
           amount: number

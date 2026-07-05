@@ -1,0 +1,127 @@
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+
+// Server-side proxy for OTPGet.com. Keeps OTPGET_API_KEY off the client.
+// Docs: https://otpget.com/docs
+// Supports:
+//   - SMS OTP numbers      (handler_api.php)
+//   - Rental numbers       (rental-handler.php)
+//   - Temporary email OTP  (email_handler.php)
+
+const API_KEY = Deno.env.get('OTPGET_API_KEY');
+const BASE = 'https://otpget.com/stubs';
+
+type Handler = 'sms' | 'rental' | 'email';
+
+const HANDLERS: Record<Handler, string> = {
+  sms: `${BASE}/handler_api.php`,
+  rental: `${BASE}/rental-handler.php`,
+  email: `${BASE}/email_handler.php`,
+};
+
+const ALLOWED_ACTIONS: Record<Handler, Set<string>> = {
+  sms: new Set([
+    'getBalance',
+    'getCountries',
+    'getServices',
+    'getNumber',
+    'getStatus',
+    'setStatus',
+  ]),
+  rental: new Set([
+    'getRentalCountries',
+    'getRentalPricing',
+    'getAvailableRentals',
+    'rentNumber',
+    'getMyRentals',
+    'getRentalSMS',
+    'renewRental',
+  ]),
+  email: new Set([
+    'getEmailServices',
+    'buyEmail',
+    'getEmailCode',
+    'cancelEmail',
+    'getEmailHistory',
+  ]),
+};
+
+// Sanitize scalar params to strings; drop anything unsafe.
+function toParams(input: Record<string, unknown> | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!input) return out;
+  for (const [k, v] of Object.entries(input)) {
+    if (v === undefined || v === null) continue;
+    if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+      // OTPGet uses simple alphanum keys; guard param names
+      if (!/^[a-zA-Z_][a-zA-Z0-9_]{0,40}$/.test(k)) continue;
+      out[k] = String(v);
+    }
+  }
+  return out;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  if (!API_KEY) {
+    return new Response(
+      JSON.stringify({ error: 'OTPGET_API_KEY is not configured' }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+    );
+  }
+
+  try {
+    const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+    const handler = (body?.handler ?? 'sms') as Handler;
+    const action = String(body?.action ?? '');
+    const params = toParams(body?.params);
+
+    if (!HANDLERS[handler]) {
+      return new Response(
+        JSON.stringify({ error: `Unknown handler: ${handler}` }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
+    if (!ALLOWED_ACTIONS[handler].has(action)) {
+      return new Response(
+        JSON.stringify({ error: `Unsupported action for ${handler}: ${action}` }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
+
+    const qs = new URLSearchParams({ api_key: API_KEY, action, ...params });
+    const url = `${HANDLERS[handler]}?${qs.toString()}`;
+
+    const upstream = await fetch(url, { method: 'GET' });
+    const text = await upstream.text();
+
+    // JSON handlers: rental + email (always JSON). SMS handler: mostly plain text,
+    // but getCountries / getServices return JSON. Try JSON parse, fall back to text.
+    let json: unknown = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = null;
+    }
+
+    return new Response(
+      JSON.stringify({
+        ok: upstream.ok,
+        status: upstream.status,
+        format: json !== null ? 'json' : 'text',
+        data: json !== null ? json : text.trim(),
+      }),
+      {
+        status: upstream.ok ? 200 : 502,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      },
+    );
+  } catch (err) {
+    return new Response(
+      JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+    );
+  }
+});

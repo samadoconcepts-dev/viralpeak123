@@ -7,23 +7,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/hooks/use-toast";
 import { CalendarClock, RefreshCw, Wallet, Copy, MessageSquare } from "lucide-react";
-import { callOtpget, formatPkr, parseBalance } from "@/lib/otpget";
+import { Link } from "react-router-dom";
+import { callOtpget, formatNgn, pkrToNgn, socialBoostPurchase } from "@/lib/otpget";
+import { useWallet } from "@/contexts/WalletContext";
 
 interface RentalCountry { id: string; provider: string; name: string; country_code: string }
 interface Pricing { id: string; duration_hours: string; price: string; country_name: string }
-interface Rental {
-  id: string; server: string; phone_number: string; order_id: string;
-  status: string; country_code: string; expiry_time: string;
-}
+interface Rental { id: string; server: string; phone_number: string; order_id: string; status: string; country_code: string; expiry_time: string }
 interface SmsMsg { from: string; text: string; code: string; timestamp: string }
 
 const DURATION_LABEL: Record<string, string> = {
-  "12": "12 hours", "24": "1 day", "168": "1 week",
-  "720": "1 month", "4320": "6 months", "8640": "1 year",
+  "12": "12 hours", "24": "1 day", "168": "1 week", "720": "1 month", "4320": "6 months", "8640": "1 year",
 };
 
 export default function SocialBoostLongTermNumbers() {
-  const [balance, setBalance] = useState<number | null>(null);
+  const { balance: walletNgn, loading: walletLoading, refresh: refreshWallet } = useWallet();
   const [countries, setCountries] = useState<RentalCountry[]>([]);
   const [provider, setProvider] = useState<"1" | "2">("2");
   const [countryCode, setCountryCode] = useState<string>("");
@@ -35,13 +33,6 @@ export default function SocialBoostLongTermNumbers() {
   const [rentals, setRentals] = useState<Rental[]>([]);
   const [messages, setMessages] = useState<Record<string, SmsMsg[]>>({});
 
-  const refreshBalance = async () => {
-    try {
-      const r = await callOtpget<string>("sms", "getBalance");
-      setBalance(parseBalance(String(r.data)));
-    } catch { setBalance(0); }
-  };
-
   const loadRentals = async () => {
     try {
       const r = await callOtpget<{ rentals?: Rental[] }>("rental", "getMyRentals");
@@ -49,19 +40,11 @@ export default function SocialBoostLongTermNumbers() {
     } catch { /* ignore */ }
   };
 
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      await Promise.all([refreshBalance(), loadRentals()]);
-      setLoading(false);
-    })();
-  }, []);
+  useEffect(() => { (async () => { setLoading(true); await loadRentals(); setLoading(false); })(); }, []);
 
   useEffect(() => {
     (async () => {
-      setCountryCode("");
-      setPricing([]);
-      setDuration("");
+      setCountryCode(""); setPricing([]); setDuration("");
       try {
         const r = await callOtpget<{ countries?: RentalCountry[] }>("rental", "getRentalCountries", { provider });
         const list = r.data?.countries ?? [];
@@ -76,8 +59,7 @@ export default function SocialBoostLongTermNumbers() {
   useEffect(() => {
     if (!countryCode) return;
     (async () => {
-      setLoadingPricing(true);
-      setDuration("");
+      setLoadingPricing(true); setDuration("");
       try {
         const r = await callOtpget<{ pricing?: Pricing[] }>("rental", "getRentalPricing", { country_code: countryCode, provider });
         setPricing(r.data?.pricing ?? []);
@@ -92,18 +74,11 @@ export default function SocialBoostLongTermNumbers() {
     if (!countryCode || !duration) return;
     setBuying(true);
     try {
-      const r = await callOtpget<any>("rental", "rentNumber", {
-        country_code: countryCode, provider, duration_hours: duration,
-      });
-      const d = r.data;
-      if (d?.status === "200") {
-        toast({ title: "Number rented", description: `+${d.phone} • expires ${d.expires}` });
-        await Promise.all([refreshBalance(), loadRentals()]);
-      } else {
-        toast({ title: "Rental failed", description: d?.message || "Unknown error", variant: "destructive" });
-      }
-    } catch (e) {
-      toast({ title: "Rental failed", description: String(e), variant: "destructive" });
+      const resp = await socialBoostPurchase<any>("rental.rent", { country_code: countryCode, provider, duration_hours: duration });
+      toast({ title: `Number rented (${formatNgn(resp.cost_ngn)})`, description: resp.provider_data?.phone ? `+${resp.provider_data.phone}` : "Success" });
+      await Promise.all([refreshWallet(), loadRentals()]);
+    } catch (e: any) {
+      toast({ title: "Rental failed", description: e?.message || String(e), variant: "destructive" });
     }
     setBuying(false);
   };
@@ -121,21 +96,19 @@ export default function SocialBoostLongTermNumbers() {
 
   const durationsAvailable = pricing.map((p) => ({
     value: p.duration_hours,
-    label: `${DURATION_LABEL[p.duration_hours] ?? p.duration_hours + "h"} — ${formatPkr(p.price)}`,
+    label: `${DURATION_LABEL[p.duration_hours] ?? p.duration_hours + "h"} — ${formatNgn(pkrToNgn(p.price))}`,
   }));
 
   return (
     <DashboardLayout title="Long-Term Numbers">
       <div className="max-w-5xl mx-auto space-y-4">
         <div className="text-center mb-2">
-          <span className="inline-block text-[10px] sm:text-xs font-semibold text-primary uppercase tracking-[0.2em] mb-2">
-            Social Boost
-          </span>
+          <span className="inline-block text-[10px] sm:text-xs font-semibold text-primary uppercase tracking-[0.2em] mb-2">Social Boost</span>
           <h2 className="font-heading text-2xl sm:text-3xl md:text-4xl font-bold text-foreground tracking-tight flex items-center justify-center gap-2">
             <CalendarClock className="w-6 h-6 text-primary" /> Long-term Rental Numbers
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground mt-2 max-w-md mx-auto px-4">
-            Rent a dedicated phone number for hours, days, or months. Receive unlimited SMS while active.
+            Rent a dedicated phone number for hours, days, or months. Paid from your ViralPeak Wallet.
           </p>
         </div>
 
@@ -147,15 +120,16 @@ export default function SocialBoostLongTermNumbers() {
                   <Wallet className="w-4 h-4 text-primary" />
                 </div>
                 <div>
-                  <p className="text-[11px] text-muted-foreground">Provider balance (PKR)</p>
+                  <p className="text-[11px] text-muted-foreground">Your Wallet Balance</p>
                   <p className="font-heading font-bold text-lg text-foreground">
-                    {balance === null ? <Skeleton className="h-5 w-20" /> : formatPkr(balance)}
+                    {walletLoading ? <Skeleton className="h-5 w-20" /> : formatNgn(walletNgn)}
                   </p>
                 </div>
               </div>
-              <Button size="sm" variant="outline" onClick={refreshBalance} className="gap-1">
-                <RefreshCw className="w-3.5 h-3.5" /> Refresh
-              </Button>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" asChild><Link to="/dashboard/wallet">Fund Wallet</Link></Button>
+                <Button size="sm" variant="outline" onClick={refreshWallet} className="gap-1"><RefreshCw className="w-3.5 h-3.5" /> Refresh</Button>
+              </div>
             </div>
 
             {loading ? (
@@ -166,10 +140,7 @@ export default function SocialBoostLongTermNumbers() {
                   <label className="text-[11px] text-muted-foreground mb-1 block">Server</label>
                   <Select value={provider} onValueChange={(v) => setProvider(v as "1" | "2")}>
                     <SelectTrigger className="min-h-[44px] text-sm"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="1">Server 1</SelectItem>
-                      <SelectItem value="2">Server 2</SelectItem>
-                    </SelectContent>
+                    <SelectContent><SelectItem value="1">Server 1</SelectItem><SelectItem value="2">Server 2</SelectItem></SelectContent>
                   </Select>
                 </div>
                 <div>
@@ -177,41 +148,23 @@ export default function SocialBoostLongTermNumbers() {
                   <Select value={countryCode} onValueChange={setCountryCode}>
                     <SelectTrigger className="min-h-[44px] text-sm"><SelectValue placeholder="Choose" /></SelectTrigger>
                     <SelectContent className="max-h-72">
-                      {countries.map((c) => (
-                        <SelectItem key={`${c.provider}-${c.country_code}`} value={c.country_code}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
+                      {countries.map((c) => (<SelectItem key={`${c.provider}-${c.country_code}`} value={c.country_code}>{c.name}</SelectItem>))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div>
                   <label className="text-[11px] text-muted-foreground mb-1 block">Duration</label>
                   <Select value={duration} onValueChange={setDuration} disabled={loadingPricing}>
-                    <SelectTrigger className="min-h-[44px] text-sm">
-                      <SelectValue placeholder={loadingPricing ? "Loading..." : "Choose"} />
-                    </SelectTrigger>
+                    <SelectTrigger className="min-h-[44px] text-sm"><SelectValue placeholder={loadingPricing ? "Loading..." : "Choose"} /></SelectTrigger>
                     <SelectContent>
-                      {durationsAvailable.map((d) => (
-                        <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
-                      ))}
-                      {durationsAvailable.length === 0 && (
-                        <div className="px-2 py-3 text-xs text-muted-foreground">No pricing available</div>
-                      )}
+                      {durationsAvailable.map((d) => (<SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>))}
+                      {durationsAvailable.length === 0 && (<div className="px-2 py-3 text-xs text-muted-foreground">No pricing available</div>)}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="flex items-end">
-                  <Button className="w-full sm:w-auto min-h-[44px]" onClick={rent} disabled={!duration || buying}>
-                    {buying ? "Renting..." : "Rent Number"}
-                  </Button>
+                  <Button className="w-full sm:w-auto min-h-[44px]" onClick={rent} disabled={!duration || buying}>{buying ? "Renting..." : "Rent Number"}</Button>
                 </div>
-              </div>
-            )}
-
-            {balance === 0 && (
-              <div className="mt-4 text-[11px] rounded-lg border border-warning/30 bg-warning/10 text-warning-foreground px-3 py-2">
-                Provider wallet is empty. Top up the OTPGet account to rent numbers.
               </div>
             )}
           </CardContent>
@@ -220,14 +173,10 @@ export default function SocialBoostLongTermNumbers() {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-heading font-semibold text-foreground">Active Rentals</h3>
-            <Button size="sm" variant="ghost" onClick={loadRentals} className="gap-1 h-8">
-              <RefreshCw className="w-3.5 h-3.5" /> Refresh
-            </Button>
+            <Button size="sm" variant="ghost" onClick={loadRentals} className="gap-1 h-8"><RefreshCw className="w-3.5 h-3.5" /> Refresh</Button>
           </div>
           {rentals.length === 0 ? (
-            <div className="text-center py-8 border border-dashed border-border rounded-xl text-xs text-muted-foreground">
-              No active rentals yet.
-            </div>
+            <div className="text-center py-8 border border-dashed border-border rounded-xl text-xs text-muted-foreground">No active rentals yet.</div>
           ) : (
             <div className="grid gap-2">
               {rentals.map((r) => (
@@ -239,19 +188,13 @@ export default function SocialBoostLongTermNumbers() {
                           <p className="font-mono text-sm font-semibold text-foreground">+{r.phone_number}</p>
                           <Badge variant="outline" className="text-[10px] uppercase">{r.country_code}</Badge>
                           <Badge variant="outline" className="text-[10px]">{r.server}</Badge>
-                          <Badge variant="outline" className={`text-[10px] ${r.status === "active" ? "text-success border-success/25" : ""}`}>
-                            {r.status}
-                          </Badge>
+                          <Badge variant="outline" className={`text-[10px] ${r.status === "active" ? "text-success border-success/25" : ""}`}>{r.status}</Badge>
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-1">Expires: {r.expiry_time}</p>
                       </div>
                       <div className="flex gap-2">
-                        <Button size="sm" variant="outline" onClick={() => copy(r.phone_number)} className="gap-1">
-                          <Copy className="w-3.5 h-3.5" /> Copy
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => loadSms(r.order_id)} className="gap-1">
-                          <MessageSquare className="w-3.5 h-3.5" /> Fetch SMS
-                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => copy(r.phone_number)} className="gap-1"><Copy className="w-3.5 h-3.5" /> Copy</Button>
+                        <Button size="sm" variant="outline" onClick={() => loadSms(r.order_id)} className="gap-1"><MessageSquare className="w-3.5 h-3.5" /> Fetch SMS</Button>
                       </div>
                     </div>
                     {messages[r.order_id] && (

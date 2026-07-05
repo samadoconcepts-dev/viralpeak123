@@ -39,6 +39,9 @@ import { Button } from "@/components/ui/button";
 const mainNav = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Orders", url: "/dashboard/orders", icon: ShoppingCart },
+];
+
+const analyticsNav = [
   { title: "Analytics", url: "/dashboard/analytics", icon: BarChart3 },
 ];
 
@@ -161,6 +164,12 @@ export function DashboardSidebar() {
                 </>
               )}
             </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>{renderItems(analyticsNav)}</SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
 

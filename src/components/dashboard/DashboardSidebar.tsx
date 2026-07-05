@@ -9,10 +9,18 @@ import {
   Settings,
   Zap,
   LogOut,
+  Phone,
+  CalendarClock,
+  KeyRound,
+  Globe,
+  Mail,
+  ChevronDown,
 } from "lucide-react";
 import Logo from "@/components/Logo";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLocation } from "react-router-dom";
+import { useState } from "react";
 import {
   Sidebar,
   SidebarContent,
@@ -31,8 +39,16 @@ import { Button } from "@/components/ui/button";
 const mainNav = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Orders", url: "/dashboard/orders", icon: ShoppingCart },
-  { title: "Services", url: "/dashboard/services", icon: Layers },
   { title: "Analytics", url: "/dashboard/analytics", icon: BarChart3 },
+];
+
+const socialBoostNav = [
+  { title: "Social Media", url: "/dashboard/services", icon: Layers },
+  { title: "Virtual Numbers", url: "/dashboard/social-boost/virtual-numbers", icon: Phone },
+  { title: "Long-Term Numbers", url: "/dashboard/social-boost/long-term-numbers", icon: CalendarClock },
+  { title: "OTP Numbers", url: "/dashboard/social-boost/otp-numbers", icon: KeyRound },
+  { title: "eSIM Marketplace", url: "/dashboard/social-boost/esim", icon: Globe },
+  { title: "Temporary Email", url: "/dashboard/social-boost/temp-email", icon: Mail },
 ];
 
 const financeNav = [
@@ -49,6 +65,13 @@ export function DashboardSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const { signOut, user } = useAuth();
+  const location = useLocation();
+  const socialBoostActive = socialBoostNav.some((i) =>
+    i.url === "/dashboard/services"
+      ? location.pathname === "/dashboard/services"
+      : location.pathname.startsWith(i.url)
+  );
+  const [socialBoostOpen, setSocialBoostOpen] = useState(socialBoostActive);
 
   const renderItems = (items: typeof mainNav) =>
     items.map((item) => (
@@ -92,6 +115,52 @@ export function DashboardSidebar() {
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>{renderItems(mainNav)}</SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-sidebar-foreground/50 text-[10px] uppercase tracking-widest px-3">
+            {!collapsed && "Social Boost"}
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {collapsed ? (
+                renderItems(socialBoostNav)
+              ) : (
+                <>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      onClick={() => setSocialBoostOpen((v) => !v)}
+                      className={`text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors ${
+                        socialBoostActive ? "text-primary font-semibold" : ""
+                      }`}
+                    >
+                      <Layers className="mr-2 h-4 w-4 shrink-0" />
+                      <span className="flex-1 text-left">Social Boost</span>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform ${socialBoostOpen ? "rotate-180" : ""}`}
+                      />
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  {socialBoostOpen &&
+                    socialBoostNav.map((item) => (
+                      <SidebarMenuItem key={item.title}>
+                        <SidebarMenuButton asChild size="sm">
+                          <NavLink
+                            to={item.url}
+                            end={item.url === "/dashboard/services"}
+                            className="pl-8 text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
+                            activeClassName="!bg-sidebar-accent !text-primary font-semibold"
+                          >
+                            <item.icon className="mr-2 h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{item.title}</span>
+                          </NavLink>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    ))}
+                </>
+              )}
+            </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
 

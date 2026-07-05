@@ -12,6 +12,11 @@ import Index from "./pages/Index";
 import Dashboard from "./pages/Dashboard";
 import DashboardOrders from "./pages/DashboardOrders";
 import DashboardServicesPage from "./pages/DashboardServicesPage";
+import SocialBoostVirtualNumbers from "./pages/SocialBoostVirtualNumbers";
+import SocialBoostLongTermNumbers from "./pages/SocialBoostLongTermNumbers";
+import SocialBoostOtpNumbers from "./pages/SocialBoostOtpNumbers";
+import SocialBoostEsim from "./pages/SocialBoostEsim";
+import SocialBoostTempEmail from "./pages/SocialBoostTempEmail";
 import DashboardAnalytics from "./pages/DashboardAnalytics";
 import DashboardWallet from "./pages/DashboardWallet";
 import DashboardAffiliate from "./pages/DashboardAffiliate";
@@ -62,6 +67,11 @@ const App = () => (
                 <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                 <Route path="/dashboard/orders" element={<ProtectedRoute><DashboardOrders /></ProtectedRoute>} />
                 <Route path="/dashboard/services" element={<ProtectedRoute><DashboardServicesPage /></ProtectedRoute>} />
+                <Route path="/dashboard/social-boost/virtual-numbers" element={<ProtectedRoute><SocialBoostVirtualNumbers /></ProtectedRoute>} />
+                <Route path="/dashboard/social-boost/long-term-numbers" element={<ProtectedRoute><SocialBoostLongTermNumbers /></ProtectedRoute>} />
+                <Route path="/dashboard/social-boost/otp-numbers" element={<ProtectedRoute><SocialBoostOtpNumbers /></ProtectedRoute>} />
+                <Route path="/dashboard/social-boost/esim" element={<ProtectedRoute><SocialBoostEsim /></ProtectedRoute>} />
+                <Route path="/dashboard/social-boost/temp-email" element={<ProtectedRoute><SocialBoostTempEmail /></ProtectedRoute>} />
                 <Route path="/dashboard/analytics" element={<ProtectedRoute><DashboardAnalytics /></ProtectedRoute>} />
                 <Route path="/dashboard/wallet" element={<ProtectedRoute><DashboardWallet /></ProtectedRoute>} />
                 <Route path="/dashboard/affiliate" element={<ProtectedRoute><DashboardAffiliate /></ProtectedRoute>} />

@@ -129,8 +129,9 @@ export default function SocialBoostOtpNumbers() {
 
   const filteredServices = useMemo(() => {
     const entries = Object.entries(services).map(([id, label]) => {
-      const m = /(.*?)\s*-\s*([0-9.]+)$/.exec(label);
-      if (m) return [id, `${m[1].trim()} — ${formatNgn(pkrToNgn(m[2]))}`] as [string, string];
+      // Provider labels look like "aliexpress - 9 PKR" or "aliexpress - 9"
+      const m = /^(.*?)\s*-\s*([0-9.]+)(?:\s*(?:PKR|Rs\.?))?\s*$/i.exec(label);
+      if (m) return [id, `${m[1].trim()} - ${formatNgn(pkrToNgn(m[2]))}`] as [string, string];
       return [id, label] as [string, string];
     });
     const q = search.trim().toLowerCase();

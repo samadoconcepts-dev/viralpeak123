@@ -13,6 +13,31 @@ import { callOtpget, formatNgn, pkrToNgn, socialBoostPurchase } from "@/lib/otpg
 import { useWallet } from "@/contexts/WalletContext";
 
 interface Domain { domain: string; price: number; count: number }
+
+const POPULAR_SITES: { value: string; label: string }[] = [
+  { value: "telegram.com", label: "Telegram" },
+  { value: "whatsapp.com", label: "WhatsApp" },
+  { value: "facebook.com", label: "Facebook" },
+  { value: "instagram.com", label: "Instagram" },
+  { value: "twitter.com", label: "X / Twitter" },
+  { value: "tiktok.com", label: "TikTok" },
+  { value: "google.com", label: "Google" },
+  { value: "youtube.com", label: "YouTube" },
+  { value: "discord.com", label: "Discord" },
+  { value: "openai.com", label: "OpenAI / ChatGPT" },
+  { value: "netflix.com", label: "Netflix" },
+  { value: "spotify.com", label: "Spotify" },
+  { value: "amazon.com", label: "Amazon" },
+  { value: "microsoft.com", label: "Microsoft" },
+  { value: "apple.com", label: "Apple" },
+  { value: "linkedin.com", label: "LinkedIn" },
+  { value: "reddit.com", label: "Reddit" },
+  { value: "paypal.com", label: "PayPal" },
+  { value: "binance.com", label: "Binance" },
+  { value: "coinbase.com", label: "Coinbase" },
+];
+const CUSTOM = "__custom__";
+
 interface EmailOrder {
   id: string; external_id: string; email: string; domain: string; site: string;
   createdAt: number; status: "waiting" | "received" | "cancelled"; code?: string; raw?: string;
@@ -21,6 +46,8 @@ interface EmailOrder {
 export default function SocialBoostTempEmail() {
   const { balance: walletNgn, loading: walletLoading, refresh: refreshWallet } = useWallet();
   const [site, setSite] = useState<string>("telegram.com");
+  const [siteChoice, setSiteChoice] = useState<string>("telegram.com");
+  const [customSite, setCustomSite] = useState<string>("");
   const [domains, setDomains] = useState<Domain[]>([]);
   const [domain, setDomain] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -29,17 +56,35 @@ export default function SocialBoostTempEmail() {
   const pollRef = useRef<number | null>(null);
 
   const loadDomains = async (targetSite: string) => {
+    if (!targetSite) return;
     try {
       const r = await callOtpget<{ domains?: Domain[] }>("email", "getEmailServices", { server: 2, site: targetSite });
-      const list = r.data?.domains ?? [];
+      const list = (r.data as any)?.domains ?? [];
       setDomains(list);
-      if (list[0]) setDomain(list[0].domain);
+      setDomain(list[0]?.domain ?? "");
+      if (!list.length) {
+        toast({ title: "No inboxes available", description: `No domains offered for ${targetSite}. Try another site.`, variant: "destructive" });
+      }
     } catch (e) {
       toast({ title: "Failed to load domains", description: String(e), variant: "destructive" });
     }
   };
 
   useEffect(() => { (async () => { setLoading(true); await loadDomains(site); setLoading(false); })(); /* eslint-disable-next-line */ }, []);
+
+  const applySiteChoice = async (v: string) => {
+    setSiteChoice(v);
+    if (v === CUSTOM) return;
+    setSite(v);
+    await loadDomains(v);
+  };
+
+  const applyCustomSite = async () => {
+    const clean = customSite.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    if (!clean) return;
+    setSite(clean);
+    await loadDomains(clean);
+  };
 
   const pollOrders = async () => {
     const waiting = orders.filter((o) => o.status === "waiting");
@@ -133,10 +178,27 @@ export default function SocialBoostTempEmail() {
               <div className="grid gap-3 sm:grid-cols-[1fr,1fr,auto]">
                 <div>
                   <label className="text-[11px] text-muted-foreground mb-1 block">Target site</label>
-                  <div className="flex gap-2">
-                    <Input value={site} onChange={(e) => setSite(e.target.value)} placeholder="e.g. telegram.com" className="text-sm min-h-[44px]" />
-                    <Button variant="outline" size="sm" className="min-h-[44px]" onClick={() => loadDomains(site)}>Load</Button>
-                  </div>
+                  <Select value={siteChoice} onValueChange={applySiteChoice}>
+                    <SelectTrigger className="min-h-[44px] text-sm"><SelectValue placeholder="Pick a site" /></SelectTrigger>
+                    <SelectContent className="max-h-72">
+                      {POPULAR_SITES.map((s) => (<SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>))}
+                      <SelectItem value={CUSTOM}>Other (enter site)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {siteChoice === CUSTOM && (
+                    <div className="flex gap-2 mt-2">
+                      <Input
+                        value={customSite}
+                        onChange={(e) => setCustomSite(e.target.value)}
+                        placeholder="e.g. mysite.com (no https://)"
+                        className="text-sm min-h-[44px]"
+                      />
+                      <Button variant="outline" size="sm" className="min-h-[44px]" onClick={applyCustomSite}>Load</Button>
+                    </div>
+                  )}
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    Tip: enter the exact domain the verification email will come from.
+                  </p>
                 </div>
                 <div>
                   <label className="text-[11px] text-muted-foreground mb-1 block">Email domain</label>

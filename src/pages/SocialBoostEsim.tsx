@@ -48,6 +48,23 @@ interface SbOrder {
 const PAGE_SIZE = 12;
 const USD_TO_NGN_APPROX = 1600 * 1.30; // for display estimate; server is authoritative
 
+const regionDisplay = (() => {
+  try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; }
+})();
+
+function fullRegionName(code: string): string {
+  const c = code.trim().toUpperCase();
+  if (!c) return code;
+  if (c.length !== 2) return c; // already a word like "Europe"
+  try { return regionDisplay?.of(c) || c; } catch { return c; }
+}
+
+function prettyLocation(loc?: string | null): string {
+  if (!loc) return "Global";
+  const parts = loc.split(",").map((s) => s.trim()).filter(Boolean).map(fullRegionName);
+  return parts.join(", ");
+}
+
 function humanBytes(b: number): string {
   if (!b) return "—";
   const gb = b / 1024 / 1024 / 1024;
@@ -108,8 +125,13 @@ export default function SocialBoostEsim() {
 
   const regions = useMemo(() => {
     const s = new Set<string>();
-    packages.forEach((p) => p.location && s.add(p.location.split(",")[0].trim()));
-    return Array.from(s).sort();
+    packages.forEach((p) => {
+      const first = p.location?.split(",")[0]?.trim();
+      if (first) s.add(first);
+    });
+    return Array.from(s)
+      .map((code) => ({ code, name: fullRegionName(code) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [packages]);
 
   const filtered = useMemo(() => {
@@ -204,7 +226,7 @@ export default function SocialBoostEsim() {
               <SelectTrigger className="min-h-[44px] min-w-[180px] text-sm"><SelectValue placeholder="Region" /></SelectTrigger>
               <SelectContent className="max-h-72">
                 <SelectItem value="all">All regions</SelectItem>
-                {regions.map((r) => (<SelectItem key={r} value={r}>{r}</SelectItem>))}
+                {regions.map((r) => (<SelectItem key={r.code} value={r.code}>{r.name}</SelectItem>))}
               </SelectContent>
             </Select>
             <Button variant="outline" onClick={loadPackages} className="gap-1 min-h-[44px]"><RefreshCw className="w-3.5 h-3.5" /> Reload</Button>
@@ -227,12 +249,17 @@ export default function SocialBoostEsim() {
                 const priceNgn = estimateNgn(p.price);
                 const canAfford = walletNgn >= priceNgn;
                 return (
-                  <Card key={p.packageCode} className="dash-card flex flex-col">
-                    <CardContent className="p-4 flex flex-col flex-1">
+                  <Card key={p.packageCode} className="dash-card flex flex-col overflow-hidden">
+                    <CardContent className="p-4 flex flex-col flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <div className="min-w-0">
-                          <p className="font-heading font-semibold text-sm text-foreground line-clamp-2">{p.name}</p>
-                          <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">{p.location || "Global"}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-heading font-semibold text-sm text-foreground line-clamp-2 break-words">{p.name}</p>
+                          <p
+                            className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2 break-words"
+                            title={prettyLocation(p.location)}
+                          >
+                            {prettyLocation(p.location)}
+                          </p>
                         </div>
                         <Badge variant="outline" className="text-[10px] shrink-0">{humanBytes(p.volume)}</Badge>
                       </div>

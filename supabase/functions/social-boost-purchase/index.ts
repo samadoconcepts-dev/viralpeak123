@@ -195,6 +195,47 @@ async function handleRentalRent(supabase: any, userId: string, body: any) {
   return json({ success: true, order, cost_ngn: costNgn, provider_data: d });
 }
 
+async function handleRentalRenew(supabase: any, userId: string, body: any) {
+  const orderId = String(body.order_id || "");
+  const externalId = String(body.external_id || "");
+  const duration_hours = String(body.duration_hours || "");
+  if ((!orderId && !externalId) || !duration_hours) return json({ error: "order id and duration_hours required" }, 400);
+
+  const q = supabase.from("social_boost_orders").select("*").eq("user_id", userId).eq("kind", "rental");
+  const { data: rows } = externalId
+    ? await q.eq("external_id", externalId).limit(1)
+    : await q.eq("id", orderId).limit(1);
+  const order = rows?.[0];
+  if (!order || order.kind !== "rental") return json({ error: "Order not found" }, 404);
+  const meta = order.metadata || {};
+  const provider = String(meta.provider ?? "2");
+  const country_code = String(meta.country_code ?? "");
+
+  const pricingResp = await otpget("rental", "getRentalPricing", { country_code, provider });
+  const list = (pricingResp.data as any)?.pricing ?? [];
+  const row = list.find((p: any) => String(p.duration_hours) === duration_hours);
+  if (!row) return json({ error: "Renewal pricing unavailable" }, 400);
+  const costNgn = pkrToNgn(Number(row.price));
+
+  const balance = await getWalletBalance(supabase, userId);
+  if (balance < costNgn) {
+    return json({ error: "Insufficient wallet balance", required: costNgn, available: balance, shortfall: costNgn - balance }, 402);
+  }
+
+  const ref = `SB-RENEW-${Date.now()}`;
+  await chargeWallet(supabase, userId, costNgn, `Rental renewal (${duration_hours}h)`, ref);
+  const r = await otpget("rental", "renewRental", { order_id: order.external_id, duration_hours, provider });
+  const d = r.data as any;
+  if (d?.status !== "200") {
+    await refundWallet(supabase, userId, costNgn, `Refund: renewal failed`, `RFD-${ref}`);
+    return json({ error: d?.message || "Renewal failed" }, 502);
+  }
+  await supabase.from("social_boost_orders").update({
+    metadata: { ...meta, duration_hours, last_renewal: new Date().toISOString(), renewal_raw: d },
+  }).eq("id", orderId);
+  return json({ success: true, cost_ngn: costNgn, provider_data: d });
+}
+
 // ------- Temporary Email -------
 async function handleEmailBuy(supabase: any, userId: string, body: any) {
   const site = String(body.site || "");
@@ -339,6 +380,7 @@ Deno.serve(async (req) => {
       case "otp.buy": return handleOtpBuy(supabase, user.id, body);
       case "otp.setStatus": return handleOtpSetStatus(supabase, user.id, body);
       case "rental.rent": return handleRentalRent(supabase, user.id, body);
+      case "rental.renew": return handleRentalRenew(supabase, user.id, body);
       case "email.buy": return handleEmailBuy(supabase, user.id, body);
       case "email.cancel": return handleEmailCancel(supabase, user.id, body);
       case "esim.buy": return handleEsimBuy(supabase, user.id, body);

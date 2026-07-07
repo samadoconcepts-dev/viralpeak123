@@ -197,10 +197,15 @@ async function handleRentalRent(supabase: any, userId: string, body: any) {
 
 async function handleRentalRenew(supabase: any, userId: string, body: any) {
   const orderId = String(body.order_id || "");
+  const externalId = String(body.external_id || "");
   const duration_hours = String(body.duration_hours || "");
-  if (!orderId || !duration_hours) return json({ error: "order_id and duration_hours required" }, 400);
+  if ((!orderId && !externalId) || !duration_hours) return json({ error: "order id and duration_hours required" }, 400);
 
-  const { data: order } = await supabase.from("social_boost_orders").select("*").eq("id", orderId).eq("user_id", userId).maybeSingle();
+  const q = supabase.from("social_boost_orders").select("*").eq("user_id", userId).eq("kind", "rental");
+  const { data: rows } = externalId
+    ? await q.eq("external_id", externalId).limit(1)
+    : await q.eq("id", orderId).limit(1);
+  const order = rows?.[0];
   if (!order || order.kind !== "rental") return json({ error: "Order not found" }, 404);
   const meta = order.metadata || {};
   const provider = String(meta.provider ?? "2");

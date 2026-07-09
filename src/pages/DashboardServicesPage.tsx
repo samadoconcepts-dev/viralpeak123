@@ -135,7 +135,7 @@ export default function DashboardServices() {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-8">
+          <div className="grid grid-cols-4 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 mb-8">
             {platformStats.map((p, i) => {
               const meta = getPlatformMeta(p.platform);
               const Icon = meta.icon;
@@ -147,20 +147,20 @@ export default function DashboardServices() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.04 }}
                   onClick={() => setPlatform(p.platform)}
-                  className={`text-left rounded-xl border bg-card p-4 sm:p-5 transition-all duration-300 group hover:-translate-y-1 hover:shadow-elevated min-w-0 ${
+                  className={`text-left rounded-xl border bg-card p-2 sm:p-5 transition-all duration-300 group hover:-translate-y-1 hover:shadow-elevated min-w-0 flex flex-col items-center sm:items-start text-center sm:text-left ${
                     isActive ? "border-primary/50 dash-card-glow" : "border-border hover:border-primary/25"
                   }`}
                 >
-                  <div className={`w-10 h-10 rounded-xl ${meta.bg} flex items-center justify-center mb-3 shadow-sm group-hover:scale-110 transition-transform`}>
-                    <Icon className="w-5 h-5 text-white" />
+                  <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${meta.bg} flex items-center justify-center mb-1.5 sm:mb-3 shadow-sm group-hover:scale-110 transition-transform`}>
+                    <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                   </div>
-                  <h3 className="font-heading font-semibold text-base text-foreground mb-1 group-hover:text-primary transition-colors truncate">
+                  <h3 className="font-heading font-semibold text-[11px] sm:text-base text-foreground mb-1 group-hover:text-primary transition-colors truncate w-full">
                     {meta.label}
                   </h3>
-                  <p className="text-xs text-muted-foreground mb-3 truncate">
+                  <p className="hidden sm:block text-xs text-muted-foreground mb-3 truncate">
                     {p.count} service{p.count === 1 ? "" : "s"} available
                   </p>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="hidden sm:flex flex-wrap gap-1.5">
                     {p.categories.map((c) => (
                       <span
                         key={c}

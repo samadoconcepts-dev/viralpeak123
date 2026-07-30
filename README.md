@@ -1,7 +1,7 @@
 # ViralPeak
 
 <p align="center">
-  <img src="./assets/images/IMG_9043.png" alt="ViralPeak Platform" width="100%">
+  <img src="./IMG_9043.png" alt="ViralPeak Homepage" width="100%">
 </p>
 
 <p align="center">

@@ -1,73 +1,165 @@
-# Welcome to your Lovable project
+# ViralPeak
 
-## Project info
+<p align="center">
+  <img src="./assets/images/viralpeak-banner.png" alt="ViralPeak Platform" width="100%">
+</p>
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+<p align="center">
+  <img src="https://img.shields.io/badge/Status-Production-success?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Laravel-PHP-red?style=for-the-badge&logo=laravel" />
+  <img src="https://img.shields.io/badge/MySQL-Database-blue?style=for-the-badge&logo=mysql" />
+  <img src="https://img.shields.io/badge/License-Private-black?style=for-the-badge" />
+</p>
 
-## How can I edit this code?
+## Overview
 
-There are several ways of editing your application.
+ViralPeak is an enterprise-grade social media growth platform that helps creators, brands, agencies, and businesses scale their online presence through secure, high-performance digital marketing services.
 
-**Use Lovable**
+Designed with performance, automation, and reliability in mind, ViralPeak combines a modern user experience with enterprise-level infrastructure to deliver fast, scalable, and secure social growth solutions.
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+---
 
-Changes made via Lovable will be committed automatically to this repo.
+## Live Platform
 
-**Use your preferred IDE**
+**Website:** https://viralpeak.org
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+---
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+## Key Features
 
-Follow these steps:
+- Enterprise-grade social media growth platform
+- Secure user authentication
+- Fast order processing
+- Real-time order tracking
+- Analytics dashboard
+- Automated service delivery
+- Wallet & payment integration
+- Responsive mobile-first design
+- High-performance architecture
+- Admin management system
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+---
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+## Technologies
 
-# Step 3: Install the necessary dependencies.
-npm i
+### Backend
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
-```
+- Laravel
+- PHP
+- MySQL
+- REST API
 
-**Edit a file directly in GitHub**
+### Frontend
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
-
-**Use GitHub Codespaces**
-
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
+- HTML5
+- CSS3
+- JavaScript
 - Tailwind CSS
 
-## How can I deploy this project?
+### Infrastructure
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+- Git
+- GitHub
+- Cloud Hosting
+- Payment Gateway Integration
 
-## Can I connect a custom domain to my Lovable project?
+---
 
-Yes, you can!
+## Platform Highlights
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+- Trusted by thousands of users
+- Enterprise-focused architecture
+- Secure payment processing
+- High-speed order fulfillment
+- Modern dark UI
+- Optimized for performance and scalability
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+---
+
+## Roadmap
+
+- AI-powered marketing recommendations
+- Creator analytics dashboard
+- Affiliate management
+- API integrations
+- Mobile application
+- Advanced reporting
+- Team workspaces
+
+---
+
+## Project Structure
+
+```
+app/
+bootstrap/
+config/
+database/
+public/
+resources/
+routes/
+storage/
+```
+
+---
+
+## Installation
+
+```bash
+git clone https://github.com/jiggijacks/viralpeak.git
+
+cd viralpeak
+
+composer install
+
+cp .env.example .env
+
+php artisan key:generate
+
+php artisan migrate
+
+php artisan serve
+```
+
+---
+
+## Why I Built ViralPeak
+
+ViralPeak was created to give creators, entrepreneurs, and businesses access to a reliable platform for managing social media growth through a modern, secure, and scalable infrastructure.
+
+The project demonstrates my ability to design and build production-ready SaaS platforms using Laravel and modern web technologies.
+
+---
+
+## About the Developer
+
+**Abner Esien**
+
+Full-Stack Product Engineer focused on building scalable SaaS products, fintech platforms, AI applications, and business software.
+
+Portfolio Projects include:
+
+- Course Cellar
+- ViralPeak
+- Credixa
+- TopCryptoDrop
+- ZedXpress
+- Access ARM Redesign
+- Binance Copilot (Hackathon)
+
+---
+
+## Connect With Me
+
+**GitHub**  
+https://github.com/jiggijacks
+
+**LinkedIn**  
+https://linkedin.com/in/essienakpabio
+
+**Email**  
+1jiggijacks@gmail.com
+
+---
+
+Built and maintained by **Abner Esien (DevJiggy)**.

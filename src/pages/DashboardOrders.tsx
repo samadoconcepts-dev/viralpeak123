@@ -544,6 +544,9 @@ export default function DashboardOrders() {
 
   return (
     <DashboardLayout title="Orders">
+      {/* Social Boost quick access */}
+      <SocialBoostSection compact className="mb-4" />
+
       {/* Smart Order Form */}
       <Card className="dash-card mb-6 border-border/60 shadow-sm overflow-hidden">
         <CardHeader className="p-4 sm:p-6 pb-3 sm:pb-3 border-b border-border/50 bg-muted/20">

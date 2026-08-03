@@ -4,6 +4,7 @@ import { useWallet } from "@/contexts/WalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useSearchParams } from "react-router-dom";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import SocialBoostSection from "@/components/SocialBoostSection";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -544,6 +545,9 @@ export default function DashboardOrders() {
 
   return (
     <DashboardLayout title="Orders">
+      {/* Social Boost quick access */}
+      <SocialBoostSection compact className="mb-4" />
+
       {/* Smart Order Form */}
       <Card className="dash-card mb-6 border-border/60 shadow-sm overflow-hidden">
         <CardHeader className="p-4 sm:p-6 pb-3 sm:pb-3 border-b border-border/50 bg-muted/20">

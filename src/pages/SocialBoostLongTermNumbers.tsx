@@ -100,15 +100,15 @@ export default function SocialBoostLongTermNumbers() {
   }));
 
   return (
-    <DashboardLayout title="Long-Term Numbers">
+    <DashboardLayout title="Virtual Numbers">
       <div className="max-w-5xl mx-auto space-y-4">
         <div className="text-center mb-2">
           <span className="inline-block text-[10px] sm:text-xs font-semibold text-primary uppercase tracking-[0.2em] mb-2">Social Boost</span>
           <h2 className="font-heading text-2xl sm:text-3xl md:text-4xl font-bold text-foreground tracking-tight flex items-center justify-center gap-2">
-            <CalendarClock className="w-6 h-6 text-primary" /> Long-term Rental Numbers
+            <CalendarClock className="w-6 h-6 text-primary" /> Virtual Numbers
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground mt-2 max-w-md mx-auto px-4">
-            Rent a dedicated phone number for hours, days, or months. Paid from your ViralPeak Wallet.
+            Rent a dedicated virtual number for hours, days, or months. Paid from your ViralPeak Wallet.
           </p>
         </div>
 

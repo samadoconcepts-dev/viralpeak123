@@ -15,6 +15,7 @@ import {
   Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle, Radio, Hash, Globe,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import SocialBoostSection from "@/components/SocialBoostSection";
 
 interface Service {
   id: string;
@@ -175,6 +176,9 @@ export default function DashboardServices() {
             })}
           </div>
         )}
+
+        {/* Social Boost features */}
+        <SocialBoostSection className="py-0 mb-8" />
 
         {/* Browse section */}
         <div className="rounded-xl border border-border bg-card/50 p-3 sm:p-5 mb-4">

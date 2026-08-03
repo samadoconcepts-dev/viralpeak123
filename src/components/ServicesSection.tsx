@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle, ArrowRight, Radio, Apple, Hash } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import SocialBoostSection from "@/components/SocialBoostSection";
 
 const services = [
   { icon: Instagram, name: "Instagram", desc: "Followers, Likes, Views & Comments", items: ["Followers", "Likes", "Views", "Comments"], bg: "bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7]" },
@@ -79,6 +80,7 @@ const ServicesSection = () => {
           </Button>
         </div>
       </div>
+      <SocialBoostSection className="pb-0" />
     </section>
   );
 };

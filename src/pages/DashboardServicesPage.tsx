@@ -177,6 +177,9 @@ export default function DashboardServices() {
           </div>
         )}
 
+        {/* Social Boost features */}
+        <SocialBoostSection className="py-0 mb-8" />
+
         {/* Browse section */}
         <div className="rounded-xl border border-border bg-card/50 p-3 sm:p-5 mb-4">
           {/* Horizontal scroll category pills */}

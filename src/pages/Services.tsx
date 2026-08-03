@@ -294,6 +294,8 @@ const Services = () => {
             <p className="text-muted-foreground text-sm">No services match your filters. Try a different search or platform.</p>
           </div>
         )}
+
+        <SocialBoostSection />
       </main>
       <Footer />
     </div>

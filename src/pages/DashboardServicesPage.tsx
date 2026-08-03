@@ -15,6 +15,7 @@ import {
   Instagram, Youtube, Music2, Facebook, Twitter, MessageCircle, Radio, Hash, Globe,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import SocialBoostSection from "@/components/SocialBoostSection";
 
 interface Service {
   id: string;

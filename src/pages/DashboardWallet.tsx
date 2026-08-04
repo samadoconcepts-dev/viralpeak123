@@ -69,6 +69,7 @@ export default function DashboardWallet() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [depositAmount, setDepositAmount] = useState("");
   const [depositing, setDepositing] = useState(false);
+  const [cryptoLoading, setCryptoLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -164,6 +165,34 @@ export default function DashboardWallet() {
     } catch (err: any) {
       setDepositing(false);
       toast({ title: "Payment error", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const handleCryptoDeposit = async () => {
+    const amount = parseFloat(depositAmount);
+    if (!user || isNaN(amount) || amount < 1000) {
+      toast({ title: "Minimum crypto deposit is ₦1,000", variant: "destructive" });
+      return;
+    }
+    setCryptoLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("nowpayments-payment", {
+        body: { action: "create_invoice", amount, origin: window.location.origin },
+      });
+      if (error || data?.error) {
+        throw new Error(data?.error || error?.message || "Could not start crypto payment");
+      }
+      setDialogOpen(false);
+      window.open(data.invoice_url, "_blank", "noopener,noreferrer");
+      toast({
+        title: "Crypto invoice created",
+        description: "Complete the payment in the new tab. Your wallet is credited automatically once confirmed.",
+      });
+      loadTransactions();
+    } catch (err: any) {
+      toast({ title: "Crypto payment error", description: err.message, variant: "destructive" });
+    } finally {
+      setCryptoLoading(false);
     }
   };
 
@@ -263,9 +292,25 @@ export default function DashboardWallet() {
                         <><CreditCard className="w-4 h-4" /> Pay {formatNaira(parseFloat(depositAmount || "0"), 0)} with Paystack</>
                       )}
                     </Button>
+                    <div className="relative py-1">
+                      <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
+                      <span className="relative mx-auto block w-fit bg-background px-2 text-[10px] uppercase tracking-wider text-muted-foreground">or</span>
+                    </div>
+                    <Button
+                      onClick={handleCryptoDeposit}
+                      disabled={cryptoLoading}
+                      variant="outline"
+                      className="w-full gap-2"
+                    >
+                      {cryptoLoading ? (
+                        <><Loader2 className="w-4 h-4 animate-spin" /> Creating invoice...</>
+                      ) : (
+                        <><Bitcoin className="w-4 h-4" /> Pay with Crypto (BTC, USDT, ETH...)</>
+                      )}
+                    </Button>
                     <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
                       <Shield className="w-3 h-3" />
-                      Secured by Paystack · Card, Bank, USSD, Mobile Money
+                      Secured by Paystack and NOWPayments · Card, Bank, USSD, Crypto
                     </div>
                   </div>
                 </DialogContent>

@@ -138,7 +138,7 @@ serve(async (req) => {
       // Allow internal service calls (from wallet-operations) or authenticated users
       if (!isInternalService && !user) return jsonError("Unauthorized", 401);
 
-      const { order_id, service_id, link, quantity } = body;
+      const { order_id, service_id, link, quantity, comments } = body;
       if (!order_id || !service_id || !link || !quantity) {
         return jsonError("Missing required fields");
       }
@@ -181,11 +181,16 @@ serve(async (req) => {
         const provider = mapping.provider;
         const apiKey = decryptKey(provider.api_key_encrypted);
 
-        const result = await callProviderAPI(provider.api_url, apiKey, "add", {
+        const addParams: Record<string, string | number> = {
           service: mapping.external_service_id,
           link,
           quantity,
-        });
+        };
+        if (typeof comments === "string" && comments.trim()) {
+          addParams.comments = comments;
+        }
+
+        const result = await callProviderAPI(provider.api_url, apiKey, "add", addParams);
 
         await supabase.from("api_logs").insert({
           provider_id: provider.id,
@@ -193,7 +198,7 @@ serve(async (req) => {
           action: "order.add",
           request_method: "POST",
           request_url: provider.api_url,
-          request_body: { service: mapping.external_service_id, link, quantity },
+          request_body: addParams,
           response_status: result.status,
           response_body: result.data,
           error: result.error,

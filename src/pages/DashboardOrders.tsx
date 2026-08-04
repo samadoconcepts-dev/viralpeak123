@@ -165,6 +165,7 @@ export default function DashboardOrders() {
     try { return localStorage.getItem("vp_country_filter") || "all"; } catch { return "all"; }
   });
   const [serviceSearch, setServiceSearch] = useState("");
+  const [comments, setComments] = useState("");
   // Smart grouping is the default and only sort mode now
   const sortMode = "smart";
 
@@ -205,6 +206,11 @@ export default function DashboardOrders() {
   const selectedService = services.find((s) => s.id === selectedServiceId);
   const cost = selectedService ? selectedService.price * (quantity / 1000) : 0;
   const insufficientBalance = balance < cost;
+
+  // Services that need user-supplied text (custom comments, custom mentions, etc.)
+  const needsComments = !!selectedService &&
+    /custom\s*comment|comment.*custom|\[custom\]|custom\s*(text|mentions?)/i.test(selectedService.name);
+  const commentLines = comments.split(/\n/).map((l) => l.trim()).filter(Boolean);
 
   // Clamp quantity to service limits when service changes
   useEffect(() => {
@@ -320,6 +326,29 @@ export default function DashboardOrders() {
         : null
     : null;
 
+  // Keep quantity in sync with the number of comments typed
+  useEffect(() => {
+    if (!needsComments) return;
+    const n = commentLines.length;
+    if (n > 0 && n !== quantity) {
+      setQuantity(n);
+      setQuantityInput(String(n));
+    }
+  }, [comments, needsComments]);
+
+  // Reset the comment box when switching services
+  useEffect(() => { setComments(""); }, [selectedServiceId]);
+
+  const commentsError = needsComments
+    ? commentLines.length === 0
+      ? "Enter at least one comment (one per line)"
+      : selectedService && commentLines.length < selectedService.min_order
+        ? `Enter at least ${selectedService.min_order} comments`
+        : selectedService && commentLines.length > selectedService.max_order
+          ? `Maximum ${selectedService.max_order} comments`
+          : null
+    : null;
+
   const placeOrder = () => {
     // Pre-validate before showing the policy modal
     if (!user || !link.trim()) {
@@ -332,6 +361,10 @@ export default function DashboardOrders() {
     }
     if (quantityError) {
       toast({ title: "Invalid quantity", description: quantityError, variant: "destructive" });
+      return;
+    }
+    if (commentsError) {
+      toast({ title: "Comments required", description: commentsError, variant: "destructive" });
       return;
     }
     if (insufficientBalance) {
@@ -366,11 +399,23 @@ export default function DashboardOrders() {
           platform: selectedService.platform || platform,
           link,
           quantity,
+          comments: needsComments ? commentLines.join("\n") : undefined,
           cost, // sent for reference but backend recalculates
         },
       });
 
-      if (fnError) throw fnError;
+      if (fnError) {
+        // Surface the real backend message instead of "non-2xx status code"
+        let detail = fnError.message;
+        try {
+          const ctx: any = (fnError as any).context;
+          if (ctx && typeof ctx.json === "function") {
+            const parsed = await ctx.json();
+            if (parsed?.error) detail = parsed.error;
+          }
+        } catch { /* keep default message */ }
+        throw new Error(detail);
+      }
       if (data?.error) {
         // If insufficient balance returned with details, show deposit option
         if (data?.shortfall) {
@@ -858,6 +903,32 @@ export default function DashboardOrders() {
                 <p className="text-xs text-destructive mt-1.5 flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3" /> {quantityError}
                 </p>
+              )}
+
+              {needsComments && (
+                <div className="mt-4">
+                  <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                    <label className="text-sm font-semibold text-foreground">Your comments (1 per line)</label>
+                    <span className="text-xs text-muted-foreground">
+                      {commentLines.length} comment{commentLines.length === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  <textarea
+                    value={comments}
+                    onChange={(e) => setComments(e.target.value)}
+                    rows={6}
+                    placeholder={"Nice post 🔥\nLove this content\nKeep it up!"}
+                    className={`w-full rounded-xl border bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/40 resize-y min-h-[120px] ${commentsError ? "border-destructive" : "border-border"}`}
+                  />
+                  <p className="text-[11px] text-muted-foreground mt-1.5">
+                    This service delivers your exact comments. The quantity updates automatically to match the number of lines.
+                  </p>
+                  {commentsError && (
+                    <p className="text-xs text-destructive mt-1.5 flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3" /> {commentsError}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
             {/* Step 4 */}

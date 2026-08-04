@@ -46,6 +46,7 @@ import AdminServiceMappings from "./pages/admin/AdminServiceMappings";
 import AdminApiDashboard from "./pages/admin/AdminApiDashboard";
 import AdminMarkup from "./pages/admin/AdminMarkup";
 import AdminAudit from "./pages/admin/AdminAudit";
+import WhatsAppChat from "@/components/WhatsAppChat";
 
 const queryClient = new QueryClient();
 
@@ -99,6 +100,7 @@ const App = () => (
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </NotificationsProvider>
+            <WhatsAppChat />
           </WalletProvider>
         </AuthProvider>
       </BrowserRouter>

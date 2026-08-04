@@ -4,7 +4,9 @@ import { useWallet } from "@/contexts/WalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Wallet, ArrowDownLeft, ArrowUpRight, CreditCard, Bitcoin, Clock, CheckCircle2, XCircle, Shield, Loader2, Banknote } from "lucide-react";
+import { Wallet, ArrowDownLeft, ArrowUpRight, CreditCard, Bitcoin, Clock, CheckCircle2, XCircle, Shield, Loader2, Banknote, Copy, ArrowLeft } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +21,40 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+
+type CoinOption = { code: string; coin: string; network: string };
+
+// Popular NOWPayments pay currencies (code = coin + network ticker)
+const COIN_OPTIONS: CoinOption[] = [
+  { code: "usdttrc20", coin: "USDT", network: "Tron (TRC20)" },
+  { code: "usdterc20", coin: "USDT", network: "Ethereum (ERC20)" },
+  { code: "usdtbsc", coin: "USDT", network: "BNB Smart Chain (BEP20)" },
+  { code: "usdtsol", coin: "USDT", network: "Solana" },
+  { code: "usdcbsc", coin: "USDC", network: "BNB Smart Chain (BEP20)" },
+  { code: "usdc", coin: "USDC", network: "Ethereum (ERC20)" },
+  { code: "usdcsol", coin: "USDC", network: "Solana" },
+  { code: "btc", coin: "BTC", network: "Bitcoin" },
+  { code: "eth", coin: "ETH", network: "Ethereum" },
+  { code: "ethbase", coin: "ETH", network: "Base" },
+  { code: "bnbbsc", coin: "BNB", network: "BNB Smart Chain (BEP20)" },
+  { code: "trx", coin: "TRX", network: "Tron" },
+  { code: "sol", coin: "SOL", network: "Solana" },
+  { code: "ltc", coin: "LTC", network: "Litecoin" },
+  { code: "doge", coin: "DOGE", network: "Dogecoin" },
+  { code: "ton", coin: "TON", network: "TON" },
+];
+
+interface CryptoPayment {
+  payment_id: string;
+  order_id: string;
+  pay_address: string;
+  pay_amount: number;
+  pay_currency: string;
+  network: string | null;
+  payin_extra_id: string | null;
+  amount_usd: number;
+  amount_ngn: number;
+}
 
 const PAYSTACK_PUBLIC_KEY = "pk_live_be66bbbba214c5f9b22d736a84b2ec5c7c6cab98";
 
@@ -70,6 +106,11 @@ export default function DashboardWallet() {
   const [depositAmount, setDepositAmount] = useState("");
   const [depositing, setDepositing] = useState(false);
   const [cryptoLoading, setCryptoLoading] = useState(false);
+  const [cryptoMode, setCryptoMode] = useState(false);
+  const [payCurrency, setPayCurrency] = useState("usdttrc20");
+  const [availableCoins, setAvailableCoins] = useState<string[] | null>(null);
+  const [cryptoPayment, setCryptoPayment] = useState<CryptoPayment | null>(null);
+  const [cryptoStatus, setCryptoStatus] = useState("waiting");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -168,6 +209,19 @@ export default function DashboardWallet() {
     }
   };
 
+  // Load merchant-enabled coins once the crypto tab is opened
+  useEffect(() => {
+    if (!cryptoMode || availableCoins !== null) return;
+    supabase.functions
+      .invoke("nowpayments-payment", { body: { action: "currencies" } })
+      .then(({ data }) => setAvailableCoins(Array.isArray(data?.currencies) ? data.currencies : []))
+      .catch(() => setAvailableCoins([]));
+  }, [cryptoMode, availableCoins]);
+
+  const coinChoices = (availableCoins && availableCoins.length
+    ? COIN_OPTIONS.filter((c) => availableCoins.includes(c.code))
+    : COIN_OPTIONS);
+
   const handleCryptoDeposit = async () => {
     const amount = parseFloat(depositAmount);
     if (!user || isNaN(amount) || amount < 1000) {
@@ -177,23 +231,52 @@ export default function DashboardWallet() {
     setCryptoLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("nowpayments-payment", {
-        body: { action: "create_invoice", amount, origin: window.location.origin },
+        body: { action: "create_payment", amount, pay_currency: payCurrency },
       });
       if (error || data?.error) {
         throw new Error(data?.error || error?.message || "Could not start crypto payment");
       }
-      setDialogOpen(false);
-      window.open(data.invoice_url, "_blank", "noopener,noreferrer");
-      toast({
-        title: "Crypto invoice created",
-        description: "Complete the payment in the new tab. Your wallet is credited automatically once confirmed.",
-      });
+      setCryptoPayment(data as CryptoPayment);
+      setCryptoStatus("waiting");
       loadTransactions();
     } catch (err: any) {
       toast({ title: "Crypto payment error", description: err.message, variant: "destructive" });
     } finally {
       setCryptoLoading(false);
     }
+  };
+
+  // Poll payment status while an address is displayed
+  useEffect(() => {
+    if (!cryptoPayment) return;
+    let stop = false;
+    const tick = async () => {
+      const { data } = await supabase.functions.invoke("nowpayments-payment", {
+        body: { action: "payment_status", payment_id: cryptoPayment.payment_id },
+      });
+      if (stop || !data?.payment_status) return;
+      setCryptoStatus(data.payment_status);
+      if (data.payment_status === "finished" || data.payment_status === "confirmed") {
+        toast({ title: "Crypto payment received 🎉", description: `${formatNaira(cryptoPayment.amount_ngn)} credited to your wallet.` });
+        refreshWallet();
+        loadTransactions();
+        stop = true;
+      }
+    };
+    const id = setInterval(tick, 15000);
+    tick();
+    return () => { stop = true; clearInterval(id); };
+  }, [cryptoPayment, toast, refreshWallet, loadTransactions]);
+
+  const copyText = (value: string, label: string) => {
+    navigator.clipboard.writeText(value);
+    toast({ title: `${label} copied` });
+  };
+
+  const resetCrypto = () => {
+    setCryptoPayment(null);
+    setCryptoMode(false);
+    setCryptoStatus("waiting");
   };
 
   const handleWithdraw = async () => {

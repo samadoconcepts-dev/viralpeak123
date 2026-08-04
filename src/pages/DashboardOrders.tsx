@@ -326,6 +326,29 @@ export default function DashboardOrders() {
         : null
     : null;
 
+  // Keep quantity in sync with the number of comments typed
+  useEffect(() => {
+    if (!needsComments) return;
+    const n = commentLines.length;
+    if (n > 0 && n !== quantity) {
+      setQuantity(n);
+      setQuantityInput(String(n));
+    }
+  }, [comments, needsComments]);
+
+  // Reset the comment box when switching services
+  useEffect(() => { setComments(""); }, [selectedServiceId]);
+
+  const commentsError = needsComments
+    ? commentLines.length === 0
+      ? "Enter at least one comment (one per line)"
+      : selectedService && commentLines.length < selectedService.min_order
+        ? `Enter at least ${selectedService.min_order} comments`
+        : selectedService && commentLines.length > selectedService.max_order
+          ? `Maximum ${selectedService.max_order} comments`
+          : null
+    : null;
+
   const placeOrder = () => {
     // Pre-validate before showing the policy modal
     if (!user || !link.trim()) {
@@ -338,6 +361,10 @@ export default function DashboardOrders() {
     }
     if (quantityError) {
       toast({ title: "Invalid quantity", description: quantityError, variant: "destructive" });
+      return;
+    }
+    if (commentsError) {
+      toast({ title: "Comments required", description: commentsError, variant: "destructive" });
       return;
     }
     if (insufficientBalance) {
@@ -372,6 +399,7 @@ export default function DashboardOrders() {
           platform: selectedService.platform || platform,
           link,
           quantity,
+          comments: needsComments ? commentLines.join("\n") : undefined,
           cost, // sent for reference but backend recalculates
         },
       });

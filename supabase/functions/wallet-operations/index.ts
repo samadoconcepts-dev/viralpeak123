@@ -171,6 +171,7 @@ async function refundFailedOrder(
 
 async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl: string, serviceKey: string) {
   const { service, service_id, platform, link, quantity } = body;
+  const commentsRaw = typeof body.comments === "string" ? body.comments : "";
   // We intentionally IGNORE the client-sent `cost` — we recalculate server-side
 
   if (!service || typeof service !== "string" || service.length > 200) {
@@ -209,6 +210,28 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
   }
   if (qty > svc.max_order) {
     return jsonResponse({ error: `Maximum order quantity is ${svc.max_order}` }, 400);
+  }
+
+  // --- CUSTOM COMMENTS / CUSTOM TEXT SERVICES ---
+  const needsComments = /custom\s*comment|comment.*custom|\[custom\]|custom\s*(text|mentions?)/i.test(svc.name);
+  let commentLines: string[] = [];
+  if (needsComments) {
+    commentLines = commentsRaw
+      .split(/\r?\n/)
+      .map((l: string) => l.trim())
+      .filter((l: string) => l.length > 0);
+
+    if (commentLines.length === 0) {
+      return jsonResponse({ error: "This service requires your comments. Add one comment per line." }, 400);
+    }
+    if (commentLines.length !== qty) {
+      return jsonResponse({
+        error: `Quantity must match the number of comments. You entered ${commentLines.length} comment(s) and a quantity of ${qty}.`,
+      }, 400);
+    }
+    if (commentsRaw.length > 20000) {
+      return jsonResponse({ error: "Comments are too long (20,000 character limit)." }, 400);
+    }
   }
 
   // Recalculate cost server-side (price is per 1K units)
@@ -316,6 +339,7 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
         service_id: verifiedServiceId,
         link,
         quantity: qty,
+        comments: commentLines.length ? commentLines.join("\n") : undefined,
       }),
     });
     const routeData = await routeResp.json();

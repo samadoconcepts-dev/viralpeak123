@@ -69,6 +69,7 @@ export default function DashboardWallet() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [depositAmount, setDepositAmount] = useState("");
   const [depositing, setDepositing] = useState(false);
+  const [cryptoLoading, setCryptoLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");

@@ -93,10 +93,131 @@ Deno.serve(async (req) => {
 
     const action = String(body.action || "create_invoice");
 
+    async function getRate(): Promise<number> {
+      const { data: rateRow } = await supabase
+        .from("site_settings").select("value").eq("key", "exchange_rate").maybeSingle();
+      return Number(rateRow?.value?.usd_to_ngn) || 1600;
+    }
+
     if (action === "currencies") {
-      const resp = await fetch(`${NP_API}/currencies`, { headers: { "x-api-key": apiKey } });
+      const resp = await fetch(`${NP_API}/merchant/coins`, { headers: { "x-api-key": apiKey } });
       const data = await resp.json();
-      return json({ currencies: data?.currencies || [] });
+      let list: string[] = data?.selectedCurrencies || [];
+      if (!list.length) {
+        const all = await fetch(`${NP_API}/currencies`, { headers: { "x-api-key": apiKey } });
+        const allData = await all.json();
+        list = allData?.currencies || [];
+      }
+      return json({ currencies: list.map((c: string) => c.toLowerCase()) });
+    }
+
+    if (action === "estimate") {
+      const amountNgn = Number(body.amount);
+      const payCurrency = String(body.pay_currency || "").toLowerCase();
+      if (!amountNgn || !payCurrency) return json({ error: "amount and pay_currency required" }, 400);
+      const rate = await getRate();
+      const amountUsd = Math.max(1, Math.round((amountNgn / rate) * 100) / 100);
+
+      const [estResp, minResp] = await Promise.all([
+        fetch(`${NP_API}/estimate?amount=${amountUsd}&currency_from=usd&currency_to=${payCurrency}`, {
+          headers: { "x-api-key": apiKey },
+        }),
+        fetch(`${NP_API}/min-amount?currency_from=${payCurrency}&currency_to=${payCurrency}&fiat_equivalent=usd`, {
+          headers: { "x-api-key": apiKey },
+        }),
+      ]);
+      const est = await estResp.json();
+      const min = await minResp.json();
+      return json({
+        amount_usd: amountUsd,
+        estimated_amount: est?.estimated_amount ?? null,
+        min_amount: min?.min_amount ?? null,
+        min_amount_fiat: min?.fiat_equivalent ?? null,
+      });
+    }
+
+    if (action === "create_payment") {
+      const amountNgn = Number(body.amount);
+      const payCurrency = String(body.pay_currency || "").toLowerCase();
+      if (!amountNgn || isNaN(amountNgn) || amountNgn < 1000) {
+        return json({ error: "Minimum crypto deposit is ₦1,000" }, 400);
+      }
+      if (amountNgn > 20000000) return json({ error: "Amount too large" }, 400);
+      if (!payCurrency) return json({ error: "Select a coin and network" }, 400);
+
+      const rate = await getRate();
+      const amountUsd = Math.max(1, Math.round((amountNgn / rate) * 100) / 100);
+      const orderId = `NP-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+
+      const resp = await fetch(`${NP_API}/payment`, {
+        method: "POST",
+        headers: { "x-api-key": apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          price_amount: amountUsd,
+          price_currency: "usd",
+          pay_currency: payCurrency,
+          order_id: orderId,
+          order_description: `ViralPeak wallet deposit (₦${amountNgn.toLocaleString()})`,
+          ipn_callback_url: `${supabaseUrl}/functions/v1/nowpayments-payment`,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data?.pay_address) {
+        console.error("NOWPayments payment error:", data);
+        return json({ error: data?.message || "Could not create crypto payment" }, 400);
+      }
+
+      const { error: txErr } = await supabase.from("transactions").insert({
+        user_id: user.id,
+        type: "deposit",
+        amount: amountNgn,
+        method: "crypto",
+        status: "pending",
+        description: `Crypto deposit via NOWPayments ($${amountUsd} in ${payCurrency.toUpperCase()})`,
+        reference: orderId,
+      });
+      if (txErr) {
+        console.error("Pending crypto tx error:", txErr);
+        return json({ error: "Could not record deposit" }, 500);
+      }
+
+      return json({
+        payment_id: String(data.payment_id),
+        order_id: orderId,
+        pay_address: data.pay_address,
+        pay_amount: data.pay_amount,
+        pay_currency: String(data.pay_currency || payCurrency).toUpperCase(),
+        network: data.network || null,
+        payin_extra_id: data.payin_extra_id || null,
+        amount_usd: amountUsd,
+        amount_ngn: amountNgn,
+        expiration: data.expiration_estimate_date || null,
+      });
+    }
+
+    if (action === "payment_status") {
+      const paymentId = String(body.payment_id || "").trim();
+      if (!paymentId) return json({ error: "payment_id required" }, 400);
+      const resp = await fetch(`${NP_API}/payment/${encodeURIComponent(paymentId)}`, {
+        headers: { "x-api-key": apiKey },
+      });
+      const data = await resp.json();
+      if (!resp.ok) return json({ error: data?.message || "Could not fetch status" }, 400);
+
+      const status = String(data.payment_status || "");
+      const orderId = String(data.order_id || "");
+      if (orderId && (status === "finished" || status === "confirmed")) {
+        const { data: tx } = await supabase
+          .from("transactions").select("id, status, user_id").eq("reference", orderId).maybeSingle();
+        if (tx && tx.user_id === user.id && tx.status !== "completed") {
+          await supabase.from("transactions").update({ status: "completed" }).eq("id", tx.id);
+        }
+      }
+      return json({
+        payment_status: status,
+        actually_paid: data.actually_paid ?? 0,
+        pay_amount: data.pay_amount ?? null,
+      });
     }
 
     if (action === "create_invoice") {

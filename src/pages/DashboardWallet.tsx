@@ -4,7 +4,9 @@ import { useWallet } from "@/contexts/WalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Wallet, ArrowDownLeft, ArrowUpRight, CreditCard, Bitcoin, Clock, CheckCircle2, XCircle, Shield, Loader2, Banknote } from "lucide-react";
+import { Wallet, ArrowDownLeft, ArrowUpRight, CreditCard, Bitcoin, Clock, CheckCircle2, XCircle, Shield, Loader2, Banknote, Copy, ArrowLeft } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +21,40 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+
+type CoinOption = { code: string; coin: string; network: string };
+
+// Popular NOWPayments pay currencies (code = coin + network ticker)
+const COIN_OPTIONS: CoinOption[] = [
+  { code: "usdttrc20", coin: "USDT", network: "Tron (TRC20)" },
+  { code: "usdterc20", coin: "USDT", network: "Ethereum (ERC20)" },
+  { code: "usdtbsc", coin: "USDT", network: "BNB Smart Chain (BEP20)" },
+  { code: "usdtsol", coin: "USDT", network: "Solana" },
+  { code: "usdcbsc", coin: "USDC", network: "BNB Smart Chain (BEP20)" },
+  { code: "usdc", coin: "USDC", network: "Ethereum (ERC20)" },
+  { code: "usdcsol", coin: "USDC", network: "Solana" },
+  { code: "btc", coin: "BTC", network: "Bitcoin" },
+  { code: "eth", coin: "ETH", network: "Ethereum" },
+  { code: "ethbase", coin: "ETH", network: "Base" },
+  { code: "bnbbsc", coin: "BNB", network: "BNB Smart Chain (BEP20)" },
+  { code: "trx", coin: "TRX", network: "Tron" },
+  { code: "sol", coin: "SOL", network: "Solana" },
+  { code: "ltc", coin: "LTC", network: "Litecoin" },
+  { code: "doge", coin: "DOGE", network: "Dogecoin" },
+  { code: "ton", coin: "TON", network: "TON" },
+];
+
+interface CryptoPayment {
+  payment_id: string;
+  order_id: string;
+  pay_address: string;
+  pay_amount: number;
+  pay_currency: string;
+  network: string | null;
+  payin_extra_id: string | null;
+  amount_usd: number;
+  amount_ngn: number;
+}
 
 const PAYSTACK_PUBLIC_KEY = "pk_live_be66bbbba214c5f9b22d736a84b2ec5c7c6cab98";
 
@@ -70,6 +106,11 @@ export default function DashboardWallet() {
   const [depositAmount, setDepositAmount] = useState("");
   const [depositing, setDepositing] = useState(false);
   const [cryptoLoading, setCryptoLoading] = useState(false);
+  const [cryptoMode, setCryptoMode] = useState(false);
+  const [payCurrency, setPayCurrency] = useState("usdttrc20");
+  const [availableCoins, setAvailableCoins] = useState<string[] | null>(null);
+  const [cryptoPayment, setCryptoPayment] = useState<CryptoPayment | null>(null);
+  const [cryptoStatus, setCryptoStatus] = useState("waiting");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -168,6 +209,19 @@ export default function DashboardWallet() {
     }
   };
 
+  // Load merchant-enabled coins once the crypto tab is opened
+  useEffect(() => {
+    if (!cryptoMode || availableCoins !== null) return;
+    supabase.functions
+      .invoke("nowpayments-payment", { body: { action: "currencies" } })
+      .then(({ data }) => setAvailableCoins(Array.isArray(data?.currencies) ? data.currencies : []))
+      .catch(() => setAvailableCoins([]));
+  }, [cryptoMode, availableCoins]);
+
+  const coinChoices = (availableCoins && availableCoins.length
+    ? COIN_OPTIONS.filter((c) => availableCoins.includes(c.code))
+    : COIN_OPTIONS);
+
   const handleCryptoDeposit = async () => {
     const amount = parseFloat(depositAmount);
     if (!user || isNaN(amount) || amount < 1000) {
@@ -177,23 +231,52 @@ export default function DashboardWallet() {
     setCryptoLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("nowpayments-payment", {
-        body: { action: "create_invoice", amount, origin: window.location.origin },
+        body: { action: "create_payment", amount, pay_currency: payCurrency },
       });
       if (error || data?.error) {
         throw new Error(data?.error || error?.message || "Could not start crypto payment");
       }
-      setDialogOpen(false);
-      window.open(data.invoice_url, "_blank", "noopener,noreferrer");
-      toast({
-        title: "Crypto invoice created",
-        description: "Complete the payment in the new tab. Your wallet is credited automatically once confirmed.",
-      });
+      setCryptoPayment(data as CryptoPayment);
+      setCryptoStatus("waiting");
       loadTransactions();
     } catch (err: any) {
       toast({ title: "Crypto payment error", description: err.message, variant: "destructive" });
     } finally {
       setCryptoLoading(false);
     }
+  };
+
+  // Poll payment status while an address is displayed
+  useEffect(() => {
+    if (!cryptoPayment) return;
+    let stop = false;
+    const tick = async () => {
+      const { data } = await supabase.functions.invoke("nowpayments-payment", {
+        body: { action: "payment_status", payment_id: cryptoPayment.payment_id },
+      });
+      if (stop || !data?.payment_status) return;
+      setCryptoStatus(data.payment_status);
+      if (data.payment_status === "finished" || data.payment_status === "confirmed") {
+        toast({ title: "Crypto payment received 🎉", description: `${formatNaira(cryptoPayment.amount_ngn)} credited to your wallet.` });
+        refreshWallet();
+        loadTransactions();
+        stop = true;
+      }
+    };
+    const id = setInterval(tick, 15000);
+    tick();
+    return () => { stop = true; clearInterval(id); };
+  }, [cryptoPayment, toast, refreshWallet, loadTransactions]);
+
+  const copyText = (value: string, label: string) => {
+    navigator.clipboard.writeText(value);
+    toast({ title: `${label} copied` });
+  };
+
+  const resetCrypto = () => {
+    setCryptoPayment(null);
+    setCryptoMode(false);
+    setCryptoStatus("waiting");
   };
 
   const handleWithdraw = async () => {
@@ -248,71 +331,171 @@ export default function DashboardWallet() {
             <p className="text-xs text-muted-foreground mb-1">Available Balance</p>
             <p className="text-3xl font-heading font-bold text-foreground">{formatNaira(balance)}</p>
             <div className="flex gap-2 mt-4">
-              <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+              <Dialog open={dialogOpen} onOpenChange={(o) => { setDialogOpen(o); if (!o) resetCrypto(); }}>
                 <DialogTrigger asChild>
                   <Button size="sm" className="gap-1.5"><ArrowDownLeft className="w-3.5 h-3.5" /> Deposit</Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
                   <DialogHeader>
-                    <DialogTitle className="font-heading">Deposit Funds</DialogTitle>
+                    <DialogTitle className="font-heading">
+                      {cryptoPayment ? "Send Crypto Payment" : cryptoMode ? "Deposit with Crypto" : "Deposit Funds"}
+                    </DialogTitle>
                   </DialogHeader>
-                  <div className="space-y-4 mt-2">
-                    <div>
-                      <label className="text-xs text-muted-foreground mb-1.5 block">Amount (NGN)</label>
-                      <Input
-                        type="number"
-                        placeholder="1000"
-                        value={depositAmount}
-                        onChange={(e) => setDepositAmount(e.target.value)}
-                        min={100}
-                        step={1}
-                      />
-                    </div>
-                    <div className="flex gap-2">
-                      {[500, 1000, 2000, 5000].map((preset) => (
-                        <Button
-                          key={preset}
-                          size="sm"
-                          variant="outline"
-                          className="flex-1 text-xs"
-                          onClick={() => setDepositAmount(String(preset))}
-                        >
-                          {formatNaira(preset, 0)}
-                        </Button>
-                      ))}
-                    </div>
-                    <Button
-                      onClick={handlePaystackDeposit}
-                      disabled={depositing || !paystackLoaded}
-                      className="w-full gap-2"
-                    >
-                      {depositing ? (
-                        <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
-                      ) : (
-                        <><CreditCard className="w-4 h-4" /> Pay {formatNaira(parseFloat(depositAmount || "0"), 0)} with Paystack</>
+
+                  {cryptoPayment ? (
+                    <div className="space-y-4 mt-2">
+                      <div className="rounded-lg border border-border bg-muted/30 p-3 text-center">
+                        <p className="text-[11px] text-muted-foreground">Send exactly</p>
+                        <div className="flex items-center justify-center gap-2 mt-1">
+                          <p className="text-2xl font-heading font-bold text-primary break-all">
+                            {cryptoPayment.pay_amount} {cryptoPayment.pay_currency}
+                          </p>
+                          <Button size="icon" variant="ghost" className="h-7 w-7"
+                            onClick={() => copyText(String(cryptoPayment.pay_amount), "Amount")}>
+                            <Copy className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                          ≈ ${cryptoPayment.amount_usd} · {formatNaira(cryptoPayment.amount_ngn)}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Network: <span className="text-foreground font-medium">
+                            {COIN_OPTIONS.find((c) => c.code === payCurrency)?.network || cryptoPayment.network || cryptoPayment.pay_currency}
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="flex justify-center">
+                        <div className="rounded-lg bg-white p-3">
+                          <QRCodeSVG value={cryptoPayment.pay_address} size={148} />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-xs text-muted-foreground mb-1.5 block">Wallet address</label>
+                        <div className="flex items-center gap-2 rounded-md border border-border bg-muted/30 p-2">
+                          <code className="text-[11px] break-all flex-1 text-foreground">{cryptoPayment.pay_address}</code>
+                          <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0"
+                            onClick={() => copyText(cryptoPayment.pay_address, "Address")}>
+                            <Copy className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      {cryptoPayment.payin_extra_id && (
+                        <div>
+                          <label className="text-xs text-muted-foreground mb-1.5 block">Memo / Tag (required)</label>
+                          <div className="flex items-center gap-2 rounded-md border border-warning/40 bg-warning/10 p-2">
+                            <code className="text-[11px] break-all flex-1">{cryptoPayment.payin_extra_id}</code>
+                            <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0"
+                              onClick={() => copyText(cryptoPayment.payin_extra_id!, "Memo")}>
+                              <Copy className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                        </div>
                       )}
-                    </Button>
-                    <div className="relative py-1">
-                      <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
-                      <span className="relative mx-auto block w-fit bg-background px-2 text-[10px] uppercase tracking-wider text-muted-foreground">or</span>
+
+                      <div className="flex items-center justify-center gap-2 text-xs">
+                        {cryptoStatus === "finished" || cryptoStatus === "confirmed" ? (
+                          <><CheckCircle2 className="w-4 h-4 text-success" /> Payment confirmed, wallet credited</>
+                        ) : (
+                          <><Loader2 className="w-3.5 h-3.5 animate-spin text-warning" />
+                            <span className="text-muted-foreground">Waiting for payment ({cryptoStatus})</span></>
+                        )}
+                      </div>
+
+                      <p className="text-[10px] text-muted-foreground text-center">
+                        Send only {cryptoPayment.pay_currency} on the network shown above. Sending another coin or network will lose the funds. Your wallet is credited automatically after network confirmation.
+                      </p>
+
+                      <Button variant="outline" className="w-full gap-2" onClick={resetCrypto}>
+                        <ArrowLeft className="w-4 h-4" /> Make another deposit
+                      </Button>
                     </div>
-                    <Button
-                      onClick={handleCryptoDeposit}
-                      disabled={cryptoLoading}
-                      variant="outline"
-                      className="w-full gap-2"
-                    >
-                      {cryptoLoading ? (
-                        <><Loader2 className="w-4 h-4 animate-spin" /> Creating invoice...</>
+                  ) : (
+                    <div className="space-y-4 mt-2">
+                      <div>
+                        <label className="text-xs text-muted-foreground mb-1.5 block">Amount (NGN)</label>
+                        <Input
+                          type="number"
+                          placeholder="1000"
+                          value={depositAmount}
+                          onChange={(e) => setDepositAmount(e.target.value)}
+                          min={100}
+                          step={1}
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        {[500, 1000, 2000, 5000].map((preset) => (
+                          <Button
+                            key={preset}
+                            size="sm"
+                            variant="outline"
+                            className="flex-1 text-xs"
+                            onClick={() => setDepositAmount(String(preset))}
+                          >
+                            {formatNaira(preset, 0)}
+                          </Button>
+                        ))}
+                      </div>
+
+                      {cryptoMode ? (
+                        <>
+                          <div>
+                            <label className="text-xs text-muted-foreground mb-1.5 block">Coin and network</label>
+                            <Select value={payCurrency} onValueChange={setPayCurrency}>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select coin" />
+                              </SelectTrigger>
+                              <SelectContent className="max-h-[50vh]">
+                                {coinChoices.map((c) => (
+                                  <SelectItem key={c.code} value={c.code}>
+                                    {c.coin} · {c.network}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <Button onClick={handleCryptoDeposit} disabled={cryptoLoading} className="w-full gap-2">
+                            {cryptoLoading ? (
+                              <><Loader2 className="w-4 h-4 animate-spin" /> Generating address...</>
+                            ) : (
+                              <><Bitcoin className="w-4 h-4" /> Get payment address</>
+                            )}
+                          </Button>
+                          <Button variant="ghost" className="w-full gap-2 text-xs" onClick={() => setCryptoMode(false)}>
+                            <ArrowLeft className="w-3.5 h-3.5" /> Back to card payment
+                          </Button>
+                        </>
                       ) : (
-                        <><Bitcoin className="w-4 h-4" /> Pay with Crypto (BTC, USDT, ETH...)</>
+                        <>
+                          <Button
+                            onClick={handlePaystackDeposit}
+                            disabled={depositing || !paystackLoaded}
+                            className="w-full gap-2"
+                          >
+                            {depositing ? (
+                              <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
+                            ) : (
+                              <><CreditCard className="w-4 h-4" /> Pay {formatNaira(parseFloat(depositAmount || "0"), 0)} with Paystack</>
+                            )}
+                          </Button>
+                          <div className="relative py-1">
+                            <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
+                            <span className="relative mx-auto block w-fit bg-background px-2 text-[10px] uppercase tracking-wider text-muted-foreground">or</span>
+                          </div>
+                          <Button onClick={() => setCryptoMode(true)} variant="outline" className="w-full gap-2">
+                            <Bitcoin className="w-4 h-4" /> Pay with Crypto (BTC, USDT, ETH...)
+                          </Button>
+                        </>
                       )}
-                    </Button>
-                    <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
-                      <Shield className="w-3 h-3" />
-                      Secured by Paystack and NOWPayments · Card, Bank, USSD, Crypto
+
+                      <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
+                        <Shield className="w-3 h-3" />
+                        Secured by Paystack and NOWPayments · Card, Bank, USSD, Crypto
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </DialogContent>
               </Dialog>
 

@@ -168,6 +168,34 @@ export default function DashboardWallet() {
     }
   };
 
+  const handleCryptoDeposit = async () => {
+    const amount = parseFloat(depositAmount);
+    if (!user || isNaN(amount) || amount < 1000) {
+      toast({ title: "Minimum crypto deposit is ₦1,000", variant: "destructive" });
+      return;
+    }
+    setCryptoLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("nowpayments-payment", {
+        body: { action: "create_invoice", amount, origin: window.location.origin },
+      });
+      if (error || data?.error) {
+        throw new Error(data?.error || error?.message || "Could not start crypto payment");
+      }
+      setDialogOpen(false);
+      window.open(data.invoice_url, "_blank", "noopener,noreferrer");
+      toast({
+        title: "Crypto invoice created",
+        description: "Complete the payment in the new tab. Your wallet is credited automatically once confirmed.",
+      });
+      loadTransactions();
+    } catch (err: any) {
+      toast({ title: "Crypto payment error", description: err.message, variant: "destructive" });
+    } finally {
+      setCryptoLoading(false);
+    }
+  };
+
   const handleWithdraw = async () => {
     const amount = parseFloat(withdrawAmount);
     const MIN_WITHDRAW = 16000; // ₦16,000 (~$10)

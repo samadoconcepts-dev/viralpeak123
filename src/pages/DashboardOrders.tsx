@@ -404,7 +404,18 @@ export default function DashboardOrders() {
         },
       });
 
-      if (fnError) throw fnError;
+      if (fnError) {
+        // Surface the real backend message instead of "non-2xx status code"
+        let detail = fnError.message;
+        try {
+          const ctx: any = (fnError as any).context;
+          if (ctx && typeof ctx.json === "function") {
+            const parsed = await ctx.json();
+            if (parsed?.error) detail = parsed.error;
+          }
+        } catch { /* keep default message */ }
+        throw new Error(detail);
+      }
       if (data?.error) {
         // If insufficient balance returned with details, show deposit option
         if (data?.shortfall) {

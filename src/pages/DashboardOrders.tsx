@@ -165,6 +165,7 @@ export default function DashboardOrders() {
     try { return localStorage.getItem("vp_country_filter") || "all"; } catch { return "all"; }
   });
   const [serviceSearch, setServiceSearch] = useState("");
+  const [comments, setComments] = useState("");
   // Smart grouping is the default and only sort mode now
   const sortMode = "smart";
 
@@ -205,6 +206,11 @@ export default function DashboardOrders() {
   const selectedService = services.find((s) => s.id === selectedServiceId);
   const cost = selectedService ? selectedService.price * (quantity / 1000) : 0;
   const insufficientBalance = balance < cost;
+
+  // Services that need user-supplied text (custom comments, custom mentions, etc.)
+  const needsComments = !!selectedService &&
+    /custom\s*comment|comment.*custom|\[custom\]|custom\s*(text|mentions?)/i.test(selectedService.name);
+  const commentLines = comments.split(/\n/).map((l) => l.trim()).filter(Boolean);
 
   // Clamp quantity to service limits when service changes
   useEffect(() => {

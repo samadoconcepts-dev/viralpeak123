@@ -893,6 +893,32 @@ export default function DashboardOrders() {
                   <AlertTriangle className="w-3 h-3" /> {quantityError}
                 </p>
               )}
+
+              {needsComments && (
+                <div className="mt-4">
+                  <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                    <label className="text-sm font-semibold text-foreground">Your comments (1 per line)</label>
+                    <span className="text-xs text-muted-foreground">
+                      {commentLines.length} comment{commentLines.length === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  <textarea
+                    value={comments}
+                    onChange={(e) => setComments(e.target.value)}
+                    rows={6}
+                    placeholder={"Nice post 🔥\nLove this content\nKeep it up!"}
+                    className={`w-full rounded-xl border bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/40 resize-y min-h-[120px] ${commentsError ? "border-destructive" : "border-border"}`}
+                  />
+                  <p className="text-[11px] text-muted-foreground mt-1.5">
+                    This service delivers your exact comments. The quantity updates automatically to match the number of lines.
+                  </p>
+                  {commentsError && (
+                    <p className="text-xs text-destructive mt-1.5 flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3" /> {commentsError}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
             {/* Step 4 */}
             <div className="flex flex-col min-w-0 lg:col-span-2">

@@ -58,6 +58,9 @@ interface CryptoPayment {
 
 const PAYSTACK_PUBLIC_KEY = "pk_live_be66bbbba214c5f9b22d736a84b2ec5c7c6cab98";
 
+// Fallback floor (~$2) used until the live coin minimum loads
+const MIN_CRYPTO_NGN = 3200;
+
 interface Transaction {
   id: string;
   type: string;
@@ -307,8 +310,6 @@ export default function DashboardWallet() {
     navigator.clipboard.writeText(value);
     toast({ title: `${label} copied` });
   };
-
-  const MIN_CRYPTO_NGN = 3200; // ~$2 at the current rate
 
   const resetCrypto = () => {
     setCryptoPayment(null);

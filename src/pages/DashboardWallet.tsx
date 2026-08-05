@@ -58,6 +58,9 @@ interface CryptoPayment {
 
 const PAYSTACK_PUBLIC_KEY = "pk_live_be66bbbba214c5f9b22d736a84b2ec5c7c6cab98";
 
+// Fallback floor (~$2) used until the live coin minimum loads
+const MIN_CRYPTO_NGN = 3200;
+
 interface Transaction {
   id: string;
   type: string;
@@ -111,6 +114,10 @@ export default function DashboardWallet() {
   const [availableCoins, setAvailableCoins] = useState<string[] | null>(null);
   const [cryptoPayment, setCryptoPayment] = useState<CryptoPayment | null>(null);
   const [cryptoStatus, setCryptoStatus] = useState("waiting");
+  const [usdRate, setUsdRate] = useState<number | null>(null);
+  const [coinMinNgn, setCoinMinNgn] = useState<number | null>(null);
+  const [coinMinUsd, setCoinMinUsd] = useState<number | null>(null);
+  const [minLoading, setMinLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -222,10 +229,36 @@ export default function DashboardWallet() {
     ? COIN_OPTIONS.filter((c) => availableCoins.includes(c.code))
     : COIN_OPTIONS);
 
+  // Live USD rate + the real provider minimum for the selected coin
+  useEffect(() => {
+    if (!cryptoMode || cryptoPayment) return;
+    let cancelled = false;
+    setMinLoading(true);
+    supabase.functions
+      .invoke("nowpayments-payment", { body: { action: "estimate", pay_currency: payCurrency } })
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        if (data.usd_to_ngn) setUsdRate(Number(data.usd_to_ngn));
+        setCoinMinUsd(data.min_amount_usd ?? null);
+        setCoinMinNgn(data.min_amount_ngn ?? null);
+      })
+      .catch(() => { /* keep previous values */ })
+      .finally(() => { if (!cancelled) setMinLoading(false); });
+    return () => { cancelled = true; };
+  }, [cryptoMode, payCurrency, cryptoPayment]);
+
+  const minNgn = coinMinNgn ?? MIN_CRYPTO_NGN;
+  // Presets scale off the coin minimum so every option is actually payable
+  const cryptoPresets = [1, 2, 5, 10].map((m) => Math.ceil((minNgn * m) / 500) * 500);
+
   const handleCryptoDeposit = async () => {
     const amount = parseFloat(depositAmount);
-    if (!user || isNaN(amount) || amount < MIN_CRYPTO_NGN) {
-      toast({ title: `Minimum crypto deposit is $2 (about ${formatNaira(MIN_CRYPTO_NGN, 0)})`, variant: "destructive" });
+    if (!user || isNaN(amount) || amount < minNgn) {
+      toast({
+        title: `Minimum for this coin is ${formatNaira(minNgn, 0)}`,
+        description: coinMinUsd ? `About $${coinMinUsd.toFixed(2)} at today's rate.` : undefined,
+        variant: "destructive",
+      });
       return;
     }
     setCryptoLoading(true);
@@ -277,8 +310,6 @@ export default function DashboardWallet() {
     navigator.clipboard.writeText(value);
     toast({ title: `${label} copied` });
   };
-
-  const MIN_CRYPTO_NGN = 3200; // ~$2 at the current rate
 
   const resetCrypto = () => {
     setCryptoPayment(null);
@@ -433,7 +464,7 @@ export default function DashboardWallet() {
                         />
                       </div>
                       <div className="flex gap-2">
-                        {[500, 1000, 2000, 5000].map((preset) => (
+                        {(cryptoMode ? cryptoPresets : [500, 1000, 2000, 5000]).map((preset) => (
                           <Button
                             key={preset}
                             size="sm"
@@ -448,6 +479,28 @@ export default function DashboardWallet() {
 
                       {cryptoMode ? (
                         <>
+                          <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 space-y-1">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="text-muted-foreground">Today's rate</span>
+                              <span className="font-semibold text-primary">
+                                {usdRate ? `$1 = ${formatNaira(usdRate, 0)}` : "Loading..."}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="text-muted-foreground">Minimum for this coin</span>
+                              <span className="font-medium text-foreground">
+                                {minLoading ? "Checking..." : `${formatNaira(minNgn, 0)}${coinMinUsd ? ` (~$${coinMinUsd.toFixed(2)})` : ""}`}
+                              </span>
+                            </div>
+                            {depositAmount && usdRate ? (
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-muted-foreground">You will send</span>
+                                <span className="font-medium text-foreground">
+                                  ≈ ${(parseFloat(depositAmount || "0") / usdRate).toFixed(2)}
+                                </span>
+                              </div>
+                            ) : null}
+                          </div>
                           <div>
                             <label className="text-xs text-muted-foreground mb-1.5 block">Coin and network</label>
                             <Select value={payCurrency} onValueChange={setPayCurrency}>
@@ -623,7 +676,7 @@ export default function DashboardWallet() {
             >
               <Bitcoin className="w-5 h-5 text-primary mb-2" />
               <p className="text-sm font-medium">Crypto Payment</p>
-              <p className="text-[10px] text-muted-foreground">USDT, BTC, ETH · min $2</p>
+              <p className="text-[10px] text-muted-foreground">USDT, BTC, ETH · live NGN rate</p>
             </button>
           </div>
         </CardContent>

@@ -149,6 +149,22 @@ Deno.serve(async (req) => {
       const amountUsd = Math.max(1, Math.round((amountNgn / rate) * 100) / 100);
       const orderId = `NP-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
 
+      // Pre-check the provider minimum so users get a clear message instead of a raw API failure.
+      try {
+        const minResp = await fetch(
+          `${NP_API}/min-amount?currency_from=${payCurrency}&currency_to=${payCurrency}&fiat_equivalent=usd`,
+          { headers: { "x-api-key": apiKey } },
+        );
+        const min = await minResp.json();
+        const minFiat = Number(min?.fiat_equivalent);
+        if (isFinite(minFiat) && minFiat > 0 && amountUsd < minFiat) {
+          const minNgn = Math.ceil((minFiat * rate) / 100) * 100;
+          return json({
+            error: `Minimum deposit for ${payCurrency.toUpperCase()} is about ₦${minNgn.toLocaleString()}. Increase the amount or pick another coin.`,
+          }, 400);
+        }
+      } catch (_) { /* non-fatal: let NOWPayments validate */ }
+
       const resp = await fetch(`${NP_API}/payment`, {
         method: "POST",
         headers: { "x-api-key": apiKey, "Content-Type": "application/json" },
@@ -164,7 +180,11 @@ Deno.serve(async (req) => {
       const data = await resp.json();
       if (!resp.ok || !data?.pay_address) {
         console.error("NOWPayments payment error:", data);
-        return json({ error: data?.message || "Could not create crypto payment" }, 400);
+        const msg = data?.message || data?.error ||
+          (resp.status === 401 || resp.status === 403
+            ? "Crypto provider rejected the API key. Check the NOWPayments API key."
+            : "Could not create crypto payment");
+        return json({ error: typeof msg === "string" ? msg : JSON.stringify(msg) }, 400);
       }
 
       const { error: txErr } = await supabase.from("transactions").insert({

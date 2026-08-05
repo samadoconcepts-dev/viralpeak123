@@ -2,7 +2,7 @@ import { useState } from "react";
 import { MessageCircle, X, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const WHATSAPP_NUMBER = "2349064009581";
+const WHATSAPP_NUMBER = "2250574435616";
 
 const QUICK_MESSAGES = [
   "I need help placing an order",

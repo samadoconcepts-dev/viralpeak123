@@ -139,14 +139,16 @@ Deno.serve(async (req) => {
     if (action === "create_payment") {
       const amountNgn = Number(body.amount);
       const payCurrency = String(body.pay_currency || "").toLowerCase();
-      if (!amountNgn || isNaN(amountNgn) || amountNgn < 1000) {
-        return json({ error: "Minimum crypto deposit is ₦1,000" }, 400);
-      }
+      if (!amountNgn || isNaN(amountNgn)) return json({ error: "Invalid amount" }, 400);
       if (amountNgn > 20000000) return json({ error: "Amount too large" }, 400);
       if (!payCurrency) return json({ error: "Select a coin and network" }, 400);
 
       const rate = await getRate();
-      const amountUsd = Math.max(1, Math.round((amountNgn / rate) * 100) / 100);
+      const amountUsd = Math.round((amountNgn / rate) * 100) / 100;
+      if (amountUsd < 2) {
+        const minNgn = Math.ceil((2 * rate) / 100) * 100;
+        return json({ error: `Minimum crypto deposit is $2 (about ₦${minNgn.toLocaleString()})` }, 400);
+      }
       const orderId = `NP-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
 
       // Pre-check the provider minimum so users get a clear message instead of a raw API failure.
@@ -242,15 +244,17 @@ Deno.serve(async (req) => {
 
     if (action === "create_invoice") {
       const amountNgn = Number(body.amount);
-      if (!amountNgn || isNaN(amountNgn) || amountNgn < 1000) {
-        return json({ error: "Minimum crypto deposit is ₦1,000" }, 400);
-      }
+      if (!amountNgn || isNaN(amountNgn)) return json({ error: "Invalid amount" }, 400);
       if (amountNgn > 20000000) return json({ error: "Amount too large" }, 400);
 
       const { data: rateRow } = await supabase
         .from("site_settings").select("value").eq("key", "exchange_rate").maybeSingle();
       const rate = Number(rateRow?.value?.usd_to_ngn) || 1600;
-      const amountUsd = Math.max(1, Math.round((amountNgn / rate) * 100) / 100);
+      const amountUsd = Math.round((amountNgn / rate) * 100) / 100;
+      if (amountUsd < 2) {
+        const minNgn = Math.ceil((2 * rate) / 100) * 100;
+        return json({ error: `Minimum crypto deposit is $2 (about ₦${minNgn.toLocaleString()})` }, 400);
+      }
 
       const orderId = `NP-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
       const origin = String(body.origin || "").startsWith("http")

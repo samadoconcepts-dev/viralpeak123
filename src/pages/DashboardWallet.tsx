@@ -596,7 +596,7 @@ export default function DashboardWallet() {
       <Card className="dash-card mb-6">
         <CardHeader><CardTitle className="text-sm">Quick Deposit</CardTitle></CardHeader>
         <CardContent>
-          <div className="grid sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {[
               { icon: CreditCard, label: "Card Payment", desc: "Visa, Mastercard, Verve", amount: "1000" },
               { icon: Wallet, label: "Bank Transfer", desc: "Direct bank payment", amount: "2000" },

@@ -278,6 +278,8 @@ export default function DashboardWallet() {
     toast({ title: `${label} copied` });
   };
 
+  const MIN_CRYPTO_NGN = 3200; // ~$2 at the current rate
+
   const resetCrypto = () => {
     setCryptoPayment(null);
     setCryptoMode(false);

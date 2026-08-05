@@ -111,6 +111,10 @@ export default function DashboardWallet() {
   const [availableCoins, setAvailableCoins] = useState<string[] | null>(null);
   const [cryptoPayment, setCryptoPayment] = useState<CryptoPayment | null>(null);
   const [cryptoStatus, setCryptoStatus] = useState("waiting");
+  const [usdRate, setUsdRate] = useState<number | null>(null);
+  const [coinMinNgn, setCoinMinNgn] = useState<number | null>(null);
+  const [coinMinUsd, setCoinMinUsd] = useState<number | null>(null);
+  const [minLoading, setMinLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -222,10 +226,36 @@ export default function DashboardWallet() {
     ? COIN_OPTIONS.filter((c) => availableCoins.includes(c.code))
     : COIN_OPTIONS);
 
+  // Live USD rate + the real provider minimum for the selected coin
+  useEffect(() => {
+    if (!cryptoMode || cryptoPayment) return;
+    let cancelled = false;
+    setMinLoading(true);
+    supabase.functions
+      .invoke("nowpayments-payment", { body: { action: "estimate", pay_currency: payCurrency } })
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        if (data.usd_to_ngn) setUsdRate(Number(data.usd_to_ngn));
+        setCoinMinUsd(data.min_amount_usd ?? null);
+        setCoinMinNgn(data.min_amount_ngn ?? null);
+      })
+      .catch(() => { /* keep previous values */ })
+      .finally(() => { if (!cancelled) setMinLoading(false); });
+    return () => { cancelled = true; };
+  }, [cryptoMode, payCurrency, cryptoPayment]);
+
+  const minNgn = coinMinNgn ?? MIN_CRYPTO_NGN;
+  // Presets scale off the coin minimum so every option is actually payable
+  const cryptoPresets = [1, 2, 5, 10].map((m) => Math.ceil((minNgn * m) / 500) * 500);
+
   const handleCryptoDeposit = async () => {
     const amount = parseFloat(depositAmount);
-    if (!user || isNaN(amount) || amount < MIN_CRYPTO_NGN) {
-      toast({ title: `Minimum crypto deposit is $2 (about ${formatNaira(MIN_CRYPTO_NGN, 0)})`, variant: "destructive" });
+    if (!user || isNaN(amount) || amount < minNgn) {
+      toast({
+        title: `Minimum for this coin is ${formatNaira(minNgn, 0)}`,
+        description: coinMinUsd ? `About $${coinMinUsd.toFixed(2)} at today's rate.` : undefined,
+        variant: "destructive",
+      });
       return;
     }
     setCryptoLoading(true);

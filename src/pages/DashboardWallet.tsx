@@ -224,8 +224,8 @@ export default function DashboardWallet() {
 
   const handleCryptoDeposit = async () => {
     const amount = parseFloat(depositAmount);
-    if (!user || isNaN(amount) || amount < 1000) {
-      toast({ title: "Minimum crypto deposit is ₦1,000", variant: "destructive" });
+    if (!user || isNaN(amount) || amount < MIN_CRYPTO_NGN) {
+      toast({ title: `Minimum crypto deposit is $2 (about ${formatNaira(MIN_CRYPTO_NGN, 0)})`, variant: "destructive" });
       return;
     }
     setCryptoLoading(true);
@@ -610,6 +610,19 @@ export default function DashboardWallet() {
                 <p className="text-[10px] text-muted-foreground">{m.desc}</p>
               </button>
             ))}
+            <button
+              onClick={() => {
+                resetCrypto();
+                setCryptoMode(true);
+                setDepositAmount(String(MIN_CRYPTO_NGN));
+                setDialogOpen(true);
+              }}
+              className="p-4 rounded-lg border border-border bg-muted/30 hover:border-primary/30 transition-colors text-left"
+            >
+              <Bitcoin className="w-5 h-5 text-primary mb-2" />
+              <p className="text-sm font-medium">Crypto Payment</p>
+              <p className="text-[10px] text-muted-foreground">USDT, BTC, ETH · min $2</p>
+            </button>
           </div>
         </CardContent>
       </Card>

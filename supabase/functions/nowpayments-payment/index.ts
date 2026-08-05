@@ -41,10 +41,11 @@ async function hmacSha512Hex(secret: string, message: string): Promise<string> {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const apiKey = Deno.env.get("NOWPAYMENTS_API_KEY");
   const ipnSecret = Deno.env.get("NOWPAYMENTS_IPN_SECRET");
+  if (!supabaseUrl || !serviceKey) return json({ error: "Payment service is unavailable" }, 500);
   const supabase = createClient(supabaseUrl, serviceKey);
 
   try {
@@ -133,33 +134,31 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Resolves the provider minimum for a coin in USD (falls back to $2).
+    // Resolve the provider minimum in the same USD -> coin pair used to create
+    // payments. Asking coin -> coin returns a crypto-denominated minimum and can
+    // incorrectly make the UI advertise the $2 fallback.
     async function getCoinMinimum(payCurrency: string, rate: number) {
       let minCrypto: number | null = null;
       let minUsd: number | null = null;
       try {
         const minResp = await fetch(
-          `${NP_API}/min-amount?currency_from=${payCurrency}&currency_to=${payCurrency}&fiat_equivalent=usd`,
+          `${NP_API}/min-amount?currency_from=usd&currency_to=${encodeURIComponent(payCurrency)}&fiat_equivalent=usd`,
           { headers: { "x-api-key": apiKey } },
         );
         const min = await minResp.json();
-        minCrypto = Number(min?.min_amount);
+        // currency_from is USD, therefore min_amount itself is the USD floor.
+        const providerMinUsd = Number(min?.min_amount);
         const fiat = Number(min?.fiat_equivalent);
-        if (isFinite(fiat) && fiat > 0) minUsd = fiat;
-        // Derive the USD value from the crypto minimum when fiat_equivalent is missing.
-        if (!minUsd && isFinite(minCrypto as number) && (minCrypto as number) > 0) {
-          const estResp = await fetch(
-            `${NP_API}/estimate?amount=1&currency_from=usd&currency_to=${payCurrency}`,
-            { headers: { "x-api-key": apiKey } },
-          );
-          const est = await estResp.json();
-          const perUsd = Number(est?.estimated_amount);
-          if (isFinite(perUsd) && perUsd > 0) minUsd = (minCrypto as number) / perUsd;
+        if (minResp.ok && isFinite(providerMinUsd) && providerMinUsd > 0) {
+          minUsd = providerMinUsd;
+        } else if (minResp.ok && isFinite(fiat) && fiat > 0) {
+          minUsd = fiat;
+        } else {
+          console.error("NOWPayments minimum lookup error:", min);
         }
       } catch (_) { /* non-fatal */ }
-      if (!isFinite(minCrypto as number)) minCrypto = null;
-      // Add a small buffer so rate drift between quote and payment does not trip the provider.
-      if (minUsd && isFinite(minUsd)) minUsd = Math.ceil(minUsd * 1.1 * 100) / 100;
+      // Add enough headroom for provider quote movement and cent rounding.
+      if (minUsd && isFinite(minUsd)) minUsd = Math.ceil(minUsd * 1.15 * 100) / 100;
       if (!minUsd || minUsd < 2) minUsd = 2;
       return { minUsd, minCrypto, rate };
     }

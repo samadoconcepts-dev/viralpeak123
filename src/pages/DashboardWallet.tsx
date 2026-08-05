@@ -234,10 +234,12 @@ export default function DashboardWallet() {
     if (!cryptoMode || cryptoPayment) return;
     let cancelled = false;
     setMinLoading(true);
+    setCoinMinUsd(null);
+    setCoinMinNgn(null);
     supabase.functions
       .invoke("nowpayments-payment", { body: { action: "estimate", pay_currency: payCurrency } })
-      .then(({ data }) => {
-        if (cancelled || !data) return;
+      .then(({ data, error }) => {
+        if (cancelled || error || !data || data.error) return;
         if (data.usd_to_ngn) setUsdRate(Number(data.usd_to_ngn));
         setCoinMinUsd(data.min_amount_usd ?? null);
         setCoinMinNgn(data.min_amount_ngn ?? null);
@@ -426,7 +428,9 @@ export default function DashboardWallet() {
                           <div className="flex items-center gap-2 rounded-md border border-warning/40 bg-warning/10 p-2">
                             <code className="text-[11px] break-all flex-1">{cryptoPayment.payin_extra_id}</code>
                             <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0"
-                              onClick={() => copyText(cryptoPayment.payin_extra_id!, "Memo")}>
+                            onClick={() => {
+                              if (cryptoPayment.payin_extra_id) copyText(cryptoPayment.payin_extra_id, "Memo");
+                            }}>
                               <Copy className="w-3.5 h-3.5" />
                             </Button>
                           </div>

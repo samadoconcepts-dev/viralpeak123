@@ -111,29 +111,57 @@ Deno.serve(async (req) => {
       return json({ currencies: list.map((c: string) => c.toLowerCase()) });
     }
 
-    if (action === "estimate") {
-      const amountNgn = Number(body.amount);
-      const payCurrency = String(body.pay_currency || "").toLowerCase();
-      if (!amountNgn || !payCurrency) return json({ error: "amount and pay_currency required" }, 400);
-      const rate = await getRate();
-      const amountUsd = Math.max(1, Math.round((amountNgn / rate) * 100) / 100);
+    if (action === "rate") {
+      return json({ usd_to_ngn: await getRate() });
+    }
 
-      const [estResp, minResp] = await Promise.all([
-        fetch(`${NP_API}/estimate?amount=${amountUsd}&currency_from=usd&currency_to=${payCurrency}`, {
-          headers: { "x-api-key": apiKey },
-        }),
-        fetch(`${NP_API}/min-amount?currency_from=${payCurrency}&currency_to=${payCurrency}&fiat_equivalent=usd`, {
-          headers: { "x-api-key": apiKey },
-        }),
-      ]);
-      const est = await estResp.json();
-      const min = await minResp.json();
+    // Returns the live NGN rate plus the real minimum deposit for a coin, in USD and NGN.
+    if (action === "estimate") {
+      const payCurrency = String(body.pay_currency || "").toLowerCase();
+      if (!payCurrency) return json({ error: "pay_currency required" }, 400);
+      const rate = await getRate();
+      const amountNgn = Number(body.amount) || 0;
+      const amountUsd = amountNgn ? Math.round((amountNgn / rate) * 100) / 100 : 0;
+
+      const { minUsd, minCrypto } = await getCoinMinimum(payCurrency, rate);
       return json({
+        usd_to_ngn: rate,
         amount_usd: amountUsd,
-        estimated_amount: est?.estimated_amount ?? null,
-        min_amount: min?.min_amount ?? null,
-        min_amount_fiat: min?.fiat_equivalent ?? null,
+        min_amount: minCrypto,
+        min_amount_usd: minUsd,
+        min_amount_ngn: minUsd ? Math.ceil((minUsd * rate) / 100) * 100 : null,
       });
+    }
+
+    // Resolves the provider minimum for a coin in USD (falls back to $2).
+    async function getCoinMinimum(payCurrency: string, rate: number) {
+      let minCrypto: number | null = null;
+      let minUsd: number | null = null;
+      try {
+        const minResp = await fetch(
+          `${NP_API}/min-amount?currency_from=${payCurrency}&currency_to=${payCurrency}&fiat_equivalent=usd`,
+          { headers: { "x-api-key": apiKey } },
+        );
+        const min = await minResp.json();
+        minCrypto = Number(min?.min_amount);
+        const fiat = Number(min?.fiat_equivalent);
+        if (isFinite(fiat) && fiat > 0) minUsd = fiat;
+        // Derive the USD value from the crypto minimum when fiat_equivalent is missing.
+        if (!minUsd && isFinite(minCrypto as number) && (minCrypto as number) > 0) {
+          const estResp = await fetch(
+            `${NP_API}/estimate?amount=1&currency_from=usd&currency_to=${payCurrency}`,
+            { headers: { "x-api-key": apiKey } },
+          );
+          const est = await estResp.json();
+          const perUsd = Number(est?.estimated_amount);
+          if (isFinite(perUsd) && perUsd > 0) minUsd = (minCrypto as number) / perUsd;
+        }
+      } catch (_) { /* non-fatal */ }
+      if (!isFinite(minCrypto as number)) minCrypto = null;
+      // Add a small buffer so rate drift between quote and payment does not trip the provider.
+      if (minUsd && isFinite(minUsd)) minUsd = Math.ceil(minUsd * 1.1 * 100) / 100;
+      if (!minUsd || minUsd < 2) minUsd = 2;
+      return { minUsd, minCrypto, rate };
     }
 
     if (action === "create_payment") {
@@ -145,27 +173,18 @@ Deno.serve(async (req) => {
 
       const rate = await getRate();
       const amountUsd = Math.round((amountNgn / rate) * 100) / 100;
-      if (amountUsd < 2) {
-        const minNgn = Math.ceil((2 * rate) / 100) * 100;
-        return json({ error: `Minimum crypto deposit is $2 (about ₦${minNgn.toLocaleString()})` }, 400);
-      }
       const orderId = `NP-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
 
       // Pre-check the provider minimum so users get a clear message instead of a raw API failure.
-      try {
-        const minResp = await fetch(
-          `${NP_API}/min-amount?currency_from=${payCurrency}&currency_to=${payCurrency}&fiat_equivalent=usd`,
-          { headers: { "x-api-key": apiKey } },
-        );
-        const min = await minResp.json();
-        const minFiat = Number(min?.fiat_equivalent);
-        if (isFinite(minFiat) && minFiat > 0 && amountUsd < minFiat) {
-          const minNgn = Math.ceil((minFiat * rate) / 100) * 100;
-          return json({
-            error: `Minimum deposit for ${payCurrency.toUpperCase()} is about ₦${minNgn.toLocaleString()}. Increase the amount or pick another coin.`,
-          }, 400);
-        }
-      } catch (_) { /* non-fatal: let NOWPayments validate */ }
+      const { minUsd } = await getCoinMinimum(payCurrency, rate);
+      if (amountUsd < minUsd) {
+        const minNgn = Math.ceil((minUsd * rate) / 100) * 100;
+        return json({
+          error: `Minimum deposit for ${payCurrency.toUpperCase()} is $${minUsd.toFixed(2)} (about ₦${minNgn.toLocaleString()}). Increase the amount or pick another coin.`,
+          min_amount_usd: minUsd,
+          min_amount_ngn: minNgn,
+        }, 400);
+      }
 
       const resp = await fetch(`${NP_API}/payment`, {
         method: "POST",

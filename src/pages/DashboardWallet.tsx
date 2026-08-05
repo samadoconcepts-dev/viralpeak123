@@ -224,8 +224,8 @@ export default function DashboardWallet() {
 
   const handleCryptoDeposit = async () => {
     const amount = parseFloat(depositAmount);
-    if (!user || isNaN(amount) || amount < 1000) {
-      toast({ title: "Minimum crypto deposit is ₦1,000", variant: "destructive" });
+    if (!user || isNaN(amount) || amount < MIN_CRYPTO_NGN) {
+      toast({ title: `Minimum crypto deposit is $2 (about ${formatNaira(MIN_CRYPTO_NGN, 0)})`, variant: "destructive" });
       return;
     }
     setCryptoLoading(true);
@@ -277,6 +277,8 @@ export default function DashboardWallet() {
     navigator.clipboard.writeText(value);
     toast({ title: `${label} copied` });
   };
+
+  const MIN_CRYPTO_NGN = 3200; // ~$2 at the current rate
 
   const resetCrypto = () => {
     setCryptoPayment(null);
@@ -594,7 +596,7 @@ export default function DashboardWallet() {
       <Card className="dash-card mb-6">
         <CardHeader><CardTitle className="text-sm">Quick Deposit</CardTitle></CardHeader>
         <CardContent>
-          <div className="grid sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {[
               { icon: CreditCard, label: "Card Payment", desc: "Visa, Mastercard, Verve", amount: "1000" },
               { icon: Wallet, label: "Bank Transfer", desc: "Direct bank payment", amount: "2000" },
@@ -610,6 +612,19 @@ export default function DashboardWallet() {
                 <p className="text-[10px] text-muted-foreground">{m.desc}</p>
               </button>
             ))}
+            <button
+              onClick={() => {
+                resetCrypto();
+                setCryptoMode(true);
+                setDepositAmount(String(MIN_CRYPTO_NGN));
+                setDialogOpen(true);
+              }}
+              className="p-4 rounded-lg border border-border bg-muted/30 hover:border-primary/30 transition-colors text-left"
+            >
+              <Bitcoin className="w-5 h-5 text-primary mb-2" />
+              <p className="text-sm font-medium">Crypto Payment</p>
+              <p className="text-[10px] text-muted-foreground">USDT, BTC, ETH · min $2</p>
+            </button>
           </div>
         </CardContent>
       </Card>

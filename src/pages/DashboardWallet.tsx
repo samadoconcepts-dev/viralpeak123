@@ -676,7 +676,7 @@ export default function DashboardWallet() {
             >
               <Bitcoin className="w-5 h-5 text-primary mb-2" />
               <p className="text-sm font-medium">Crypto Payment</p>
-              <p className="text-[10px] text-muted-foreground">USDT, BTC, ETH · min $2</p>
+              <p className="text-[10px] text-muted-foreground">USDT, BTC, ETH · live NGN rate</p>
             </button>
           </div>
         </CardContent>

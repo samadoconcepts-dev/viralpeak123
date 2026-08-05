@@ -464,7 +464,7 @@ export default function DashboardWallet() {
                         />
                       </div>
                       <div className="flex gap-2">
-                        {[500, 1000, 2000, 5000].map((preset) => (
+                        {(cryptoMode ? cryptoPresets : [500, 1000, 2000, 5000]).map((preset) => (
                           <Button
                             key={preset}
                             size="sm"
@@ -479,6 +479,28 @@ export default function DashboardWallet() {
 
                       {cryptoMode ? (
                         <>
+                          <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 space-y-1">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="text-muted-foreground">Today's rate</span>
+                              <span className="font-semibold text-primary">
+                                {usdRate ? `$1 = ${formatNaira(usdRate, 0)}` : "Loading..."}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="text-muted-foreground">Minimum for this coin</span>
+                              <span className="font-medium text-foreground">
+                                {minLoading ? "Checking..." : `${formatNaira(minNgn, 0)}${coinMinUsd ? ` (~$${coinMinUsd.toFixed(2)})` : ""}`}
+                              </span>
+                            </div>
+                            {depositAmount && usdRate ? (
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-muted-foreground">You will send</span>
+                                <span className="font-medium text-foreground">
+                                  ≈ ${(parseFloat(depositAmount || "0") / usdRate).toFixed(2)}
+                                </span>
+                              </div>
+                            ) : null}
+                          </div>
                           <div>
                             <label className="text-xs text-muted-foreground mb-1.5 block">Coin and network</label>
                             <Select value={payCurrency} onValueChange={setPayCurrency}>

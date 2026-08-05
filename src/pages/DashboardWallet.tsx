@@ -234,7 +234,12 @@ export default function DashboardWallet() {
         body: { action: "create_payment", amount, pay_currency: payCurrency },
       });
       if (error || data?.error) {
-        throw new Error(data?.error || error?.message || "Could not start crypto payment");
+        let detail = data?.error as string | undefined;
+        const ctx: any = (error as any)?.context;
+        if (!detail && ctx?.json) {
+          try { detail = (await ctx.json())?.error; } catch { /* ignore */ }
+        }
+        throw new Error(detail || error?.message || "Could not start crypto payment");
       }
       setCryptoPayment(data as CryptoPayment);
       setCryptoStatus("waiting");

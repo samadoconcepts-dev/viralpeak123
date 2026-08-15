@@ -166,6 +166,9 @@ const Pricing = () => {
             <span className={`text-sm font-medium ${!annual ? "text-foreground" : "text-muted-foreground"}`}>Monthly</span>
             <button
               onClick={() => setAnnual(!annual)}
+              role="switch"
+              aria-checked={annual}
+              aria-label="Toggle annual billing"
               className={`relative w-12 h-6 rounded-full transition-colors ${annual ? "bg-primary" : "bg-border"}`}
             >
               <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-card shadow-sm transition-transform ${annual ? "translate-x-6" : "translate-x-0.5"}`} />

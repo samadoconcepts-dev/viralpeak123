@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -83,6 +83,7 @@ export default function AdminServices() {
   const [selectedExternal, setSelectedExternal] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
   const [importSearch, setImportSearch] = useState("");
+  const [importProgress, setImportProgress] = useState({ done: 0, total: 0 });
 
   const load = async () => {
     // Paginate services + mappings since Supabase enforces a hard 1000-row cap per request.

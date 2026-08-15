@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -83,6 +83,7 @@ export default function AdminServices() {
   const [selectedExternal, setSelectedExternal] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
   const [importSearch, setImportSearch] = useState("");
+  const [importProgress, setImportProgress] = useState({ done: 0, total: 0 });
 
   const load = async () => {
     // Paginate services + mappings since Supabase enforces a hard 1000-row cap per request.
@@ -192,26 +193,24 @@ export default function AdminServices() {
   };
 
   const toggleSelectAll = () => {
-    const visible = filteredExternal.map((s: any) => String(s.service || s.id));
-    if (visible.every(id => selectedExternal.has(id))) {
-      const next = new Set(selectedExternal);
-      visible.forEach(id => next.delete(id));
-      setSelectedExternal(next);
-    } else {
-      const next = new Set(selectedExternal);
-      visible.forEach(id => next.add(id));
-      setSelectedExternal(next);
-    }
+    const visible = visibleExternal.map((s: any) => String(s.service || s.id));
+    const allSelected = visible.length > 0 && visible.every((id) => selectedExternal.has(id));
+    setSelectedExternal((prev) => {
+      const next = new Set(prev);
+      visible.forEach((id) => (allSelected ? next.delete(id) : next.add(id)));
+      return next;
+    });
   };
 
   const runImport = async () => {
     if (selectedExternal.size === 0) return;
     setImporting(true);
     const selected = externalServices.filter((s: any) => selectedExternal.has(String(s.service || s.id)));
-    const chunkSize = 25;
+    const chunkSize = 50;
     let imported = 0;
     let skipped = 0;
     let failed = false;
+    setImportProgress({ done: 0, total: selected.length });
 
     for (let i = 0; i < selected.length; i += chunkSize) {
       const chunk = selected.slice(i, i + chunkSize);
@@ -227,10 +226,13 @@ export default function AdminServices() {
 
       imported += Number(data?.imported || 0);
       skipped += Number(data?.skipped || 0);
-      toast({ title: `Imported ${Math.min(i + chunk.length, selected.length)} of ${selected.length} services` });
+      setImportProgress({ done: Math.min(i + chunk.length, selected.length), total: selected.length });
+      // Yield to the browser so the dialog stays responsive on large imports.
+      await new Promise((r) => setTimeout(r, 0));
     }
 
     setImporting(false);
+    setImportProgress({ done: 0, total: 0 });
     if (!failed) {
       toast({ title: `Imported ${imported} services, ${skipped} updated` });
       setImportOpen(false);
@@ -238,11 +240,24 @@ export default function AdminServices() {
     }
   };
 
-  const filteredExternal = externalServices.filter((s: any) => {
-    if (!importSearch) return true;
-    const q = importSearch.toLowerCase();
-    return (s.name || "").toLowerCase().includes(q) || String(s.service || "").includes(q) || (s.category || "").toLowerCase().includes(q);
-  });
+  const filteredExternal = useMemo(() => {
+    const q = importSearch.trim().toLowerCase();
+    if (!q) return externalServices;
+    return externalServices.filter(
+      (s: any) =>
+        (s.name || "").toLowerCase().includes(q) ||
+        String(s.service || "").includes(q) ||
+        (s.category || "").toLowerCase().includes(q)
+    );
+  }, [externalServices, importSearch]);
+
+  const visibleExternal = useMemo(() => filteredExternal.slice(0, 200), [filteredExternal]);
+  const allVisibleSelected = useMemo(
+    () =>
+      visibleExternal.length > 0 &&
+      visibleExternal.every((s: any) => selectedExternal.has(String(s.service || s.id))),
+    [visibleExternal, selectedExternal]
+  );
 
   const filtered = services
     .filter((s) => platformFilter === "all" || s.platform === platformFilter)
@@ -504,7 +519,7 @@ export default function AdminServices() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Button size="sm" variant="outline" onClick={toggleSelectAll} className="text-xs">
-                      {filteredExternal.every((s: any) => selectedExternal.has(String(s.service || s.id))) ? "Deselect All" : "Select All"}
+                      {allVisibleSelected ? "Deselect visible" : "Select visible"}
                     </Button>
                     <Badge variant="outline" className="text-xs">{selectedExternal.size} selected</Badge>
                   </div>
@@ -522,7 +537,7 @@ export default function AdminServices() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredExternal.slice(0, 200).map((s: any) => {
+                      {visibleExternal.map((s: any) => {
                         const extId = String(s.service || s.id);
                         return (
                           <TableRow key={extId} className="cursor-pointer hover:bg-muted/30" onClick={() => {
@@ -544,7 +559,7 @@ export default function AdminServices() {
                     </TableBody>
                   </Table>
                   {filteredExternal.length > 200 && (
-                    <p className="text-center text-[10px] text-muted-foreground py-2">Showing 200 of {filteredExternal.length}. Use search to filter.</p>
+                    <p className="text-center text-[10px] text-muted-foreground py-2">Showing 200 of {filteredExternal.length}. Use the filter above (e.g. "saves") to narrow the list.</p>
                   )}
                 </div>
                 <p className="text-[10px] text-muted-foreground">
@@ -556,7 +571,11 @@ export default function AdminServices() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button>
             <Button onClick={runImport} disabled={importing || selectedExternal.size === 0}>
-              {importing ? <><Loader2 className="w-4 h-4 animate-spin mr-1" /> Importing...</> : `Import ${selectedExternal.size} Services`}
+              {importing ? (
+                <><Loader2 className="w-4 h-4 animate-spin mr-1" /> Importing {importProgress.done}/{importProgress.total}...</>
+              ) : (
+                `Import ${selectedExternal.size} Services`
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

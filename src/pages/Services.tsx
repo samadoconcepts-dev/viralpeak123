@@ -181,6 +181,7 @@ const Services = () => {
 
         {/* Filters */}
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="mb-6 space-y-4">
+          <h2 className="sr-only">Filter services by platform</h2>
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
             {visiblePlatforms.map((p) => (
               <button

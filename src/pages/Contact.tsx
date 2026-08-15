@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Input } from "@/components/ui/input";
@@ -8,6 +9,7 @@ import PageHeader from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Mail, MessageCircle, Clock, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 const contactMethods = [
   { icon: Mail, title: "Email", value: "support@viralpeak.com", desc: "We respond within 2 hours" },
@@ -20,16 +22,32 @@ const Contact = () => {
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
   const { toast } = useToast();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSending(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = await supabase.from("contact_inquiries").insert({
+      user_id: user?.id ?? null,
+      name,
+      email,
+      subject,
+      message,
+    });
+    setSending(false);
+    if (error) {
+      toast({ title: "Could not send message", description: error.message, variant: "destructive" });
+      return;
+    }
     toast({ title: "Message sent!", description: "We'll get back to you shortly." });
     setName(""); setEmail(""); setSubject(""); setMessage("");
   };
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo title={"Contact ViralPeak Support | 24/7 Help"} description={"Reach the ViralPeak team for support, billing questions or partnership enquiries. Live chat and email support available 24/7."} path="/contact" />
       <PageHeader title="Contact" />
 
       <main className="container mx-auto px-4 py-12 max-w-4xl">
@@ -84,8 +102,8 @@ const Contact = () => {
                   <label className="text-xs font-medium text-muted-foreground mb-1.5 block uppercase tracking-wide">Message</label>
                   <Textarea placeholder="Describe your question or issue..." value={message} onChange={(e) => setMessage(e.target.value)} rows={5} required />
                 </div>
-                <Button type="submit" className="gap-2 rounded-lg font-semibold h-10">
-                  <Send className="w-4 h-4" /> Send Message
+                <Button type="submit" disabled={sending} className="gap-2 rounded-lg font-semibold h-10">
+                  <Send className="w-4 h-4" /> {sending ? "Sending..." : "Send Message"}
                 </Button>
               </form>
             </CardContent>

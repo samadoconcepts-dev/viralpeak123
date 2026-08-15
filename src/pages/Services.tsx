@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatNaira } from "@/lib/utils";
@@ -145,6 +146,27 @@ const Services = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo
+        title={"Social Media Services & SMM Catalog | ViralPeak"}
+        description={"Browse thousands of social media growth services: followers, likes, views, comments and subscribers across Instagram, TikTok, YouTube, Twitter and more."}
+        path="/services"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          name: "ViralPeak Service Catalog",
+          url: "https://viralpeak.org/services",
+          mainEntity: {
+            "@type": "ItemList",
+            itemListElement: platformDefs
+              .filter((p) => p.key !== "all")
+              .map((p, i) => ({
+                "@type": "ListItem",
+                position: i + 1,
+                name: `${p.label} growth services`,
+              })),
+          },
+        }}
+      />
       <PageHeader title="Services" />
 
       <main className="container mx-auto px-4 py-8 max-w-6xl">

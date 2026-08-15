@@ -45,8 +45,8 @@ const PageHeader = ({ title }: PageHeaderProps) => {
               <a href="/profile" className="text-xs text-muted-foreground hover:text-foreground font-medium hidden sm:inline truncate max-w-[120px] transition-colors">
                 {user.user_metadata?.display_name || user.email}
               </a>
-              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={signOut}>
-                <LogOut className="w-4 h-4" />
+              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={signOut} aria-label="Sign out">
+                <LogOut className="w-4 h-4" aria-hidden="true" />
               </Button>
               {isAdmin && (
                 <Button size="sm" variant="outline" className="rounded-lg gap-1.5 border-primary/20 text-primary" asChild>

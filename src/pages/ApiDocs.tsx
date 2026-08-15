@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -173,6 +174,7 @@ function CopyButton({ text }: { text: string }) {
 const ApiDocs = () => {
   return (
     <div className="min-h-screen bg-background">
+      <Seo title={"SMM API Documentation | ViralPeak"} description={"Full ViralPeak API reference: authentication, endpoints for placing orders, checking status and balance, rate limits and status codes."} path="/api-docs" />
       <PageHeader title="API Docs" />
 
       <main className="container mx-auto px-4 py-12 max-w-4xl">
@@ -216,7 +218,7 @@ const ApiDocs = () => {
 
         {/* Base URL */}
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="mb-10">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Base URL</p>
+          <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Base URL</h2>
           <div className="bg-muted/50 dark:bg-muted rounded-lg p-3 flex items-center justify-between gap-3">
             <code className="text-sm font-mono text-foreground">{baseUrl}</code>
             <CopyButton text={baseUrl} />
@@ -225,7 +227,7 @@ const ApiDocs = () => {
 
         {/* Endpoints */}
         <div className="space-y-6 mb-16">
-          <p className="text-xs font-semibold text-primary uppercase tracking-[0.15em]">Endpoints</p>
+          <h2 className="text-xs font-semibold text-primary uppercase tracking-[0.15em]">Endpoints</h2>
           {endpoints.map((ep, i) => (
             <motion.div
               key={ep.path}
@@ -329,7 +331,7 @@ const ApiDocs = () => {
 
         {/* Rate Limits */}
         <motion.div initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="mb-16">
-          <p className="text-xs font-semibold text-primary uppercase tracking-[0.15em] mb-4">Rate Limits</p>
+          <h2 className="text-xs font-semibold text-primary uppercase tracking-[0.15em] mb-4">Rate Limits</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {rateLimits.map((r) => (
               <Card key={r.plan} className="text-center shadow-professional border-border/60">
@@ -344,7 +346,7 @@ const ApiDocs = () => {
 
         {/* Status Codes */}
         <motion.div initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="mb-16">
-          <p className="text-xs font-semibold text-primary uppercase tracking-[0.15em] mb-4">Status Codes</p>
+          <h2 className="text-xs font-semibold text-primary uppercase tracking-[0.15em] mb-4">Status Codes</h2>
           <Card className="shadow-professional border-border/60 overflow-hidden">
             <CardContent className="p-0">
               <table className="w-full text-sm">

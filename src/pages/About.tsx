@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { motion } from "framer-motion";
 import { Shield, Users, Globe, Heart } from "lucide-react";
 import Footer from "@/components/Footer";
@@ -12,6 +13,7 @@ const values = [
 
 const About = () => (
   <div className="min-h-screen bg-background">
+      <Seo title={"About ViralPeak | Our Story & Values"} description={"Learn how ViralPeak became a trusted social media growth platform, delivering millions of safe orders to creators and resellers in 190+ countries."} path="/about" />
     <PageHeader title="About Us" />
 
     <main className="container mx-auto px-4 py-12 max-w-3xl">

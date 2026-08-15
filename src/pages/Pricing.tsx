@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -145,6 +146,7 @@ const Pricing = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo title={"Pricing & Volume Discounts | ViralPeak"} description={"Transparent ViralPeak pricing with free entry, subscription tiers and automatic volume discounts of up to 40% as your order size grows."} path="/pricing" />
       <PageHeader title="Pricing" />
 
       <main className="container mx-auto px-4 py-12 max-w-6xl">
@@ -166,6 +168,9 @@ const Pricing = () => {
             <span className={`text-sm font-medium ${!annual ? "text-foreground" : "text-muted-foreground"}`}>Monthly</span>
             <button
               onClick={() => setAnnual(!annual)}
+              role="switch"
+              aria-checked={annual}
+              aria-label="Toggle annual billing"
               className={`relative w-12 h-6 rounded-full transition-colors ${annual ? "bg-primary" : "bg-border"}`}
             >
               <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-card shadow-sm transition-transform ${annual ? "translate-x-6" : "translate-x-0.5"}`} />

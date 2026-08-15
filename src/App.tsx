@@ -59,6 +59,7 @@ const App = () => (
         <AuthProvider>
           <WalletProvider>
             <NotificationsProvider>
+              <RouteSeo />
               <Routes>
                 <Route path="/" element={<Index />} />
                 <Route path="/auth" element={<Auth />} />

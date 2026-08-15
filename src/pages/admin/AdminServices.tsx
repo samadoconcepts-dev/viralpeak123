@@ -193,26 +193,24 @@ export default function AdminServices() {
   };
 
   const toggleSelectAll = () => {
-    const visible = filteredExternal.map((s: any) => String(s.service || s.id));
-    if (visible.every(id => selectedExternal.has(id))) {
-      const next = new Set(selectedExternal);
-      visible.forEach(id => next.delete(id));
-      setSelectedExternal(next);
-    } else {
-      const next = new Set(selectedExternal);
-      visible.forEach(id => next.add(id));
-      setSelectedExternal(next);
-    }
+    const visible = visibleExternal.map((s: any) => String(s.service || s.id));
+    const allSelected = visible.length > 0 && visible.every((id) => selectedExternal.has(id));
+    setSelectedExternal((prev) => {
+      const next = new Set(prev);
+      visible.forEach((id) => (allSelected ? next.delete(id) : next.add(id)));
+      return next;
+    });
   };
 
   const runImport = async () => {
     if (selectedExternal.size === 0) return;
     setImporting(true);
     const selected = externalServices.filter((s: any) => selectedExternal.has(String(s.service || s.id)));
-    const chunkSize = 25;
+    const chunkSize = 50;
     let imported = 0;
     let skipped = 0;
     let failed = false;
+    setImportProgress({ done: 0, total: selected.length });
 
     for (let i = 0; i < selected.length; i += chunkSize) {
       const chunk = selected.slice(i, i + chunkSize);
@@ -228,10 +226,13 @@ export default function AdminServices() {
 
       imported += Number(data?.imported || 0);
       skipped += Number(data?.skipped || 0);
-      toast({ title: `Imported ${Math.min(i + chunk.length, selected.length)} of ${selected.length} services` });
+      setImportProgress({ done: Math.min(i + chunk.length, selected.length), total: selected.length });
+      // Yield to the browser so the dialog stays responsive on large imports.
+      await new Promise((r) => setTimeout(r, 0));
     }
 
     setImporting(false);
+    setImportProgress({ done: 0, total: 0 });
     if (!failed) {
       toast({ title: `Imported ${imported} services, ${skipped} updated` });
       setImportOpen(false);
@@ -239,11 +240,24 @@ export default function AdminServices() {
     }
   };
 
-  const filteredExternal = externalServices.filter((s: any) => {
-    if (!importSearch) return true;
-    const q = importSearch.toLowerCase();
-    return (s.name || "").toLowerCase().includes(q) || String(s.service || "").includes(q) || (s.category || "").toLowerCase().includes(q);
-  });
+  const filteredExternal = useMemo(() => {
+    const q = importSearch.trim().toLowerCase();
+    if (!q) return externalServices;
+    return externalServices.filter(
+      (s: any) =>
+        (s.name || "").toLowerCase().includes(q) ||
+        String(s.service || "").includes(q) ||
+        (s.category || "").toLowerCase().includes(q)
+    );
+  }, [externalServices, importSearch]);
+
+  const visibleExternal = useMemo(() => filteredExternal.slice(0, 200), [filteredExternal]);
+  const allVisibleSelected = useMemo(
+    () =>
+      visibleExternal.length > 0 &&
+      visibleExternal.every((s: any) => selectedExternal.has(String(s.service || s.id))),
+    [visibleExternal, selectedExternal]
+  );
 
   const filtered = services
     .filter((s) => platformFilter === "all" || s.platform === platformFilter)

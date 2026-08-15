@@ -519,7 +519,7 @@ export default function AdminServices() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Button size="sm" variant="outline" onClick={toggleSelectAll} className="text-xs">
-                      {filteredExternal.every((s: any) => selectedExternal.has(String(s.service || s.id))) ? "Deselect All" : "Select All"}
+                      {allVisibleSelected ? "Deselect visible" : "Select visible"}
                     </Button>
                     <Badge variant="outline" className="text-xs">{selectedExternal.size} selected</Badge>
                   </div>
@@ -537,7 +537,7 @@ export default function AdminServices() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredExternal.slice(0, 200).map((s: any) => {
+                      {visibleExternal.map((s: any) => {
                         const extId = String(s.service || s.id);
                         return (
                           <TableRow key={extId} className="cursor-pointer hover:bg-muted/30" onClick={() => {
@@ -559,7 +559,7 @@ export default function AdminServices() {
                     </TableBody>
                   </Table>
                   {filteredExternal.length > 200 && (
-                    <p className="text-center text-[10px] text-muted-foreground py-2">Showing 200 of {filteredExternal.length}. Use search to filter.</p>
+                    <p className="text-center text-[10px] text-muted-foreground py-2">Showing 200 of {filteredExternal.length}. Use the filter above (e.g. "saves") to narrow the list.</p>
                   )}
                 </div>
                 <p className="text-[10px] text-muted-foreground">
@@ -571,7 +571,11 @@ export default function AdminServices() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button>
             <Button onClick={runImport} disabled={importing || selectedExternal.size === 0}>
-              {importing ? <><Loader2 className="w-4 h-4 animate-spin mr-1" /> Importing...</> : `Import ${selectedExternal.size} Services`}
+              {importing ? (
+                <><Loader2 className="w-4 h-4 animate-spin mr-1" /> Importing {importProgress.done}/{importProgress.total}...</>
+              ) : (
+                `Import ${selectedExternal.size} Services`
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

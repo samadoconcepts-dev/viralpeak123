@@ -83,7 +83,12 @@ const Navbar = () => {
           <Button variant="ghost" size="icon" className="w-8 h-8 text-[hsl(var(--sidebar-foreground))]" onClick={toggle}>
             {dark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
           </Button>
-          <button className="text-[hsl(var(--surface-dark-foreground))] p-1" onClick={() => setOpen(!open)}>
+          <button
+            className="text-[hsl(var(--surface-dark-foreground))] p-1"
+            onClick={() => setOpen(!open)}
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+          >
             {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>

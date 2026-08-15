@@ -56,7 +56,22 @@ const categories = [
 
 const HelpFaq = () => (
   <div className="min-h-screen bg-background">
-      <Seo title={"Help Centre & FAQ | ViralPeak"} description={"Answers to common ViralPeak questions on getting started, orders, payments, refills, refunds, wallet funding and account security."} path="/help" />
+      <Seo
+        title={"Help Centre & FAQ | ViralPeak"}
+        description={"Answers to common ViralPeak questions on getting started, orders, payments, refills, refunds, wallet funding and account security."}
+        path="/help"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: categories.flatMap((cat) =>
+            cat.faqs.map((faq) => ({
+              "@type": "Question",
+              name: faq.q,
+              acceptedAnswer: { "@type": "Answer", text: faq.a },
+            }))
+          ),
+        }}
+      />
     <PageHeader title="Help & FAQ" />
 
     <main className="container mx-auto px-4 py-12 max-w-3xl">

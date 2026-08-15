@@ -1,5 +1,6 @@
 import Seo from "@/components/Seo";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -232,10 +233,13 @@ const Pricing = () => {
                     </ul>
 
                     <Button
+                      asChild
                       className={`w-full rounded-lg font-semibold h-10 ${plan.highlight ? "shadow-professional" : ""}`}
                       variant={plan.highlight ? "default" : "outline"}
                     >
-                      {plan.cta}
+                      <Link to={plan.cta.toLowerCase().includes("contact") ? "/contact" : "/auth"}>
+                        {plan.cta}
+                      </Link>
                     </Button>
                   </CardContent>
                 </Card>
@@ -348,8 +352,10 @@ const Pricing = () => {
             <p className="text-primary-foreground/75 text-sm mb-6 leading-relaxed">
               Create your free account and start growing today. Upgrade anytime as your needs scale.
             </p>
-            <Button size="lg" variant="secondary" className="gap-2 font-semibold rounded-lg shadow-elevated">
-              Get Started Free <ArrowRight className="w-4 h-4" />
+            <Button asChild size="lg" variant="secondary" className="gap-2 font-semibold rounded-lg shadow-elevated">
+              <Link to="/auth">
+                Get Started Free <ArrowRight className="w-4 h-4" />
+              </Link>
             </Button>
           </div>
         </motion.div>

@@ -1,9 +1,11 @@
 import PageHeader from "@/components/PageHeader";
 import Footer from "@/components/Footer";
+import Seo from "@/components/Seo";
 
 export default function PrivacyPolicy() {
   return (
     <div className="min-h-screen bg-background">
+      <Seo title={"Privacy Policy | ViralPeak"} description={"How ViralPeak collects, uses, stores and protects your personal data, and the choices you have over your information."} path="/privacy" />
       <PageHeader title="Privacy Policy" />
       <main className="container mx-auto px-4 py-16 max-w-3xl">
         <h1 className="font-heading text-3xl font-bold text-foreground mb-2">Privacy Policy</h1>

@@ -8,6 +8,7 @@ import PageHeader from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Mail, MessageCircle, Clock, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import Seo from "@/components/Seo";
 
 const contactMethods = [
   { icon: Mail, title: "Email", value: "support@viralpeak.com", desc: "We respond within 2 hours" },
@@ -30,6 +31,7 @@ const Contact = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo title={"Contact ViralPeak Support | 24/7 Help"} description={"Reach the ViralPeak team for support, billing questions or partnership enquiries. Live chat and email support available 24/7."} path="/contact" />
       <PageHeader title="Contact" />
 
       <main className="container mx-auto px-4 py-12 max-w-4xl">

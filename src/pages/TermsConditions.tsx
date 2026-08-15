@@ -1,9 +1,11 @@
 import PageHeader from "@/components/PageHeader";
 import Footer from "@/components/Footer";
+import Seo from "@/components/Seo";
 
 export default function TermsConditions() {
   return (
     <div className="min-h-screen bg-background">
+      <Seo title={"Terms & Conditions | ViralPeak"} description={"The terms that govern your use of ViralPeak, including orders, payments, refunds, acceptable use and account responsibilities."} path="/terms" />
       <PageHeader title="Terms & Conditions" />
       <main className="container mx-auto px-4 py-16 max-w-3xl">
         <h1 className="font-heading text-3xl font-bold text-foreground mb-2">Terms & Conditions</h1>

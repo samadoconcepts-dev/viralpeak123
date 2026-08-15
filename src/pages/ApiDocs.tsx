@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
 import {
+import Seo from "@/components/Seo";
   Zap,
   ArrowLeft,
   Copy,
@@ -173,6 +174,7 @@ function CopyButton({ text }: { text: string }) {
 const ApiDocs = () => {
   return (
     <div className="min-h-screen bg-background">
+      <Seo title={"SMM API Documentation | ViralPeak"} description={"Full ViralPeak API reference: authentication, endpoints for placing orders, checking status and balance, rate limits and status codes."} path="/api-docs" />
       <PageHeader title="API Docs" />
 
       <main className="container mx-auto px-4 py-12 max-w-4xl">

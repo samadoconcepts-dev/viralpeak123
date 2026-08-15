@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+import Seo from "@/components/Seo";
   Search,
   Instagram,
   Youtube,
@@ -145,6 +146,7 @@ const Services = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo title={"Social Media Services & SMM Catalog | ViralPeak"} description={"Browse thousands of social media growth services: followers, likes, views, comments and subscribers across Instagram, TikTok, YouTube, Twitter and more."} path="/services" />
       <PageHeader title="Services" />
 
       <main className="container mx-auto px-4 py-8 max-w-6xl">

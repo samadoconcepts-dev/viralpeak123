@@ -17,6 +17,7 @@ import {
   HelpCircle,
 } from "lucide-react";
 import {
+import Seo from "@/components/Seo";
   Accordion,
   AccordionContent,
   AccordionItem,
@@ -145,6 +146,7 @@ const Pricing = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <Seo title={"Pricing & Volume Discounts | ViralPeak"} description={"Transparent ViralPeak pricing with free entry, subscription tiers and automatic volume discounts of up to 40% as your order size grows."} path="/pricing" />
       <PageHeader title="Pricing" />
 
       <main className="container mx-auto px-4 py-12 max-w-6xl">

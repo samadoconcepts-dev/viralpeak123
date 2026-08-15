@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
 import {
+import Seo from "@/components/Seo";
   Accordion,
   AccordionContent,
   AccordionItem,
@@ -55,6 +56,7 @@ const categories = [
 
 const HelpFaq = () => (
   <div className="min-h-screen bg-background">
+      <Seo title={"Help Centre & FAQ | ViralPeak"} description={"Answers to common ViralPeak questions on getting started, orders, payments, refills, refunds, wallet funding and account security."} path="/help" />
     <PageHeader title="Help & FAQ" />
 
     <main className="container mx-auto px-4 py-12 max-w-3xl">

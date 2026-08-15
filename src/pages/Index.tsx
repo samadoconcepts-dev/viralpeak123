@@ -6,10 +6,12 @@ import ServicesSection from "@/components/ServicesSection";
 import ResultsSection from "@/components/ResultsSection";
 import CTASection from "@/components/CTASection";
 import Footer from "@/components/Footer";
+import Seo from "@/components/Seo";
 
 const Index = () => {
   return (
     <div className="min-h-screen bg-background">
+      <Seo title={"ViralPeak | Social Media Growth & SMM Panel"} description={"Grow on Instagram, TikTok, YouTube and more with fast, safe SMM services, virtual numbers, eSIMs and temporary email. Fund your wallet in Naira or crypto."} path="/" />
       <Navbar />
       <HeroSection />
       <StatsBar />

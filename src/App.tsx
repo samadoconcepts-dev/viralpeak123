@@ -50,6 +50,7 @@ import WhatsAppChat from "@/components/WhatsAppChat";
 
 const queryClient = new QueryClient();
 
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>

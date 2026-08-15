@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatNaira } from "@/lib/utils";
@@ -20,7 +21,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-import Seo from "@/components/Seo";
   Search,
   Instagram,
   Youtube,

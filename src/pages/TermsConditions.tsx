@@ -1,6 +1,6 @@
+import Seo from "@/components/Seo";
 import PageHeader from "@/components/PageHeader";
 import Footer from "@/components/Footer";
-import Seo from "@/components/Seo";
 
 export default function TermsConditions() {
   return (

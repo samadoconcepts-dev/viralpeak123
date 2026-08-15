@@ -1,8 +1,8 @@
+import Seo from "@/components/Seo";
 import { motion } from "framer-motion";
 import { Shield, Users, Globe, Heart } from "lucide-react";
 import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
-import Seo from "@/components/Seo";
 
 const values = [
   { icon: Shield, title: "Trust First", desc: "Every service is vetted for safety. We never risk your accounts." },

@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Input } from "@/components/ui/input";
@@ -8,7 +9,6 @@ import PageHeader from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Mail, MessageCircle, Clock, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import Seo from "@/components/Seo";
 
 const contactMethods = [
   { icon: Mail, title: "Email", value: "support@viralpeak.com", desc: "We respond within 2 hours" },

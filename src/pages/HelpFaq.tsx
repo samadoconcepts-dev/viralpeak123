@@ -1,9 +1,9 @@
+import Seo from "@/components/Seo";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
 import {
-import Seo from "@/components/Seo";
   Accordion,
   AccordionContent,
   AccordionItem,

@@ -1,3 +1,4 @@
+import Seo from "@/components/Seo";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,6 @@ import {
   HelpCircle,
 } from "lucide-react";
 import {
-import Seo from "@/components/Seo";
   Accordion,
   AccordionContent,
   AccordionItem,

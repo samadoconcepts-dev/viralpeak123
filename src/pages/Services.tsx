@@ -264,7 +264,7 @@ const Services = () => {
         {/* Service Grid */}
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <AnimatePresence mode="popLayout">
-            {filtered.map((s, i) => {
+            {filtered.slice(0, visibleCount).map((s, i) => {
               const country = detectCountryFromService(s.name, s.description, s.category);
               return (
                 <motion.div
@@ -337,6 +337,14 @@ const Services = () => {
             })}
           </AnimatePresence>
         </div>
+
+        {filtered.length > visibleCount && (
+          <div className="text-center mt-8">
+            <Button variant="outline" onClick={() => setVisibleCount((v) => v + 60)}>
+              Load more services ({filtered.length - visibleCount} left)
+            </Button>
+          </div>
+        )}
 
         {!loading && filtered.length === 0 && (
           <div className="text-center py-20">

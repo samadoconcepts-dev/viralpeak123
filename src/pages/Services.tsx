@@ -13,6 +13,7 @@ import PageHeader from "@/components/PageHeader";
 import SocialBoostSection from "@/components/SocialBoostSection";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllPaged } from "@/lib/supabase-paged";
 import {
   Select,
   SelectContent,

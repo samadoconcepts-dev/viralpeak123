@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllPaged } from "@/lib/supabase-paged";
 import { formatNaira } from "@/lib/utils";
 import { detectCountryFromService, getUniqueCountries } from "@/lib/country-detect";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";

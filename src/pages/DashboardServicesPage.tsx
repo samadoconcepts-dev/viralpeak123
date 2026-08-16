@@ -65,15 +65,15 @@ export default function DashboardServices() {
   const [sort, setSort] = useState("popular");
   const [countryFilter, setCountryFilter] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
+  const [category, setCategory] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(60);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
-      const { data } = await supabase
-        .from("services")
-        .select("*")
-        .eq("is_active", true)
-        .order("sort_order");
+      const data = await fetchAllPaged<Service>((from, to) =>
+        supabase.from("services").select("*").eq("is_active", true).order("sort_order").range(from, to)
+      );
       if (data) setServices(data as Service[]);
       setLoading(false);
     };
@@ -83,6 +83,22 @@ export default function DashboardServices() {
   // Dynamic platforms from data
   const platformsList = ["All", ...new Set(services.map((s) => s.platform))];
   const countries = getUniqueCountries(services.map((s) => `${s.name} ${s.description} ${s.category}`));
+
+  // Categories within the selected platform
+  const categoryList = Array.from(
+    new Set(
+      services
+        .filter((s) => platform === "All" || s.platform.toLowerCase() === platform.toLowerCase())
+        .map((s) => s.category)
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b));
+
+  const selectPlatform = (p: string) => {
+    setPlatform(p);
+    setCategory("all");
+    setVisibleCount(60);
+  };
 
   // Group services by platform for the hero grid
   const platformStats = platformsList
@@ -95,6 +111,7 @@ export default function DashboardServices() {
 
   let filtered = services.filter((s) => {
     const matchPlatform = platform === "All" || s.platform.toLowerCase() === platform.toLowerCase();
+    const matchCategory = category === "all" || s.category === category;
     const matchSearch = s.name.toLowerCase().includes(search.toLowerCase()) || s.category.toLowerCase().includes(search.toLowerCase());
     const matchCountry = (() => {
       if (countryFilter === "all") return true;
@@ -102,7 +119,7 @@ export default function DashboardServices() {
       if (countryFilter === "none") return !c;
       return c?.code === countryFilter;
     })();
-    return matchPlatform && matchSearch && matchCountry;
+    return matchPlatform && matchCategory && matchSearch && matchCountry;
   });
 
   if (sort === "price-low") filtered.sort((a, b) => a.price - b.price);

@@ -165,7 +165,7 @@ export default function DashboardServices() {
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.04 }}
-                  onClick={() => setPlatform(p.platform)}
+                  onClick={() => selectPlatform(p.platform)}
                   className={`text-left rounded-xl border bg-card p-2 sm:p-5 transition-all duration-300 group hover:-translate-y-1 hover:shadow-elevated min-w-0 flex flex-col items-center sm:items-start text-center sm:text-left ${
                     isActive ? "border-primary/50 dash-card-glow" : "border-border hover:border-primary/25"
                   }`}
@@ -209,7 +209,7 @@ export default function DashboardServices() {
                   size="sm"
                   variant={platform === p ? "default" : "outline"}
                   className="text-xs shrink-0 capitalize min-h-[36px]"
-                  onClick={() => setPlatform(p)}
+                  onClick={() => selectPlatform(p)}
                 >
                   {p}
                 </Button>

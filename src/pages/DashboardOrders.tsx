@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWallet } from "@/contexts/WalletContext";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllPaged } from "@/lib/supabase-paged";
 import { useSearchParams } from "react-router-dom";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import SocialBoostSection from "@/components/SocialBoostSection";
@@ -177,11 +178,14 @@ export default function DashboardOrders() {
   useEffect(() => {
     const loadServices = async () => {
       setServicesLoading(true);
-      const { data } = await supabase
-        .from("services")
-        .select("id, name, platform, price, min_order, max_order, description, category")
-        .eq("is_active", true)
-        .order("sort_order");
+      const data = await fetchAllPaged<any>((from, to) =>
+        supabase
+          .from("services")
+          .select("id, name, platform, price, min_order, max_order, description, category")
+          .eq("is_active", true)
+          .order("sort_order")
+          .range(from, to)
+      );
       if (data) {
         setServices(data as ServiceOption[]);
         const svcParam = searchParams.get("service");

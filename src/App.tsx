@@ -48,6 +48,7 @@ import AdminApiDashboard from "./pages/admin/AdminApiDashboard";
 import AdminMarkup from "./pages/admin/AdminMarkup";
 import AdminAudit from "./pages/admin/AdminAudit";
 import WhatsAppChat from "@/components/WhatsAppChat";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
 
 const queryClient = new QueryClient();
 
@@ -104,6 +105,7 @@ const App = () => (
               </Routes>
             </NotificationsProvider>
             <WhatsAppChat />
+            <ScrollToTopButton />
           </WalletProvider>
         </AuthProvider>
       </BrowserRouter>

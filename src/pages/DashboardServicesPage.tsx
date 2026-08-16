@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllPaged } from "@/lib/supabase-paged";
 import { formatNaira } from "@/lib/utils";
 import { detectCountryFromService, getUniqueCountries } from "@/lib/country-detect";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -64,15 +65,15 @@ export default function DashboardServices() {
   const [sort, setSort] = useState("popular");
   const [countryFilter, setCountryFilter] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
+  const [category, setCategory] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(60);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
-      const { data } = await supabase
-        .from("services")
-        .select("*")
-        .eq("is_active", true)
-        .order("sort_order");
+      const data = await fetchAllPaged<Service>((from, to) =>
+        supabase.from("services").select("*").eq("is_active", true).order("sort_order").range(from, to)
+      );
       if (data) setServices(data as Service[]);
       setLoading(false);
     };
@@ -82,6 +83,22 @@ export default function DashboardServices() {
   // Dynamic platforms from data
   const platformsList = ["All", ...new Set(services.map((s) => s.platform))];
   const countries = getUniqueCountries(services.map((s) => `${s.name} ${s.description} ${s.category}`));
+
+  // Categories within the selected platform
+  const categoryList = Array.from(
+    new Set(
+      services
+        .filter((s) => platform === "All" || s.platform.toLowerCase() === platform.toLowerCase())
+        .map((s) => s.category)
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b));
+
+  const selectPlatform = (p: string) => {
+    setPlatform(p);
+    setCategory("all");
+    setVisibleCount(60);
+  };
 
   // Group services by platform for the hero grid
   const platformStats = platformsList
@@ -94,6 +111,7 @@ export default function DashboardServices() {
 
   let filtered = services.filter((s) => {
     const matchPlatform = platform === "All" || s.platform.toLowerCase() === platform.toLowerCase();
+    const matchCategory = category === "all" || s.category === category;
     const matchSearch = s.name.toLowerCase().includes(search.toLowerCase()) || s.category.toLowerCase().includes(search.toLowerCase());
     const matchCountry = (() => {
       if (countryFilter === "all") return true;
@@ -101,7 +119,7 @@ export default function DashboardServices() {
       if (countryFilter === "none") return !c;
       return c?.code === countryFilter;
     })();
-    return matchPlatform && matchSearch && matchCountry;
+    return matchPlatform && matchCategory && matchSearch && matchCountry;
   });
 
   if (sort === "price-low") filtered.sort((a, b) => a.price - b.price);
@@ -147,7 +165,7 @@ export default function DashboardServices() {
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.04 }}
-                  onClick={() => setPlatform(p.platform)}
+                  onClick={() => selectPlatform(p.platform)}
                   className={`text-left rounded-xl border bg-card p-2 sm:p-5 transition-all duration-300 group hover:-translate-y-1 hover:shadow-elevated min-w-0 flex flex-col items-center sm:items-start text-center sm:text-left ${
                     isActive ? "border-primary/50 dash-card-glow" : "border-border hover:border-primary/25"
                   }`}
@@ -191,7 +209,7 @@ export default function DashboardServices() {
                   size="sm"
                   variant={platform === p ? "default" : "outline"}
                   className="text-xs shrink-0 capitalize min-h-[36px]"
-                  onClick={() => setPlatform(p)}
+                  onClick={() => selectPlatform(p)}
                 >
                   {p}
                 </Button>
@@ -206,7 +224,7 @@ export default function DashboardServices() {
               <Input
                 placeholder="Search services..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setSearch(e.target.value); setVisibleCount(60); }}
                 className="pl-9 text-sm min-h-[44px] w-full"
               />
             </div>
@@ -220,6 +238,17 @@ export default function DashboardServices() {
               <SlidersHorizontal className="w-4 h-4" />
             </Button>
             <div className="hidden sm:flex gap-2">
+              {categoryList.length > 1 && (
+                <Select value={category} onValueChange={(v) => { setCategory(v); setVisibleCount(60); }}>
+                  <SelectTrigger className="w-[170px] text-xs min-h-[44px]"><SelectValue placeholder="Category" /></SelectTrigger>
+                  <SelectContent className="max-h-[50vh]">
+                    <SelectItem value="all">All Categories</SelectItem>
+                    {categoryList.map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               {countries.length > 0 && (
                 <Select value={countryFilter} onValueChange={setCountryFilter}>
                   <SelectTrigger className="w-[140px] text-xs min-h-[44px]"><SelectValue placeholder="Region" /></SelectTrigger>
@@ -246,6 +275,17 @@ export default function DashboardServices() {
           {/* Mobile collapsible filters */}
           {showFilters && (
             <div className="grid grid-cols-1 gap-2 mt-3 sm:hidden">
+              {categoryList.length > 1 && (
+                <Select value={category} onValueChange={(v) => { setCategory(v); setVisibleCount(60); }}>
+                  <SelectTrigger className="text-xs min-h-[44px] w-full"><SelectValue placeholder="Category" /></SelectTrigger>
+                  <SelectContent className="max-h-[50vh]">
+                    <SelectItem value="all">All Categories</SelectItem>
+                    {categoryList.map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               {countries.length > 0 && (
                 <Select value={countryFilter} onValueChange={setCountryFilter}>
                   <SelectTrigger className="text-xs min-h-[44px] w-full"><SelectValue placeholder="Region" /></SelectTrigger>
@@ -287,7 +327,7 @@ export default function DashboardServices() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {filtered.map((s, i) => {
+            {filtered.slice(0, visibleCount).map((s, i) => {
               const country = detectCountryFromService(s.name, s.description, s.category);
               return (
                 <motion.div key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.02, 0.3) }}>
@@ -343,6 +383,14 @@ export default function DashboardServices() {
                 </motion.div>
               );
             })}
+          </div>
+        )}
+
+        {!loading && filtered.length > visibleCount && (
+          <div className="text-center mt-6">
+            <Button variant="outline" onClick={() => setVisibleCount((v) => v + 60)}>
+              Load more services ({filtered.length - visibleCount} left)
+            </Button>
           </div>
         )}
       </div>

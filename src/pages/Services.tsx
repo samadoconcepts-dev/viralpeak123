@@ -13,6 +13,7 @@ import PageHeader from "@/components/PageHeader";
 import SocialBoostSection from "@/components/SocialBoostSection";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllPaged } from "@/lib/supabase-paged";
 import {
   Select,
   SelectContent,
@@ -96,14 +97,14 @@ const Services = () => {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("popular");
   const [countryFilter, setCountryFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(60);
 
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase
-        .from("services")
-        .select("*")
-        .eq("is_active", true)
-        .order("sort_order");
+      const data = await fetchAllPaged<Service>((from, to) =>
+        supabase.from("services").select("*").eq("is_active", true).order("sort_order").range(from, to)
+      );
       if (data) setServices(data as Service[]);
       setLoading(false);
     };
@@ -117,8 +118,19 @@ const Services = () => {
   const activePlatforms = ["all", ...new Set(services.map((s) => s.platform.toLowerCase()))];
   const visiblePlatforms = platformDefs.filter((p) => activePlatforms.includes(p.key));
 
+  // Categories available within the selected platform
+  const categories = Array.from(
+    new Set(
+      services
+        .filter((s) => activePlatform === "all" || s.platform.toLowerCase() === activePlatform)
+        .map((s) => s.category)
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b));
+
   const filtered = services
     .filter((s) => activePlatform === "all" || s.platform.toLowerCase() === activePlatform)
+    .filter((s) => categoryFilter === "all" || s.category === categoryFilter)
     .filter((s) => {
       if (countryFilter === "all") return true;
       const country = detectCountryFromService(s.name, s.description, s.category);
@@ -186,7 +198,7 @@ const Services = () => {
             {visiblePlatforms.map((p) => (
               <button
                 key={p.key}
-                onClick={() => setActivePlatform(p.key)}
+                onClick={() => { setActivePlatform(p.key); setCategoryFilter("all"); setVisibleCount(60); }}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all border ${
                   activePlatform === p.key
                     ? "bg-primary text-primary-foreground border-primary shadow-professional"
@@ -202,8 +214,21 @@ const Services = () => {
           <div className="flex gap-3">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input placeholder="Search services..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 h-10" />
+              <Input placeholder="Search services..." value={search} onChange={(e) => { setSearch(e.target.value); setVisibleCount(60); }} className="pl-9 h-10" />
             </div>
+            {categories.length > 1 && (
+              <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setVisibleCount(60); }}>
+                <SelectTrigger className="w-44 h-10">
+                  <SelectValue placeholder="Category" />
+                </SelectTrigger>
+                <SelectContent className="max-h-[50vh]">
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {categories.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             {countries.length > 0 && (
               <Select value={countryFilter} onValueChange={setCountryFilter}>
                 <SelectTrigger className="w-36 h-10">
@@ -239,7 +264,7 @@ const Services = () => {
         {/* Service Grid */}
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <AnimatePresence mode="popLayout">
-            {filtered.map((s, i) => {
+            {filtered.slice(0, visibleCount).map((s, i) => {
               const country = detectCountryFromService(s.name, s.description, s.category);
               return (
                 <motion.div
@@ -312,6 +337,14 @@ const Services = () => {
             })}
           </AnimatePresence>
         </div>
+
+        {filtered.length > visibleCount && (
+          <div className="text-center mt-8">
+            <Button variant="outline" onClick={() => setVisibleCount((v) => v + 60)}>
+              Load more services ({filtered.length - visibleCount} left)
+            </Button>
+          </div>
+        )}
 
         {!loading && filtered.length === 0 && (
           <div className="text-center py-20">

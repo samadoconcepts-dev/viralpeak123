@@ -327,7 +327,7 @@ export default function DashboardServices() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {filtered.map((s, i) => {
+            {filtered.slice(0, visibleCount).map((s, i) => {
               const country = detectCountryFromService(s.name, s.description, s.category);
               return (
                 <motion.div key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.02, 0.3) }}>
@@ -383,6 +383,14 @@ export default function DashboardServices() {
                 </motion.div>
               );
             })}
+          </div>
+        )}
+
+        {!loading && filtered.length > visibleCount && (
+          <div className="text-center mt-6">
+            <Button variant="outline" onClick={() => setVisibleCount((v) => v + 60)}>
+              Load more services ({filtered.length - visibleCount} left)
+            </Button>
           </div>
         )}
       </div>

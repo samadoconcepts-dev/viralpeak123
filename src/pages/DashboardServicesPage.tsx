@@ -224,7 +224,7 @@ export default function DashboardServices() {
               <Input
                 placeholder="Search services..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setSearch(e.target.value); setVisibleCount(60); }}
                 className="pl-9 text-sm min-h-[44px] w-full"
               />
             </div>
@@ -238,6 +238,17 @@ export default function DashboardServices() {
               <SlidersHorizontal className="w-4 h-4" />
             </Button>
             <div className="hidden sm:flex gap-2">
+              {categoryList.length > 1 && (
+                <Select value={category} onValueChange={(v) => { setCategory(v); setVisibleCount(60); }}>
+                  <SelectTrigger className="w-[170px] text-xs min-h-[44px]"><SelectValue placeholder="Category" /></SelectTrigger>
+                  <SelectContent className="max-h-[50vh]">
+                    <SelectItem value="all">All Categories</SelectItem>
+                    {categoryList.map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               {countries.length > 0 && (
                 <Select value={countryFilter} onValueChange={setCountryFilter}>
                   <SelectTrigger className="w-[140px] text-xs min-h-[44px]"><SelectValue placeholder="Region" /></SelectTrigger>
@@ -264,6 +275,17 @@ export default function DashboardServices() {
           {/* Mobile collapsible filters */}
           {showFilters && (
             <div className="grid grid-cols-1 gap-2 mt-3 sm:hidden">
+              {categoryList.length > 1 && (
+                <Select value={category} onValueChange={(v) => { setCategory(v); setVisibleCount(60); }}>
+                  <SelectTrigger className="text-xs min-h-[44px] w-full"><SelectValue placeholder="Category" /></SelectTrigger>
+                  <SelectContent className="max-h-[50vh]">
+                    <SelectItem value="all">All Categories</SelectItem>
+                    {categoryList.map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               {countries.length > 0 && (
                 <Select value={countryFilter} onValueChange={setCountryFilter}>
                   <SelectTrigger className="text-xs min-h-[44px] w-full"><SelectValue placeholder="Region" /></SelectTrigger>

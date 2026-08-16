@@ -97,14 +97,14 @@ const Services = () => {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("popular");
   const [countryFilter, setCountryFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(60);
 
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase
-        .from("services")
-        .select("*")
-        .eq("is_active", true)
-        .order("sort_order");
+      const data = await fetchAllPaged<Service>((from, to) =>
+        supabase.from("services").select("*").eq("is_active", true).order("sort_order").range(from, to)
+      );
       if (data) setServices(data as Service[]);
       setLoading(false);
     };
@@ -120,6 +120,7 @@ const Services = () => {
 
   const filtered = services
     .filter((s) => activePlatform === "all" || s.platform.toLowerCase() === activePlatform)
+    .filter((s) => categoryFilter === "all" || s.category === categoryFilter)
     .filter((s) => {
       if (countryFilter === "all") return true;
       const country = detectCountryFromService(s.name, s.description, s.category);

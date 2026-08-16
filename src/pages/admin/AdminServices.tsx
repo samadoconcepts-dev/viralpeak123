@@ -206,7 +206,7 @@ export default function AdminServices() {
     if (selectedExternal.size === 0) return;
     setImporting(true);
     const selected = externalServices.filter((s: any) => selectedExternal.has(String(s.service || s.id)));
-    const chunkSize = 50;
+    const chunkSize = 25; // server caps import_services at 25 per request
     let imported = 0;
     let skipped = 0;
     let failed = false;

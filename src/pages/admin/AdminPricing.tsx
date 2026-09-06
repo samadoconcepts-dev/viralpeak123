@@ -41,19 +41,55 @@ const emptyPlan: Omit<Plan, "id"> = {
   is_active: true,
 };
 
+interface Tier {
+  id: string;
+  label: string;
+  min_spend: number;
+  max_spend: number | null;
+  discount_percent: number;
+  sort_order: number;
+  is_active: boolean;
+}
+
 export default function AdminPricing() {
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [tiers, setTiers] = useState<Tier[]>([]);
+  const [savingTiers, setSavingTiers] = useState(false);
   const [editing, setEditing] = useState<Partial<Plan> | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [featuresText, setFeaturesText] = useState("");
   const { toast } = useToast();
 
   const load = async () => {
-    const { data } = await supabase.from("pricing_plans").select("*").order("sort_order");
-    setPlans((data as Plan[]) ?? []);
+    const [planRes, tierRes] = await Promise.all([
+      supabase.from("pricing_plans").select("*").order("sort_order"),
+      supabase.from("volume_discount_tiers").select("*").order("sort_order"),
+    ]);
+    setPlans((planRes.data as Plan[]) ?? []);
+    setTiers((tierRes.data as any[] as Tier[]) ?? []);
   };
 
   useEffect(() => { load(); }, []);
+
+  const updateTier = (id: string, field: keyof Tier, value: any) =>
+    setTiers((prev) => prev.map((t) => (t.id === id ? { ...t, [field]: value } : t)));
+
+  const saveTiers = async () => {
+    setSavingTiers(true);
+    for (const t of tiers) {
+      await supabase.from("volume_discount_tiers").update({
+        label: t.label,
+        min_spend: t.min_spend,
+        max_spend: t.max_spend,
+        discount_percent: t.discount_percent,
+        is_active: t.is_active,
+      }).eq("id", t.id);
+    }
+    setSavingTiers(false);
+    toast({ title: "Volume discount tiers saved" });
+    load();
+  };
+
 
   const openEdit = (plan: Partial<Plan>, creating: boolean) => {
     setEditing(plan);
@@ -146,7 +182,58 @@ export default function AdminPricing() {
             </Table>
           </CardContent>
         </Card>
+
+        <Card className="border-border/60">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <DollarSign className="w-4 h-4 text-primary" />
+              Volume Discount Tiers
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              Applied automatically on the server at checkout, based on each customer's completed spend in the last 30 days.
+            </p>
+            {tiers.length === 0 ? (
+              <p className="text-xs text-muted-foreground py-4 text-center">No tiers configured.</p>
+            ) : (
+              tiers.map((t) => (
+                <div key={t.id} className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end p-3 rounded-lg border border-border bg-muted/20">
+                  <div className="space-y-1">
+                    <Label className="text-[10px]">Label</Label>
+                    <Input value={t.label} onChange={(e) => updateTier(t.id, "label", e.target.value)} className="text-xs h-8" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[10px]">Min spend (₦)</Label>
+                    <Input type="number" value={t.min_spend} onChange={(e) => updateTier(t.id, "min_spend", Number(e.target.value))} className="text-xs h-8" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[10px]">Max spend (₦, blank = no cap)</Label>
+                    <Input
+                      type="number"
+                      value={t.max_spend ?? ""}
+                      onChange={(e) => updateTier(t.id, "max_spend", e.target.value === "" ? null : Number(e.target.value))}
+                      className="text-xs h-8"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[10px]">Discount %</Label>
+                    <Input type="number" value={t.discount_percent} onChange={(e) => updateTier(t.id, "discount_percent", Number(e.target.value))} className="text-xs h-8" />
+                  </div>
+                  <div className="flex items-center gap-2 pb-1">
+                    <Switch checked={t.is_active} onCheckedChange={(v) => updateTier(t.id, "is_active", v)} />
+                    <Label className="text-[10px]">Active</Label>
+                  </div>
+                </div>
+              ))
+            )}
+            <Button onClick={saveTiers} disabled={savingTiers} className="rounded-lg">
+              {savingTiers ? "Saving..." : "Save Tiers"}
+            </Button>
+          </CardContent>
+        </Card>
       </motion.div>
+
 
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">

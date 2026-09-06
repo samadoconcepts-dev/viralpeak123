@@ -1,5 +1,6 @@
 import Seo from "@/components/Seo";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -25,109 +26,54 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
-const plans = [
-  {
-    name: "Starter",
-    icon: Rocket,
-    description: "Perfect for creators just getting started with social growth.",
-    price: 0,
-    priceLabel: "Free",
-    period: "",
-    highlight: false,
-    features: [
-      "Access to all platforms",
-      "Standard delivery speed",
-      "Email support",
-      "Basic analytics",
-      "Pay-as-you-go pricing",
-      "No minimum deposit",
-    ],
-    cta: "Get Started Free",
-  },
-  {
-    name: "Pro",
-    icon: Star,
-    description: "For serious creators and small agencies scaling their growth.",
-    price: 45000,
-    priceLabel: "₦45,000",
-    period: "/mo",
-    highlight: true,
-    badge: "Most Popular",
-    features: [
-      "Everything in Starter",
-      "10% discount on all services",
-      "Priority delivery speed",
-      "Priority support (live chat)",
-      "Advanced analytics dashboard",
-      "Bulk order tools",
-      "Custom order scheduling",
-    ],
-    cta: "Start Pro Trial",
-  },
-  {
-    name: "Agency",
-    icon: Users,
-    description: "Built for agencies managing multiple client accounts at scale.",
-    price: 150000,
-    priceLabel: "₦150,000",
-    period: "/mo",
-    highlight: false,
-    features: [
-      "Everything in Pro",
-      "20% discount on all services",
-      "Fastest delivery priority",
-      "Dedicated account manager",
-      "White-label child panels",
-      "Team member access (5 seats)",
-      "Custom API rate limits",
-      "Invoice billing",
-    ],
-    cta: "Contact Sales",
-  },
-  {
-    name: "Enterprise",
-    icon: Building2,
-    description: "Custom solutions for large-scale resellers and enterprises.",
-    price: null,
-    priceLabel: "Custom",
-    period: "",
-    highlight: false,
-    features: [
-      "Everything in Agency",
-      "Up to 40% bulk discounts",
-      "Unlimited team seats",
-      "Custom API integrations",
-      "SLA guarantees",
-      "24/7 priority phone support",
-      "Custom service packages",
-      "Volume-based pricing tiers",
-    ],
-    cta: "Talk to Us",
-  },
-];
+interface DbPlan {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  period: string;
+  is_highlighted: boolean;
+  badge: string | null;
+  features: string[];
+  cta_text: string;
+}
 
-const bulkTiers = [
-  { volume: "₦0 - ₦149,999", discount: "0%", label: "Standard" },
-  { volume: "₦150K - ₦749K", discount: "5%", label: "Bronze" },
-  { volume: "₦750K - ₦2.9M", discount: "10%", label: "Silver" },
-  { volume: "₦3M - ₦7.4M", discount: "15%", label: "Gold" },
-  { volume: "₦7.5M - ₦14.9M", discount: "25%", label: "Platinum" },
-  { volume: "₦15M+", discount: "40%", label: "Diamond" },
-];
+interface DbTier {
+  id: string;
+  label: string;
+  min_spend: number;
+  max_spend: number | null;
+  discount_percent: number;
+}
+
+const planIcons = [Rocket, Star, Users, Building2];
+
+const compactNaira = (n: number) => {
+  if (n >= 1_000_000) return `₦${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)}M`;
+  if (n >= 1_000) return `₦${(n / 1_000).toFixed(n % 1_000 === 0 ? 0 : 1)}K`;
+  return `₦${n}`;
+};
+
+const tierRange = (t: DbTier) =>
+  t.max_spend === null
+    ? `${compactNaira(Number(t.min_spend))}+`
+    : `${compactNaira(Number(t.min_spend))} - ${compactNaira(Number(t.max_spend) - 1)}`;
+
 
 const faqs = [
   {
-    q: "How do bulk discounts work?",
-    a: "Bulk discounts are automatically applied based on your monthly spending. The more you spend, the higher your discount tier. Discounts reset on the 1st of each month.",
+    q: "How do volume discounts work?",
+    a: "Volume discounts are applied automatically at checkout based on how much you have spent in the last 30 days. The discount is calculated on our servers, so the price you see is the price you pay.",
   },
   {
-    q: "Can I switch plans at any time?",
-    a: "Yes, you can upgrade or downgrade your plan at any time. Upgrades take effect immediately, and downgrades apply at the start of your next billing cycle.",
+    q: "Are subscription plans available now?",
+    a: "Subscription billing is not live yet. Every account is currently on pay-as-you-go with automatic volume discounts. Contact us if you want early access to Pro, Agency or Enterprise terms.",
   },
   {
-    q: "Do plan discounts stack with bulk discounts?",
-    a: "Yes! Your plan discount and bulk volume discount stack together. For example, an Agency plan (20%) combined with Gold tier (15%) gives you 35% total savings.",
+    q: "Do plan discounts stack with volume discounts?",
+    a: "Once subscription billing goes live, the plan discount will stack with your volume tier. Today only the volume discount is applied.",
   },
+
   {
     q: "What payment methods do you accept?",
     a: "We accept all major credit cards, PayPal, cryptocurrency (BTC, ETH, USDT), and bank transfers for Enterprise accounts.",
@@ -144,6 +90,27 @@ const faqs = [
 
 const Pricing = () => {
   const [annual, setAnnual] = useState(false);
+  const [plans, setPlans] = useState<DbPlan[]>([]);
+  const [tiers, setTiers] = useState<DbTier[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      const [planRes, tierRes] = await Promise.all([
+        supabase.from("pricing_plans").select("*").eq("is_active", true).order("sort_order"),
+        supabase.from("volume_discount_tiers").select("*").eq("is_active", true).order("sort_order"),
+      ]);
+      setPlans(
+        ((planRes.data as any[]) ?? []).map((p) => ({
+          ...p,
+          features: Array.isArray(p.features) ? (p.features as string[]) : [],
+        })),
+      );
+      setTiers((tierRes.data as any[] as DbTier[]) ?? []);
+      setLoading(false);
+    };
+    load();
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">
@@ -185,11 +152,18 @@ const Pricing = () => {
 
         {/* Plan Cards */}
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-20">
+          {loading && plans.length === 0 &&
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-80 rounded-xl border border-border/60 bg-muted/30 animate-pulse" />
+            ))}
           {plans.map((plan, i) => {
-            const displayPrice = plan.price !== null && annual ? Math.round(plan.price * 0.8) : plan.price;
+            const Icon = planIcons[i % planIcons.length];
+            const isCustom = plan.period === "custom";
+            const price = Number(plan.price) || 0;
+            const displayPrice = annual && price > 0 ? Math.round(price * 0.8) : price;
             return (
               <motion.div
-                key={plan.name}
+                key={plan.id}
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.06 }}
@@ -203,11 +177,11 @@ const Pricing = () => {
                     </Badge>
                   </div>
                 )}
-                <Card className={`h-full flex flex-col shadow-professional ${plan.highlight ? "border-primary/40 ring-1 ring-primary/20" : "border-border/60"}`}>
+                <Card className={`h-full flex flex-col shadow-professional ${plan.is_highlighted ? "border-primary/40 ring-1 ring-primary/20" : "border-border/60"}`}>
                   <CardHeader className="pb-2">
                     <div className="flex items-center gap-2 mb-2">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${plan.highlight ? "gradient-primary" : "bg-accent"}`}>
-                        <plan.icon className={`w-4 h-4 ${plan.highlight ? "text-primary-foreground" : "text-primary"}`} />
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${plan.is_highlighted ? "gradient-primary" : "bg-accent"}`}>
+                        <Icon className={`w-4 h-4 ${plan.is_highlighted ? "text-primary-foreground" : "text-primary"}`} />
                       </div>
                       <CardTitle className="text-base font-heading">{plan.name}</CardTitle>
                     </div>
@@ -216,9 +190,9 @@ const Pricing = () => {
                   <CardContent className="flex flex-col flex-1">
                     <div className="mb-5">
                       <span className="font-heading text-3xl font-bold text-foreground">
-                        {displayPrice !== null ? formatNaira(displayPrice, 0) : plan.priceLabel}
+                        {isCustom ? "Custom" : price === 0 ? "Free" : formatNaira(displayPrice, 0)}
                       </span>
-                      {plan.period && (
+                      {!isCustom && plan.period && (
                         <span className="text-sm text-muted-foreground">{plan.period}</span>
                       )}
                     </div>
@@ -234,15 +208,16 @@ const Pricing = () => {
 
                     <Button
                       asChild
-                      className={`w-full rounded-lg font-semibold h-10 ${plan.highlight ? "shadow-professional" : ""}`}
-                      variant={plan.highlight ? "default" : "outline"}
+                      className={`w-full rounded-lg font-semibold h-10 ${plan.is_highlighted ? "shadow-professional" : ""}`}
+                      variant={plan.is_highlighted ? "default" : "outline"}
                     >
-                      <Link to={plan.cta.toLowerCase().includes("contact") ? "/contact" : "/auth"}>
-                        {plan.cta}
+                      <Link to={/contact|talk|sales/i.test(plan.cta_text) ? "/contact" : "/auth"}>
+                        {plan.cta_text}
                       </Link>
                     </Button>
                   </CardContent>
                 </Card>
+
               </motion.div>
             );
           })}
@@ -261,14 +236,14 @@ const Pricing = () => {
               Spend More, <span className="text-gradient-primary">Save More</span>
             </h2>
             <p className="text-sm text-muted-foreground mt-2 max-w-md mx-auto">
-              Discounts are applied automatically based on your monthly spending. Stack with plan discounts for maximum savings.
+              Discounts are applied automatically at checkout based on your spending over the last 30 days.
             </p>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            {bulkTiers.map((tier, i) => (
+            {tiers.map((tier, i) => (
               <motion.div
-                key={tier.label}
+                key={tier.id}
                 initial={{ opacity: 0, scale: 0.95 }}
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
@@ -277,10 +252,11 @@ const Pricing = () => {
                 <Card className="text-center shadow-professional border-border/60 hover:border-primary/20 transition-all">
                   <CardContent className="p-4">
                     <Badge variant="secondary" className="text-[10px] font-bold mb-2">{tier.label}</Badge>
-                    <p className="font-heading text-2xl font-bold text-primary mb-1">{tier.discount}</p>
-                    <p className="text-[10px] text-muted-foreground font-medium">{tier.volume}</p>
+                    <p className="font-heading text-2xl font-bold text-primary mb-1">{Number(tier.discount_percent)}%</p>
+                    <p className="text-[10px] text-muted-foreground font-medium">{tierRange(tier)}</p>
                   </CardContent>
                 </Card>
+
               </motion.div>
             ))}
           </div>
@@ -298,11 +274,12 @@ const Pricing = () => {
                   <HelpCircle className="w-5 h-5 text-primary-foreground" />
                 </div>
                 <div className="text-center sm:text-left">
-                  <p className="text-sm font-semibold text-foreground mb-0.5">Example: Agency + Gold Tier</p>
+                  <p className="text-sm font-semibold text-foreground mb-0.5">Example: Gold Tier</p>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Agency plan (20% off) + ₦4M/month spend (Gold = 15% off) = <span className="font-bold text-primary">35% total savings</span>. 
-                    A ₦10,000 service costs just ₦6,500 instead.
+                    Spend ₦4M in the last 30 days and you reach Gold = <span className="font-bold text-primary">15% off every order</span>.
+                    A ₦10,000 order costs just ₦8,500, applied automatically at checkout.
                   </p>
+
                 </div>
               </CardContent>
             </Card>

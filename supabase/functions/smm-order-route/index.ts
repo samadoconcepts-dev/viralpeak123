@@ -197,11 +197,34 @@ serve(async (req) => {
       const ranked = rankProviders(enriched);
       let attempt = 0;
       let lastError = "";
+      let skippedForFunds = 0;
+      const balanceCache = new Map<string, number | null>();
 
       for (const mapping of ranked) {
-        attempt++;
         const provider = mapping.provider;
         const apiKey = decryptKey(provider.api_key_encrypted);
+        const requiredCost = mapping.provider_price * (quantity / 1000);
+
+        // Pre-flight funds check: never burn an attempt (or the user's money) on a
+        // panel that cannot cover this order. Unknown balance = attempt anyway.
+        const providerBalance = await getProviderBalance(balanceCache, provider.api_url, apiKey, provider.id);
+        if (providerBalance !== null && providerBalance < requiredCost) {
+          skippedForFunds++;
+          lastError = `${provider.name} has insufficient provider balance`;
+          await supabase.from("api_logs").insert({
+            provider_id: provider.id,
+            order_id,
+            action: "order.skip_low_balance",
+            request_method: "POST",
+            request_url: provider.api_url,
+            request_body: { required: requiredCost, balance: providerBalance },
+            error: lastError,
+            duration_ms: 0,
+          });
+          continue;
+        }
+
+        attempt++;
 
         const addParams: Record<string, string | number> = {
           service: mapping.external_service_id,

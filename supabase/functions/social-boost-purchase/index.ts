@@ -390,10 +390,20 @@ async function handleEsimBuy(supabase: any, userId: string, body: any) {
     return json({ error: "Insufficient wallet balance", required: costNgn, available: balance, shortfall: costNgn - balance }, 402);
   }
 
+  // Provider funds pre-flight: eSIM Access debits our supplier account, so a dry
+  // account can only produce a charge-then-refund loop. Block before any charge.
+  const supplier = await esimBalance();
+  if (supplier.known && supplier.usd < totalUsd) {
+    return json({
+      error: "eSIM plans are temporarily unavailable while we top up our supplier account. You have not been charged.",
+      unavailable: true,
+    }, 503);
+  }
+
   const ref = `SB-ESIM-${Date.now()}`;
   const transactionId = `VP-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  await chargeWallet(supabase, userId, costNgn, `eSIM: ${pkg.name}`, ref);
 
+  // Order FIRST — the wallet is charged only once the provider accepts the order.
   const orderResp = await esim("esim/order", {
     transactionId,
     amount: pkg.price * count,
@@ -401,8 +411,20 @@ async function handleEsimBuy(supabase: any, userId: string, body: any) {
   });
 
   if (!orderResp.ok || !orderResp.data?.success) {
-    await refundWallet(supabase, userId, costNgn, `Refund: eSIM order failed`, `RFD-${ref}`);
-    return json({ error: orderResp.data?.errorMsg || "eSIM order failed" }, 502);
+    const msg = String(orderResp.data?.errorMsg || "");
+    const funds = /balance|insufficient|fund/i.test(msg);
+    return json({
+      error: funds
+        ? "eSIM plans are temporarily unavailable while we top up our supplier account. You have not been charged."
+        : (msg || "eSIM order failed"),
+      unavailable: funds,
+    }, funds ? 503 : 502);
+  }
+
+  try {
+    await chargeWallet(supabase, userId, costNgn, `eSIM: ${pkg.name}`, ref);
+  } catch (_e) {
+    return json({ error: "Could not charge wallet, please contact support with this reference: " + transactionId }, 500);
   }
   const orderNo = orderResp.data?.obj?.orderNo;
 

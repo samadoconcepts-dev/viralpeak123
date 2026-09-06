@@ -732,6 +732,9 @@ Deno.serve(async (req) => {
 
       case "rental.rent": return handleRentalRent(supabase, user.id, body);
       case "rental.renew": return handleRentalRenew(supabase, user.id, body);
+      case "rental.list": return handleRentalList(supabase, user.id);
+      case "rental.sms": return handleRentalSms(supabase, user.id, body);
+
       case "email.buy": return handleEmailBuy(supabase, user.id, body);
       case "email.status": return handleEmailStatus(supabase, user.id, body);
       case "email.cancel": return handleEmailCancel(supabase, user.id, body);

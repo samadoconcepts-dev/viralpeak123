@@ -465,6 +465,8 @@ Deno.serve(async (req) => {
     switch (action) {
       case "otp.buy": return handleOtpBuy(supabase, user.id, body);
       case "otp.setStatus": return handleOtpSetStatus(supabase, user.id, body);
+      case "otp.status": return handleOtpStatus(supabase, user.id, body);
+
       case "rental.rent": return handleRentalRent(supabase, user.id, body);
       case "rental.renew": return handleRentalRenew(supabase, user.id, body);
       case "email.buy": return handleEmailBuy(supabase, user.id, body);

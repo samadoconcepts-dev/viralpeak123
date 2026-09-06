@@ -297,6 +297,7 @@ Deno.serve(async (req) => {
         status: "pending",
         description: `Crypto deposit via NOWPayments ($${amountUsd} in ${payCurrency.toUpperCase()})`,
         reference: orderId,
+        provider_payment_id: String(data.payment_id),
       });
       if (txErr) {
         console.error("Pending crypto tx error:", txErr);
@@ -328,11 +329,17 @@ Deno.serve(async (req) => {
 
       const status = String(data.payment_status || "");
       const orderId = String(data.order_id || "");
-      if (orderId && (status === "finished" || status === "confirmed")) {
+      if (orderId) {
         const { data: tx } = await supabase
-          .from("transactions").select("id, status, user_id").eq("reference", orderId).maybeSingle();
-        if (tx && tx.user_id === user.id && tx.status !== "completed") {
-          await supabase.from("transactions").update({ status: "completed" }).eq("id", tx.id);
+          .from("transactions").select("id, status, user_id, provider_payment_id").eq("reference", orderId).maybeSingle();
+        if (tx && tx.user_id === user.id) {
+          if (!tx.provider_payment_id) {
+            await supabase.from("transactions").update({ provider_payment_id: paymentId }).eq("id", tx.id);
+          }
+          const next = mapStatus(status);
+          if (next !== "pending" && tx.status === "pending") {
+            await supabase.from("transactions").update({ status: next }).eq("id", tx.id).eq("status", "pending");
+          }
         }
       }
       return json({
@@ -389,6 +396,7 @@ Deno.serve(async (req) => {
         status: "pending",
         description: `Crypto deposit via NOWPayments ($${amountUsd})`,
         reference: orderId,
+        provider_payment_id: data.id ? String(data.id) : null,
       });
       if (txErr) {
         console.error("Pending crypto tx error:", txErr);

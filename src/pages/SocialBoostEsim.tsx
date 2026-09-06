@@ -91,6 +91,7 @@ export default function SocialBoostEsim() {
   const [orders, setOrders] = useState<SbOrder[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [qrDialog, setQrDialog] = useState<SbOrder | null>(null);
+  const [supplierDown, setSupplierDown] = useState(false);
 
   const loadPackages = async () => {
     setLoading(true);

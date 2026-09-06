@@ -87,6 +87,28 @@ async function callProviderAPI(
   }
 }
 
+// Provider funds check. Panels expose `action=balance` -> { balance, currency }.
+// Cached per request so a multi-provider fallback never re-queries the same panel.
+async function getProviderBalance(
+  cache: Map<string, number | null>,
+  apiUrl: string,
+  apiKey: string,
+  providerId: string,
+): Promise<number | null> {
+  if (cache.has(providerId)) return cache.get(providerId) ?? null;
+  const res = await callProviderAPI(apiUrl, apiKey, "balance", {});
+  const raw = res.success ? Number(res.data?.balance) : NaN;
+  const value = isFinite(raw) ? raw : null; // null = unknown, do not block on it
+  cache.set(providerId, value);
+  return value;
+}
+
+function isFundsError(msg: string): boolean {
+  const m = (msg || "").toLowerCase();
+  return m.includes("not enough funds") || m.includes("insufficient") ||
+    m.includes("no funds") || m.includes("low balance") || m.includes("balance");
+}
+
 function rankProviders(mappings: ProviderMapping[]): ProviderMapping[] {
   const priorityWeight: Record<string, number> = { primary: 30, secondary: 15, backup: 0 };
 

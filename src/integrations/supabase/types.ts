@@ -833,6 +833,42 @@ export type Database = {
         }
         Relationships: []
       }
+      volume_discount_tiers: {
+        Row: {
+          created_at: string
+          discount_percent: number
+          id: string
+          is_active: boolean
+          label: string
+          max_spend: number | null
+          min_spend: number
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          discount_percent?: number
+          id?: string
+          is_active?: boolean
+          label: string
+          max_spend?: number | null
+          min_spend?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          discount_percent?: number
+          id?: string
+          is_active?: boolean
+          label?: string
+          max_spend?: number | null
+          min_spend?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

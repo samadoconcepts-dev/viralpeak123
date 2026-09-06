@@ -139,6 +139,28 @@ export default function DashboardWallet() {
 
   useEffect(() => { loadTransactions(); }, [loadTransactions]);
 
+  // Silent safety net: re-check any of this user's pending card deposits with the
+  // payment provider on the server, so a closed tab or missed callback still settles.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    supabase.functions
+      .invoke("paystack-payment", { body: { action: "reconcile" } })
+      .then(({ data }: any) => {
+        if (!cancelled && data?.credited > 0) {
+          toast({
+            title: "Payment confirmed",
+            description: `${data.credited} previous payment${data.credited > 1 ? "s were" : " was"} verified and added to your wallet.`,
+          });
+          loadTransactions();
+          refreshWallet();
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [user, loadTransactions, refreshWallet]);
+
+
   useEffect(() => {
     if (!user) return;
     const channel = supabase

@@ -66,10 +66,24 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Authentication is mandatory: no anonymous access to the provider gateway.
+    const authHeader = req.headers.get('authorization') || '';
+    const anonClient = createClient(SUPABASE_URL, ANON_KEY, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: { user }, error: authErr } = await anonClient.auth.getUser();
+    if (authErr || !user) {
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
+
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     const handler = (body?.handler ?? 'sms') as Handler;
     const action = String(body?.action ?? '');
     const params = toParams(body?.params);
+
 
     if (!HANDLERS[handler]) {
       return new Response(

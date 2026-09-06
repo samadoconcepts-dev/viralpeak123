@@ -89,6 +89,27 @@ const faqs = [
 
 const Pricing = () => {
   const [annual, setAnnual] = useState(false);
+  const [plans, setPlans] = useState<DbPlan[]>([]);
+  const [tiers, setTiers] = useState<DbTier[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      const [planRes, tierRes] = await Promise.all([
+        supabase.from("pricing_plans").select("*").eq("is_active", true).order("sort_order"),
+        supabase.from("volume_discount_tiers").select("*").eq("is_active", true).order("sort_order"),
+      ]);
+      setPlans(
+        ((planRes.data as any[]) ?? []).map((p) => ({
+          ...p,
+          features: Array.isArray(p.features) ? (p.features as string[]) : [],
+        })),
+      );
+      setTiers((tierRes.data as any[] as DbTier[]) ?? []);
+      setLoading(false);
+    };
+    load();
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">
@@ -130,11 +151,18 @@ const Pricing = () => {
 
         {/* Plan Cards */}
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-20">
+          {loading && plans.length === 0 &&
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-80 rounded-xl border border-border/60 bg-muted/30 animate-pulse" />
+            ))}
           {plans.map((plan, i) => {
-            const displayPrice = plan.price !== null && annual ? Math.round(plan.price * 0.8) : plan.price;
+            const Icon = planIcons[i % planIcons.length];
+            const isCustom = plan.period === "custom";
+            const price = Number(plan.price) || 0;
+            const displayPrice = annual && price > 0 ? Math.round(price * 0.8) : price;
             return (
               <motion.div
-                key={plan.name}
+                key={plan.id}
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.06 }}
@@ -148,11 +176,11 @@ const Pricing = () => {
                     </Badge>
                   </div>
                 )}
-                <Card className={`h-full flex flex-col shadow-professional ${plan.highlight ? "border-primary/40 ring-1 ring-primary/20" : "border-border/60"}`}>
+                <Card className={`h-full flex flex-col shadow-professional ${plan.is_highlighted ? "border-primary/40 ring-1 ring-primary/20" : "border-border/60"}`}>
                   <CardHeader className="pb-2">
                     <div className="flex items-center gap-2 mb-2">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${plan.highlight ? "gradient-primary" : "bg-accent"}`}>
-                        <plan.icon className={`w-4 h-4 ${plan.highlight ? "text-primary-foreground" : "text-primary"}`} />
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${plan.is_highlighted ? "gradient-primary" : "bg-accent"}`}>
+                        <Icon className={`w-4 h-4 ${plan.is_highlighted ? "text-primary-foreground" : "text-primary"}`} />
                       </div>
                       <CardTitle className="text-base font-heading">{plan.name}</CardTitle>
                     </div>
@@ -161,9 +189,9 @@ const Pricing = () => {
                   <CardContent className="flex flex-col flex-1">
                     <div className="mb-5">
                       <span className="font-heading text-3xl font-bold text-foreground">
-                        {displayPrice !== null ? formatNaira(displayPrice, 0) : plan.priceLabel}
+                        {isCustom ? "Custom" : price === 0 ? "Free" : formatNaira(displayPrice, 0)}
                       </span>
-                      {plan.period && (
+                      {!isCustom && plan.period && (
                         <span className="text-sm text-muted-foreground">{plan.period}</span>
                       )}
                     </div>
@@ -179,15 +207,16 @@ const Pricing = () => {
 
                     <Button
                       asChild
-                      className={`w-full rounded-lg font-semibold h-10 ${plan.highlight ? "shadow-professional" : ""}`}
-                      variant={plan.highlight ? "default" : "outline"}
+                      className={`w-full rounded-lg font-semibold h-10 ${plan.is_highlighted ? "shadow-professional" : ""}`}
+                      variant={plan.is_highlighted ? "default" : "outline"}
                     >
-                      <Link to={plan.cta.toLowerCase().includes("contact") ? "/contact" : "/auth"}>
-                        {plan.cta}
+                      <Link to={/contact|talk|sales/i.test(plan.cta_text) ? "/contact" : "/auth"}>
+                        {plan.cta_text}
                       </Link>
                     </Button>
                   </CardContent>
                 </Card>
+
               </motion.div>
             );
           })}
@@ -211,9 +240,9 @@ const Pricing = () => {
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            {bulkTiers.map((tier, i) => (
+            {tiers.map((tier, i) => (
               <motion.div
-                key={tier.label}
+                key={tier.id}
                 initial={{ opacity: 0, scale: 0.95 }}
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
@@ -222,10 +251,11 @@ const Pricing = () => {
                 <Card className="text-center shadow-professional border-border/60 hover:border-primary/20 transition-all">
                   <CardContent className="p-4">
                     <Badge variant="secondary" className="text-[10px] font-bold mb-2">{tier.label}</Badge>
-                    <p className="font-heading text-2xl font-bold text-primary mb-1">{tier.discount}</p>
-                    <p className="text-[10px] text-muted-foreground font-medium">{tier.volume}</p>
+                    <p className="font-heading text-2xl font-bold text-primary mb-1">{Number(tier.discount_percent)}%</p>
+                    <p className="text-[10px] text-muted-foreground font-medium">{tierRange(tier)}</p>
                   </CardContent>
                 </Card>
+
               </motion.div>
             ))}
           </div>

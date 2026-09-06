@@ -192,7 +192,7 @@ serve(async (req) => {
 
       const { data: owner } = await admin
         .from("transactions").select("user_id").eq("reference", reference).maybeSingle();
-      if (owner && owner.user_id !== user.id) return json({ error: "Unauthorized" }, 403);
+      if (user && owner && owner.user_id !== user.id) return json({ error: "Unauthorized" }, 403);
 
       const result = await settleReference(reference);
       if (!result.ok) return json({ error: result.error }, 400);

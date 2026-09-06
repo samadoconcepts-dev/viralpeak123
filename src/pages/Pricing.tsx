@@ -67,11 +67,11 @@ const faqs = [
   },
   {
     q: "Are subscription plans available now?",
-    a: "Subscription billing is not live yet. Every account is currently on pay-as-you-go with automatic volume discounts. Contact us if you want early access to Pro, Agency or Enterprise terms.",
+    a: "Yes. Starter, Pro and Agency can be activated from your dashboard under Subscription. Paid plans are charged by card through Paystack and only become active once the payment is confirmed. Enterprise stays custom priced, so contact us for terms.",
   },
   {
-    q: "Do plan discounts stack with volume discounts?",
-    a: "Once subscription billing goes live, the plan discount will stack with your volume tier. Today only the volume discount is applied.",
+    q: "How do plans and volume discounts work together?",
+    a: "Volume discounts are applied to every order automatically based on your last 30 days of spend. A subscription plan sits on top of that and unlocks the plan features listed above.",
   },
 
   {
@@ -211,7 +211,7 @@ const Pricing = () => {
                       className={`w-full rounded-lg font-semibold h-10 ${plan.is_highlighted ? "shadow-professional" : ""}`}
                       variant={plan.is_highlighted ? "default" : "outline"}
                     >
-                      <Link to={/contact|talk|sales/i.test(plan.cta_text) ? "/contact" : "/auth"}>
+                      <Link to={isCustom ? "/contact" : "/dashboard/subscription"}>
                         {plan.cta_text}
                       </Link>
                     </Button>

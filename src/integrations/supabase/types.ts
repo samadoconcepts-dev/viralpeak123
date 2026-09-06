@@ -743,6 +743,107 @@ export type Database = {
         }
         Relationships: []
       }
+      subscription_authorizations: {
+        Row: {
+          authorization_code: string
+          card_brand: string | null
+          created_at: string
+          email: string | null
+          id: string
+          last4: string | null
+          provider: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          authorization_code: string
+          card_brand?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          last4?: string | null
+          provider?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          authorization_code?: string
+          card_brand?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          last4?: string | null
+          provider?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          amount: number
+          auto_renew: boolean
+          billing_period: string
+          cancelled_at: string | null
+          created_at: string
+          current_period_end: string | null
+          id: string
+          last_error: string | null
+          payment_reference: string | null
+          plan_id: string | null
+          plan_name: string
+          provider: string
+          started_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount?: number
+          auto_renew?: boolean
+          billing_period?: string
+          cancelled_at?: string | null
+          created_at?: string
+          current_period_end?: string | null
+          id?: string
+          last_error?: string | null
+          payment_reference?: string | null
+          plan_id?: string | null
+          plan_name: string
+          provider?: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          auto_renew?: boolean
+          billing_period?: string
+          cancelled_at?: string | null
+          created_at?: string
+          current_period_end?: string | null
+          id?: string
+          last_error?: string | null
+          payment_reference?: string | null
+          plan_id?: string | null
+          plan_name?: string
+          provider?: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "pricing_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       transactions: {
         Row: {
           amount: number

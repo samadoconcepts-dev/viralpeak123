@@ -266,6 +266,15 @@ async function rentalPricePkr(country_code: string, provider: string, duration_h
   return isFinite(price) && price > 0 ? price : null;
 }
 
+// OTPGet uses TWO ids: `order_id` (SMS lookups) and the numeric `id` (renewals).
+// Resolve the renewal id from the provider account, server-side only.
+async function resolveRentalId(orderId: string, provider: string): Promise<string | null> {
+  const r = await otpget("rental", "getMyRentals", { provider });
+  const list = (r.data as any)?.rentals ?? [];
+  const row = list.find((x: any) => String(x.order_id) === String(orderId));
+  return row?.id ? String(row.id) : null;
+}
+
 async function handleRentalList(supabase: any, userId: string) {
   const { data } = await supabase.from("social_boost_orders")
     .select("*").eq("user_id", userId).eq("kind", "rental")
@@ -346,6 +355,7 @@ async function handleRentalRent(supabase: any, userId: string, body: any) {
   }
 
   const extId = String(d.order_id ?? d.rental_id ?? "");
+  const rentalId = d.rental_id ? String(d.rental_id) : await resolveRentalId(extId, provider);
   const ref = `SB-RENT-${extId || Date.now()}`;
   try {
     await chargeWallet(supabase, userId, costNgn, `Virtual number (${phone})`, ref);
@@ -358,7 +368,7 @@ async function handleRentalRent(supabase: any, userId: string, body: any) {
     label: `${country_code.toUpperCase()} • ${duration_hours}h`, identifier: phone,
     status: "active", cost_ngn: costNgn,
     metadata: {
-      country_code, provider, duration_hours, expires: d.expiry_time ?? d.expires ?? null,
+      country_code, provider, duration_hours, rental_id: rentalId, expires: d.expiry_time ?? d.expires ?? null,
       charge_ref: ref, price_pkr: pricePkr, client_token: clientToken || null, raw: d,
     },
   }).select().single();
@@ -409,7 +419,10 @@ async function handleRentalRenew(supabase: any, userId: string, body: any) {
   }
 
   // Renew FIRST — charge only after the provider confirms.
-  const r = await otpget("rental", "renewRental", { order_id: order.external_id, duration_hours, provider });
+  // OTPGet renewRental expects the numeric rental id (not the order id).
+  const rentalId = String(meta.rental_id || "") || await resolveRentalId(order.external_id, provider);
+  if (!rentalId) return json({ error: "This number can no longer be renewed with the provider" }, 502);
+  const r = await otpget("rental", "renewRental", { rental_id: rentalId, duration_hours, provider });
   const d = r.data as any;
   if (String(d?.status) !== "200") {
     return json({ error: d?.message || r.text || "Renewal failed", provider_response: r.text }, 502);
@@ -426,6 +439,7 @@ async function handleRentalRenew(supabase: any, userId: string, body: any) {
     status: "active",
     metadata: {
       ...meta,
+      rental_id: rentalId,
       duration_hours,
       expires: d.expiry_time ?? d.expires ?? meta.expires ?? null,
       renewals: [...renewals, { at: new Date().toISOString(), duration_hours, cost_ngn: costNgn, charge_ref: ref, client_token: clientToken || null }],

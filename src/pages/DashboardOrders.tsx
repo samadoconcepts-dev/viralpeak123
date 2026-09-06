@@ -208,8 +208,12 @@ export default function DashboardOrders() {
   }, [searchParams]);
 
   const selectedService = services.find((s) => s.id === selectedServiceId);
-  const cost = selectedService ? selectedService.price * (quantity / 1000) : 0;
+  const listCost = selectedService ? selectedService.price * (quantity / 1000) : 0;
+  const cost = discount.discount_percent > 0
+    ? Math.round(listCost * (1 - discount.discount_percent / 100) * 100) / 100
+    : listCost;
   const insufficientBalance = balance < cost;
+
 
   // Services that need user-supplied text (custom comments, custom mentions, etc.)
   const needsComments = !!selectedService &&
@@ -944,6 +948,13 @@ export default function DashboardOrders() {
               <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 via-muted/30 to-muted/10 p-3 sm:p-4 flex flex-col gap-3">
                 <div>
                   <span className="block text-2xl lg:text-xl xl:text-2xl font-heading font-bold text-primary leading-tight break-words">{formatNaira(cost)}</span>
+                  {discount.discount_percent > 0 && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      <span className="line-through">{formatNaira(listCost)}</span>{" "}
+                      <span className="font-semibold text-success">{discount.label} tier &minus;{discount.discount_percent}%</span>
+                    </p>
+                  )}
+
                   <div className="flex items-center gap-1.5 mt-2">
                     <Wallet className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                     <span className={`text-xs font-medium ${insufficientBalance ? "text-destructive" : "text-success"}`}>

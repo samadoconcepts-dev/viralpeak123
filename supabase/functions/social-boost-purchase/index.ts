@@ -98,16 +98,45 @@ async function refundWallet(supabase: any, userId: string, amount: number, descr
 }
 
 // ------- OTP Numbers -------
+// OTPGet SMS API (stubs/handler_api.php) has NO getPrices action. Prices are embedded
+// in the getServices label, e.g. "455675" -> "line - 6 PKR". Service IDs are unique
+// per (country, type/server) pair, so the price lookup must use the same country+type
+// that will be used for getNumber.
+async function otpgetPricePkr(country: string, service: string, type: string): Promise<number | null> {
+  const resp = await otpget("sms", "getServices", { country, type });
+  const map = resp.data as Record<string, string> | null;
+  const label = map && typeof map === "object" ? map[service] : undefined;
+  if (!label) return null;
+  const m = /([0-9]+(?:\.[0-9]+)?)\s*(?:PKR|Rs\.?)?\s*$/i.exec(String(label));
+  const price = m ? Number(m[1]) : NaN;
+  return isFinite(price) && price > 0 ? price : null;
+}
+
 async function handleOtpBuy(supabase: any, userId: string, body: any) {
   const country = String(body.country || "");
   const service = String(body.service || "");
+  const type = String(body.type ?? body.server ?? "1");
+  const clientToken = String(body.client_token || "");
   if (!country || !service) return json({ error: "country and service required" }, 400);
+  if (!["1", "2"].includes(type)) return json({ error: "Invalid server" }, 400);
 
-  // Look up price via getPrices
-  const pricesResp = await otpget("sms", "getPrices", { country, service });
-  const pricesData = pricesResp.data as any;
-  const pricePkr = Number(pricesData?.[country]?.[service]?.cost ?? pricesData?.[service]?.cost ?? 0);
-  if (!pricePkr) return json({ error: "Price unavailable for this service/country" }, 400);
+  // Idempotency: same client token (or same service+country within 30s) must not buy twice.
+  if (clientToken) {
+    const { data: dupe } = await supabase.from("social_boost_orders")
+      .select("*").eq("user_id", userId).eq("kind", "otp")
+      .contains("metadata", { client_token: clientToken }).maybeSingle();
+    if (dupe) {
+      return json({ success: true, duplicate: true, order: dupe, phone: dupe.identifier, external_id: dupe.external_id, cost_ngn: Number(dupe.cost_ngn) });
+    }
+  }
+  const since = new Date(Date.now() - 30_000).toISOString();
+  const { data: recent } = await supabase.from("social_boost_orders")
+    .select("id").eq("user_id", userId).eq("kind", "otp").eq("status", "waiting")
+    .contains("metadata", { service, country, type }).gte("created_at", since).maybeSingle();
+  if (recent) return json({ error: "A number for this service was just purchased. Please wait a moment." }, 429);
+
+  const pricePkr = await otpgetPricePkr(country, service, type);
+  if (!pricePkr) return json({ error: "Price unavailable for this service on this server" }, 400);
   const costNgn = pkrToNgn(pricePkr);
 
   const balance = await getWalletBalance(supabase, userId);
@@ -115,23 +144,62 @@ async function handleOtpBuy(supabase: any, userId: string, body: any) {
     return json({ error: "Insufficient wallet balance", required: costNgn, available: balance, shortfall: costNgn - balance }, 402);
   }
 
-  const ref = `SB-OTP-${Date.now()}`;
-  await chargeWallet(supabase, userId, costNgn, `OTP number (${service})`, ref);
-
-  const r = await otpget("sms", "getNumber", { service, country, type: 1 });
+  // Purchase FIRST — the wallet is only charged after a number is actually issued.
+  const r = await otpget("sms", "getNumber", { service, country, type });
   if (!r.text.startsWith("ACCESS_NUMBER:")) {
-    await refundWallet(supabase, userId, costNgn, `Refund: OTP purchase failed`, `RFD-${ref}`);
-    return json({ error: r.text || "Provider failed to assign a number" }, 502);
+    const t = r.text || "";
+    const friendly = t.includes("NO_NUMBERS") ? "No numbers available for this service right now"
+      : t.includes("USERS_IP_IS_NOT_ALLOWED") ? "This provider server is temporarily unavailable. Try the other server."
+      : t.includes("NO_BALANCE") ? "Provider is out of stock funds. Please try again later."
+      : t || "Provider failed to assign a number";
+    return json({ error: friendly, provider_response: t }, 502);
   }
-  const [, extId, phone] = r.text.split(":");
+  const parts = r.text.split(":");
+  const extId = parts[1];
+  const phone = parts.slice(2).join(":");
+
+  const ref = `SB-OTP-${extId}`;
+  try {
+    await chargeWallet(supabase, userId, costNgn, `OTP number (${phone})`, ref);
+  } catch (e) {
+    // Could not charge — release the number back to the provider so nobody pays for it.
+    await otpget("sms", "setStatus", { id: extId, status: 8 });
+    return json({ error: "Could not charge wallet, purchase cancelled" }, 500);
+  }
 
   const { data: order } = await supabase.from("social_boost_orders").insert({
     user_id: userId, kind: "otp", provider: "otpget", external_id: extId,
     label: `${service} • ${country}`, identifier: phone, status: "waiting",
-    cost_ngn: costNgn, metadata: { service, country, charge_ref: ref },
+    cost_ngn: costNgn, metadata: { service, country, type, charge_ref: ref, price_pkr: pricePkr, client_token: clientToken || null },
   }).select().single();
 
-  return json({ success: true, order, phone, external_id: extId, cost_ngn: costNgn });
+  return json({ success: true, order, phone, external_id: extId, cost_ngn: costNgn, price_pkr: pricePkr, server: type });
+}
+
+async function handleOtpStatus(supabase: any, userId: string, body: any) {
+  const orderId = String(body.order_id || "");
+  const { data: order } = await supabase.from("social_boost_orders").select("*").eq("id", orderId).eq("user_id", userId).maybeSingle();
+  if (!order) return json({ error: "Order not found" }, 404);
+  if (order.status !== "waiting") return json({ success: true, status: order.status, code: order.metadata?.code ?? null });
+
+  const r = await otpget("sms", "getStatus", { id: order.external_id });
+  const t = r.text || "";
+  if (t.startsWith("STATUS_OK:")) {
+    const code = t.slice("STATUS_OK:".length).trim();
+    await supabase.from("social_boost_orders")
+      .update({ status: "received", metadata: { ...(order.metadata || {}), code } })
+      .eq("id", orderId).eq("status", "waiting");
+    return json({ success: true, status: "received", code });
+  }
+  if (t === "STATUS_CANCEL") {
+    const { data: upd } = await supabase.from("social_boost_orders")
+      .update({ status: "cancelled" }).eq("id", orderId).eq("status", "waiting").select();
+    if (upd && upd.length) {
+      await refundWallet(supabase, userId, Number(order.cost_ngn), "Refund: OTP order cancelled by provider", `RFD-${order.id}`);
+    }
+    return json({ success: true, status: "cancelled", refunded: true });
+  }
+  return json({ success: true, status: "waiting", provider_response: t });
 }
 
 async function handleOtpSetStatus(supabase: any, userId: string, body: any) {
@@ -141,20 +209,38 @@ async function handleOtpSetStatus(supabase: any, userId: string, body: any) {
 
   const { data: order } = await supabase.from("social_boost_orders").select("*").eq("id", orderId).eq("user_id", userId).maybeSingle();
   if (!order) return json({ error: "Order not found" }, 404);
+  if (["cancelled", "completed"].includes(order.status)) {
+    return json({ success: true, status: order.status, already: true });
+  }
 
   const r = await otpget("sms", "setStatus", { id: order.external_id, status });
-  if (r.text === "ACCESS_READY") {
-    // Cancelled — refund
-    await refundWallet(supabase, userId, Number(order.cost_ngn), `Refund: cancelled OTP order`, `RFD-${order.id}`);
-    await supabase.from("social_boost_orders").update({ status: "cancelled" }).eq("id", orderId);
-    return json({ success: true, refunded: true });
+  const t = r.text || "";
+
+  if (t.startsWith("EARLY_CANCEL_DENIED") || t.startsWith("ERROR") || t.startsWith("BAD_") || t.startsWith("NO_ACTIVATION")) {
+    const friendly = t.startsWith("EARLY_CANCEL_DENIED")
+      ? "You can only cancel 2 minutes after purchase."
+      : t;
+    return json({ error: friendly, provider_response: t }, 400);
   }
-  if (r.text === "ACCESS_FINISH") {
+
+  if (status === 8) {
+    // Cancelled at provider — refund exactly once via conditional update.
+    const { data: upd } = await supabase.from("social_boost_orders")
+      .update({ status: "cancelled" }).eq("id", orderId).neq("status", "cancelled").select();
+    if (upd && upd.length) {
+      await refundWallet(supabase, userId, Number(order.cost_ngn), "Refund: cancelled OTP order", `RFD-${order.id}`);
+    }
+    return json({ success: true, refunded: true, status: "cancelled" });
+  }
+
+  if (status === 6) {
     await supabase.from("social_boost_orders").update({ status: "completed" }).eq("id", orderId);
-    return json({ success: true });
+    return json({ success: true, status: "completed" });
   }
-  return json({ error: r.text || "Failed" }, 400);
+
+  return json({ success: true, status: order.status, provider_response: t });
 }
+
 
 // ------- Rental Numbers -------
 async function handleRentalRent(supabase: any, userId: string, body: any) {
@@ -379,6 +465,8 @@ Deno.serve(async (req) => {
     switch (action) {
       case "otp.buy": return handleOtpBuy(supabase, user.id, body);
       case "otp.setStatus": return handleOtpSetStatus(supabase, user.id, body);
+      case "otp.status": return handleOtpStatus(supabase, user.id, body);
+
       case "rental.rent": return handleRentalRent(supabase, user.id, body);
       case "rental.renew": return handleRentalRenew(supabase, user.id, body);
       case "email.buy": return handleEmailBuy(supabase, user.id, body);

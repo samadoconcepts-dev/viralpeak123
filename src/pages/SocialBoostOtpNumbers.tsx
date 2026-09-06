@@ -11,6 +11,7 @@ import { KeyRound, Copy, RefreshCw, X, CheckCircle2, Wallet } from "lucide-react
 import { Link } from "react-router-dom";
 import { callOtpget, formatNgn, pkrToNgn, socialBoostPurchase } from "@/lib/otpget";
 import { useWallet } from "@/contexts/WalletContext";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Country { id: string; name: string }
 interface ActiveOrder {
@@ -26,6 +27,7 @@ interface ActiveOrder {
 
 export default function SocialBoostOtpNumbers() {
   const { balance: walletNgn, loading: walletLoading, refresh: refreshWallet } = useWallet();
+  const [server, setServer] = useState<"1" | "2">("1");
   const [countries, setCountries] = useState<Country[]>([]);
   const [country, setCountry] = useState<string>("");
   const [services, setServices] = useState<Record<string, string>>({});
@@ -37,12 +39,16 @@ export default function SocialBoostOtpNumbers() {
   const [orders, setOrders] = useState<ActiveOrder[]>([]);
   const pollRef = useRef<number | null>(null);
 
+  // Load countries for the selected OTPGet server (type 1 / type 2).
   useEffect(() => {
     (async () => {
       setLoading(true);
+      setCountry("");
+      setServices({});
+      setService("");
       try {
-        const r = await callOtpget<Record<string, Country[]>>("sms", "getCountries", { type: 1 });
-        const list = (r.data?.["1"] ?? []).slice().sort((a, b) => a.name.localeCompare(b.name));
+        const r = await callOtpget<Record<string, Country[]>>("sms", "getCountries", { type: Number(server) });
+        const list = (r.data?.[server] ?? []).slice().sort((a, b) => a.name.localeCompare(b.name));
         setCountries(list);
         if (list[0]) setCountry(list[0].id);
       } catch (e) {
@@ -50,7 +56,7 @@ export default function SocialBoostOtpNumbers() {
       }
       setLoading(false);
     })();
-  }, []);
+  }, [server]);
 
   useEffect(() => {
     if (!country) return;
@@ -58,26 +64,51 @@ export default function SocialBoostOtpNumbers() {
       setLoadingServices(true);
       setService("");
       try {
-        const r = await callOtpget<Record<string, string>>("sms", "getServices", { country, type: 1 });
+        const r = await callOtpget<Record<string, string>>("sms", "getServices", { country, type: Number(server) });
         setServices(r.data && typeof r.data === "object" ? r.data : {});
       } catch (e) {
         toast({ title: "Failed to load services", description: String(e), variant: "destructive" });
       }
       setLoadingServices(false);
     })();
-  }, [country]);
+  }, [country, server]);
 
+  // Restore live orders from the database so a refresh never loses a purchase.
+  useEffect(() => {
+    (async () => {
+      const { data } = await (supabase as any)
+        .from("social_boost_orders")
+        .select("*")
+        .eq("kind", "otp")
+        .in("status", ["waiting", "received"])
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (data) {
+        setOrders(data.map((o: any) => ({
+          id: o.id,
+          external_id: o.external_id,
+          phone: o.identifier,
+          service: o.metadata?.service_label || o.metadata?.service || "Service",
+          country: o.metadata?.country_label || o.metadata?.country || "",
+          createdAt: new Date(o.created_at).getTime(),
+          code: o.metadata?.code,
+          status: o.status,
+        })));
+      }
+    })();
+  }, []);
+
+  // Status polling is server-side: the backend records the code and handles refunds.
   const pollOrders = async () => {
     const waiting = orders.filter((o) => o.status === "waiting");
     for (const o of waiting) {
       try {
-        const r = await callOtpget<string>("sms", "getStatus", { id: o.external_id });
-        const text = String(r.data || "");
-        if (text.startsWith("STATUS_OK:")) {
-          const code = text.slice("STATUS_OK:".length).trim();
-          setOrders((prev) => prev.map((x) => x.id === o.id ? { ...x, status: "received", code } : x));
-        } else if (text === "STATUS_CANCEL") {
+        const r = await socialBoostPurchase<any>("otp.status", { order_id: o.id });
+        if (r?.status === "received" && r.code) {
+          setOrders((prev) => prev.map((x) => x.id === o.id ? { ...x, status: "received", code: r.code } : x));
+        } else if (r?.status === "cancelled") {
           setOrders((prev) => prev.map((x) => x.id === o.id ? { ...x, status: "cancelled" } : x));
+          refreshWallet();
         }
       } catch { /* ignore */ }
     }
@@ -93,13 +124,14 @@ export default function SocialBoostOtpNumbers() {
   }, [orders.map((o) => `${o.id}:${o.status}`).join("|")]);
 
   const buy = async () => {
-    if (!country || !service) return;
+    if (!country || !service || buying) return;
     setBuying(true);
+    const clientToken = `${service}-${country}-${server}-${Date.now()}`;
     try {
-      const resp = await socialBoostPurchase<any>("otp.buy", { country, service });
+      const resp = await socialBoostPurchase<any>("otp.buy", { country, service, type: server, client_token: clientToken });
       const svcLabel = services[service]?.split(" - ")[0] || service;
       const cLabel = countries.find((c) => c.id === country)?.name || country;
-      setOrders((prev) => [
+      setOrders((prev) => prev.some((p) => p.id === resp.order.id) ? prev : [
         { id: resp.order.id, external_id: resp.external_id, phone: resp.phone, service: svcLabel, country: cLabel, createdAt: Date.now(), status: "waiting" },
         ...prev,
       ]);
@@ -176,7 +208,17 @@ export default function SocialBoostOtpNumbers() {
             {loading ? (
               <div className="grid gap-3 sm:grid-cols-3"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-[1fr,1fr,auto]">
+              <div className="grid gap-3 sm:grid-cols-[auto,1fr,1fr,auto]">
+                <div>
+                  <label className="text-[11px] text-muted-foreground mb-1 block">Server</label>
+                  <Select value={server} onValueChange={(v) => setServer(v as "1" | "2")}>
+                    <SelectTrigger className="w-full sm:w-[120px] min-h-[44px] text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">Server 1</SelectItem>
+                      <SelectItem value="2">Server 2</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div>
                   <label className="text-[11px] text-muted-foreground mb-1 block">Country</label>
                   <Select value={country} onValueChange={setCountry}>

@@ -201,7 +201,11 @@ serve(async (req) => {
 
     // Re-check every pending Paystack deposit belonging to the caller (or all, for admins).
     if (action === "reconcile") {
-      const { data: isAdmin } = await admin.rpc("has_role", { _user_id: user.id, _role: "admin" });
+      let isAdmin = isServiceCall;
+      if (user) {
+        const { data } = await admin.rpc("has_role", { _user_id: user.id, _role: "admin" });
+        isAdmin = isAdmin || !!data;
+      }
       let q = admin
         .from("transactions")
         .select("reference")
@@ -211,7 +215,8 @@ serve(async (req) => {
         .not("reference", "is", null)
         .order("created_at", { ascending: false })
         .limit(200);
-      if (!isAdmin) q = q.eq("user_id", user.id);
+      if (!isAdmin && user) q = q.eq("user_id", user.id);
+
 
       const { data: pending } = await q;
       const results: any[] = [];

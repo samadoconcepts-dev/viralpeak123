@@ -130,7 +130,25 @@ Deno.serve(async (req) => {
         });
         const data = await resp.json().catch(() => ({}));
         if (resp.ok && data?.payment_status) providerStatus = String(data.payment_status);
+      } else if (tx.reference) {
+        // Legacy rows: no payment id was stored, so look the deposit up by our
+        // order id in the provider's payment list and backfill the handle.
+        try {
+          const listResp = await fetch(
+            `${NP_API}/payment/?limit=500&page=0&orderId=${encodeURIComponent(tx.reference)}`,
+            { headers: { "x-api-key": apiKey } },
+          );
+          const list = await listResp.json().catch(() => ({}));
+          const match = (list?.data || []).find((p: any) => String(p.order_id) === String(tx.reference));
+          if (match?.payment_id) {
+            await supabase.from("transactions")
+              .update({ provider_payment_id: String(match.payment_id) })
+              .eq("id", tx.id);
+            if (match.payment_status) providerStatus = String(match.payment_status);
+          }
+        } catch (_) { /* non-fatal */ }
       }
+
 
       if (!providerStatus) {
         // Legacy rows created before the payment id was stored, or an invoice the

@@ -19,6 +19,7 @@ import SocialBoostEsim from "./pages/SocialBoostEsim";
 import SocialBoostTempEmail from "./pages/SocialBoostTempEmail";
 import DashboardAnalytics from "./pages/DashboardAnalytics";
 import DashboardWallet from "./pages/DashboardWallet";
+import DashboardSubscription from "./pages/DashboardSubscription";
 import DashboardAffiliate from "./pages/DashboardAffiliate";
 import DashboardApiPage from "./pages/DashboardApiPage";
 import DashboardSettingsPage from "./pages/DashboardSettingsPage";
@@ -79,6 +80,7 @@ const App = () => (
                 <Route path="/dashboard/social-boost/esim" element={<ProtectedRoute><SocialBoostEsim /></ProtectedRoute>} />
                 <Route path="/dashboard/social-boost/temp-email" element={<ProtectedRoute><SocialBoostTempEmail /></ProtectedRoute>} />
                 <Route path="/dashboard/analytics" element={<ProtectedRoute><DashboardAnalytics /></ProtectedRoute>} />
+                <Route path="/dashboard/subscription" element={<ProtectedRoute><DashboardSubscription /></ProtectedRoute>} />
                 <Route path="/dashboard/wallet" element={<ProtectedRoute><DashboardWallet /></ProtectedRoute>} />
                 <Route path="/dashboard/affiliate" element={<ProtectedRoute><DashboardAffiliate /></ProtectedRoute>} />
                 <Route path="/dashboard/api" element={<ProtectedRoute><DashboardApiPage /></ProtectedRoute>} />

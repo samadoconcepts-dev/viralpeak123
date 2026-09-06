@@ -4,6 +4,7 @@ import {
   Layers,
   BarChart3,
   Wallet,
+  Crown,
   Users,
   Code,
   Settings,
@@ -55,6 +56,7 @@ const socialBoostNav = [
 
 const financeNav = [
   { title: "Wallet", url: "/dashboard/wallet", icon: Wallet },
+  { title: "Subscription", url: "/dashboard/subscription", icon: Crown },
   { title: "Affiliate", url: "/dashboard/affiliate", icon: Users },
 ];
 

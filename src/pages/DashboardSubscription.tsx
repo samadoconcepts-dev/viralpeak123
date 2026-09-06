@@ -136,7 +136,7 @@ export default function DashboardSubscription() {
   };
 
   return (
-    <DashboardLayout title="Subscription" description="Your plan and billing">
+    <DashboardLayout title="Subscription">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
         <Card className="border-border/60">
           <CardHeader className="pb-3">

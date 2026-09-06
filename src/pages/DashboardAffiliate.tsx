@@ -48,7 +48,7 @@ export default function DashboardAffiliate() {
     const { data: profiles } = await (supabase as any)
       .from("profiles")
       .select("id")
-      .eq("referred_by", user.id.slice(0, 8));
+      .eq("referred_by", user.id);
 
     setReferredCount(profiles?.length || 0);
     setLoading(false);

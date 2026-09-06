@@ -843,6 +843,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      resolve_referrer: {
+        Args: { _code: string; _new_user: string }
+        Returns: string
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"

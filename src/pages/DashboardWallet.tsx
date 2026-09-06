@@ -144,21 +144,24 @@ export default function DashboardWallet() {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    supabase.functions
-      .invoke("paystack-payment", { body: { action: "reconcile" } })
-      .then(({ data }: any) => {
-        if (!cancelled && data?.credited > 0) {
-          toast({
-            title: "Payment confirmed",
-            description: `${data.credited} previous payment${data.credited > 1 ? "s were" : " was"} verified and added to your wallet.`,
-          });
-          loadTransactions();
-          refreshWallet();
-        }
-      })
+    const notify = (data: any) => {
+      if (cancelled || !data?.credited) return;
+      toast({
+        title: "Payment confirmed",
+        description: `${data.credited} previous payment${data.credited > 1 ? "s were" : " was"} verified and added to your wallet.`,
+      });
+      loadTransactions();
+      refreshWallet();
+    };
+    Promise.all([
+      supabase.functions.invoke("paystack-payment", { body: { action: "reconcile" } }),
+      supabase.functions.invoke("nowpayments-payment", { body: { action: "reconcile" } }),
+    ])
+      .then((results) => results.forEach(({ data }: any) => notify(data)))
       .catch(() => {});
     return () => { cancelled = true; };
   }, [user, loadTransactions, refreshWallet]);
+
 
 
   useEffect(() => {

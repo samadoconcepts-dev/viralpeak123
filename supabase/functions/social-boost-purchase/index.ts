@@ -323,17 +323,59 @@ async function handleRentalRenew(supabase: any, userId: string, body: any) {
 }
 
 // ------- Temporary Email -------
-async function handleEmailBuy(supabase: any, userId: string, body: any) {
-  const site = String(body.site || "");
-  const domain = String(body.domain || "");
-  const server = String(body.server || "2");
-  if (!site || !domain) return json({ error: "site and domain required" }, 400);
+// OTPGet email API (stubs/email_handler.php) has TWO different shapes:
+//   Server 1: getEmailServices{server:1} -> { domain, services:[{service_code, price, count}] }
+//             buyEmail requires service_id (+ optional domain).
+//   Server 2: getEmailServices{server:2, site} -> { domains:[{domain, price, count}] }
+//             buyEmail requires site + domain.
+// Money is only taken AFTER the provider issues an inbox.
+async function emailPricePkr(server: string, site: string, serviceId: string, domain: string): Promise<number | null> {
+  if (server === "1") {
+    const resp = await otpget("email", "getEmailServices", { server: 1 });
+    const list = (resp.data as any)?.services ?? [];
+    const m = list.find((s: any) => String(s.service_code) === serviceId);
+    return m ? Number(m.price) : null;
+  }
+  const resp = await otpget("email", "getEmailServices", { server: 2, site });
+  const doms = (resp.data as any)?.domains ?? [];
+  const m = doms.find((d: any) => d.domain === domain);
+  return m ? Number(m.price) : null;
+}
 
-  const svcResp = await otpget("email", "getEmailServices", { server, site });
-  const doms = (svcResp.data as any)?.domains ?? [];
-  const match = doms.find((d: any) => d.domain === domain);
-  if (!match) return json({ error: "Domain not available for this site" }, 400);
-  const pricePkr = Number(match.price);
+async function providerCancelEmail(order: any) {
+  const server = String(order.metadata?.server ?? "1");
+  return await otpget("email", "cancelEmail", { email_id: order.external_id, server });
+}
+
+// Refund at most once per order (guarded by the unique-ish RFD reference).
+async function refundEmailOnce(supabase: any, order: any, reason: string): Promise<boolean> {
+  const ref = `RFD-EMAIL-${order.id}`;
+  const { data: existing } = await supabase.from("transactions").select("id").eq("reference", ref).maybeSingle();
+  if (existing) return false;
+  await refundWallet(supabase, order.user_id, Number(order.cost_ngn), reason, ref);
+  return true;
+}
+
+async function handleEmailBuy(supabase: any, userId: string, body: any) {
+  const server = String(body.server || "1");
+  const site = String(body.site || "");
+  const serviceId = String(body.service_id || "");
+  const domain = String(body.domain || "");
+  const clientToken = String(body.client_token || "");
+  if (!["1", "2"].includes(server)) return json({ error: "Invalid server" }, 400);
+  if (server === "1" && !serviceId) return json({ error: "service required" }, 400);
+  if (server === "2" && (!site || !domain)) return json({ error: "site and domain required" }, 400);
+
+  // Idempotency: the same click/refresh must never buy twice.
+  if (clientToken) {
+    const { data: dupe } = await supabase.from("social_boost_orders")
+      .select("*").eq("user_id", userId).eq("kind", "email")
+      .contains("metadata", { client_token: clientToken }).maybeSingle();
+    if (dupe) return json({ success: true, duplicate: true, order: dupe, email: dupe.identifier, cost_ngn: Number(dupe.cost_ngn) });
+  }
+
+  const pricePkr = await emailPricePkr(server, site, serviceId, domain);
+  if (!pricePkr) return json({ error: "This inbox is not available right now" }, 400);
   const costNgn = pkrToNgn(pricePkr);
 
   const balance = await getWalletBalance(supabase, userId);
@@ -341,34 +383,102 @@ async function handleEmailBuy(supabase: any, userId: string, body: any) {
     return json({ error: "Insufficient wallet balance", required: costNgn, available: balance, shortfall: costNgn - balance }, 402);
   }
 
-  const ref = `SB-EMAIL-${Date.now()}`;
-  await chargeWallet(supabase, userId, costNgn, `Temporary email (${domain})`, ref);
-
-  const r = await otpget("email", "buyEmail", { server, domain, site });
+  // Buy FIRST — nothing is charged unless the provider hands over an inbox.
+  const params: Record<string, string | number> = server === "1"
+    ? { server: 1, service_id: serviceId, ...(domain ? { domain } : {}) }
+    : { server: 2, site, domain };
+  const r = await otpget("email", "buyEmail", params);
   const d = r.data as any;
-  if (d?.status !== "200") {
-    await refundWallet(supabase, userId, costNgn, `Refund: email purchase failed`, `RFD-${ref}`);
-    return json({ error: d?.message || "Email purchase failed" }, 502);
+  if (!d || String(d.status) !== "200" || !d.email) {
+    const msg = String(d?.message || "Email purchase failed");
+    const friendly = msg.includes("BANNED_EMAIL_ACTIVATIONS")
+      ? "This provider server is unavailable for our account right now. Please use the other server."
+      : msg.includes("No mails yet") || msg.includes("No email available")
+      ? "No inboxes left for this service right now. Try another one."
+      : msg;
+    return json({ error: friendly, provider_response: msg }, 502);
+  }
+
+  // Provider may report the exact charged price — always bill from provider data.
+  const chargedPkr = Number(d.price) > 0 ? Number(d.price) : pricePkr;
+  const finalNgn = pkrToNgn(chargedPkr);
+
+  const ref = `SB-EMAIL-${d.email_id}`;
+  try {
+    await chargeWallet(supabase, userId, finalNgn, `Temporary email (${d.email})`, ref);
+  } catch {
+    await otpget("email", "cancelEmail", { email_id: String(d.email_id), server });
+    return json({ error: "Could not charge wallet, purchase cancelled" }, 500);
   }
 
   const { data: order } = await supabase.from("social_boost_orders").insert({
     user_id: userId, kind: "email", provider: "otpget", external_id: String(d.email_id),
-    label: `${site} • ${domain}`, identifier: d.email, status: "waiting", cost_ngn: costNgn,
-    metadata: { site, domain, server, charge_ref: ref },
+    label: server === "1" ? `${d.service || serviceId} • ${d.domain || domain}` : `${site} • ${domain}`,
+    identifier: d.email, status: "waiting", cost_ngn: finalNgn,
+    metadata: { site, domain: d.domain || domain, server, service_id: serviceId, charge_ref: ref, price_pkr: chargedPkr, client_token: clientToken || null },
   }).select().single();
 
-  return json({ success: true, order, email: d.email, cost_ngn: costNgn });
+  return json({ success: true, order, email: d.email, cost_ngn: finalNgn, server });
+}
+
+// Server-side inbox polling: keeps the database status authoritative and
+// auto-refunds inboxes the provider has expired/lost.
+async function handleEmailStatus(supabase: any, userId: string, body: any) {
+  const orderId = String(body.order_id || "");
+  const { data: order } = await supabase.from("social_boost_orders").select("*").eq("id", orderId).eq("user_id", userId).maybeSingle();
+  if (!order || order.kind !== "email") return json({ error: "Order not found" }, 404);
+  if (order.status !== "waiting") {
+    return json({ success: true, status: order.status, code: order.metadata?.code ?? null, messages: order.metadata?.messages ?? [] });
+  }
+
+  const server = String(order.metadata?.server ?? "1");
+  const r = await otpget("email", "getEmailCode", { email_id: order.external_id, server });
+  const d = r.data as any;
+  const status = String(d?.status ?? "");
+
+  if (status === "200" && Array.isArray(d.messages) && d.messages.length) {
+    const first = d.messages[0];
+    const code = String(first.code || "");
+    await supabase.from("social_boost_orders")
+      .update({ status: "received", metadata: { ...(order.metadata || {}), code, messages: d.messages } })
+      .eq("id", orderId).eq("status", "waiting");
+    return json({ success: true, status: "received", code, messages: d.messages });
+  }
+
+  // 300 = cancelled at provider, 404 = activation no longer exists (expired).
+  if (status === "300" || status === "404") {
+    const newStatus = status === "404" ? "expired" : "cancelled";
+    const { data: upd } = await supabase.from("social_boost_orders")
+      .update({ status: newStatus }).eq("id", orderId).eq("status", "waiting").select().maybeSingle();
+    let refunded = false;
+    if (upd) refunded = await refundEmailOnce(supabase, order, `Refund: temporary email ${newStatus}`);
+    return json({ success: true, status: newStatus, refunded });
+  }
+
+  return json({ success: true, status: "waiting", provider_status: status });
 }
 
 async function handleEmailCancel(supabase: any, userId: string, body: any) {
   const orderId = String(body.order_id || "");
   const { data: order } = await supabase.from("social_boost_orders").select("*").eq("id", orderId).eq("user_id", userId).maybeSingle();
-  if (!order) return json({ error: "Order not found" }, 404);
-  await otpget("email", "cancelEmail", { email_id: order.external_id, server: order.metadata?.server ?? 2 });
-  await refundWallet(supabase, userId, Number(order.cost_ngn), `Refund: cancelled email order`, `RFD-${order.id}`);
-  await supabase.from("social_boost_orders").update({ status: "cancelled" }).eq("id", orderId);
-  return json({ success: true, refunded: true });
+  if (!order || order.kind !== "email") return json({ error: "Order not found" }, 404);
+  if (order.status !== "waiting") return json({ error: "This email can no longer be cancelled" }, 400);
+
+  const r = await providerCancelEmail(order);
+  const d = r.data as any;
+  const st = String(d?.status ?? "");
+  if (st !== "200" && st !== "404") {
+    return json({ error: d?.message || "Provider refused the cancellation" }, 502);
+  }
+
+  // Conditional update: only the first cancel wins, so no double refunds.
+  const { data: upd } = await supabase.from("social_boost_orders")
+    .update({ status: "cancelled" }).eq("id", orderId).eq("status", "waiting").select().maybeSingle();
+  const refunded = upd ? await refundEmailOnce(supabase, order, "Refund: cancelled email order") : false;
+  return json({ success: true, refunded });
 }
+
+
 
 // ------- eSIM -------
 // Supplier account balance (USD). `known:false` means we could not read it, in

@@ -371,6 +371,22 @@ async function handleEmailCancel(supabase: any, userId: string, body: any) {
 }
 
 // ------- eSIM -------
+// Supplier account balance (USD). `known:false` means we could not read it, in
+// which case we let the provider itself decide rather than blocking sales.
+async function esimBalance(): Promise<{ known: boolean; usd: number }> {
+  try {
+    const r = await esim("balance/query", {});
+    const obj = r.data?.obj ?? {};
+    const raw = obj.balance ?? obj.amount ?? obj.availableBalance;
+    const n = Number(raw);
+    if (!r.ok || !isFinite(n)) return { known: false, usd: 0 };
+    // eSIM Access reports money in 1/10000 USD units.
+    return { known: true, usd: n / 10000 };
+  } catch {
+    return { known: false, usd: 0 };
+  }
+}
+
 async function handleEsimBuy(supabase: any, userId: string, body: any) {
   const packageCode = String(body.package_code || "");
   const count = Math.max(1, Math.min(5, Number(body.count || 1)));
@@ -495,6 +511,10 @@ Deno.serve(async (req) => {
       case "email.cancel": return handleEmailCancel(supabase, user.id, body);
       case "esim.buy": return handleEsimBuy(supabase, user.id, body);
       case "esim.refresh": return handleEsimRefresh(supabase, user.id, body);
+      case "esim.availability": {
+        const b = await esimBalance();
+        return json({ success: true, available: !b.known || b.usd > 0, supplier_known: b.known });
+      }
       default: return json({ error: `Unknown action: ${action}` }, 400);
     }
   } catch (err) {

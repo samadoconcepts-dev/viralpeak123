@@ -146,18 +146,21 @@ serve(async (req) => {
 
     if (action === "get") {
       await sweep(user.id);
-      const { data: sub } = await admin
+      const nowIso = new Date().toISOString();
+      // Live plan = an active row, or a cancelled row still inside its paid period.
+      const { data: live } = await admin
         .from("subscriptions")
         .select("id, plan_id, plan_name, status, billing_period, amount, auto_renew, started_at, current_period_end, cancelled_at, payment_reference, last_error")
         .eq("user_id", user.id)
         .in("status", ["active", "cancelled"])
-        .order("created_at", { ascending: false })
+        .gt("current_period_end", nowIso)
+        .order("status", { ascending: true }) // active before cancelled
+        .order("current_period_end", { ascending: false })
         .limit(1)
         .maybeSingle();
 
-      const active = sub && sub.current_period_end && new Date(sub.current_period_end) > new Date()
-        ? sub
-        : null;
+      const active = live ?? null;
+
 
       const { data: history } = await admin
         .from("subscriptions")

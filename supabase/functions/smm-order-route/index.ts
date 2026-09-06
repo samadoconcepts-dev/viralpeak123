@@ -87,6 +87,28 @@ async function callProviderAPI(
   }
 }
 
+// Provider funds check. Panels expose `action=balance` -> { balance, currency }.
+// Cached per request so a multi-provider fallback never re-queries the same panel.
+async function getProviderBalance(
+  cache: Map<string, number | null>,
+  apiUrl: string,
+  apiKey: string,
+  providerId: string,
+): Promise<number | null> {
+  if (cache.has(providerId)) return cache.get(providerId) ?? null;
+  const res = await callProviderAPI(apiUrl, apiKey, "balance", {});
+  const raw = res.success ? Number(res.data?.balance) : NaN;
+  const value = isFinite(raw) ? raw : null; // null = unknown, do not block on it
+  cache.set(providerId, value);
+  return value;
+}
+
+function isFundsError(msg: string): boolean {
+  const m = (msg || "").toLowerCase();
+  return m.includes("not enough funds") || m.includes("insufficient") ||
+    m.includes("no funds") || m.includes("low balance") || m.includes("balance");
+}
+
 function rankProviders(mappings: ProviderMapping[]): ProviderMapping[] {
   const priorityWeight: Record<string, number> = { primary: 30, secondary: 15, backup: 0 };
 
@@ -175,11 +197,34 @@ serve(async (req) => {
       const ranked = rankProviders(enriched);
       let attempt = 0;
       let lastError = "";
+      let skippedForFunds = 0;
+      const balanceCache = new Map<string, number | null>();
 
       for (const mapping of ranked) {
-        attempt++;
         const provider = mapping.provider;
         const apiKey = decryptKey(provider.api_key_encrypted);
+        const requiredCost = mapping.provider_price * (quantity / 1000);
+
+        // Pre-flight funds check: never burn an attempt (or the user's money) on a
+        // panel that cannot cover this order. Unknown balance = attempt anyway.
+        const providerBalance = await getProviderBalance(balanceCache, provider.api_url, apiKey, provider.id);
+        if (providerBalance !== null && providerBalance < requiredCost) {
+          skippedForFunds++;
+          lastError = `${provider.name} has insufficient provider balance`;
+          await supabase.from("api_logs").insert({
+            provider_id: provider.id,
+            order_id,
+            action: "order.skip_low_balance",
+            request_method: "POST",
+            request_url: provider.api_url,
+            request_body: { required: requiredCost, balance: providerBalance },
+            error: lastError,
+            duration_ms: 0,
+          });
+          continue;
+        }
+
+        attempt++;
 
         const addParams: Record<string, string | number> = {
           service: mapping.external_service_id,
@@ -235,6 +280,11 @@ serve(async (req) => {
         }
 
         lastError = result.error || "Provider returned no order ID";
+        if (isFundsError(lastError)) {
+          // Panel ran dry between the balance check and the order: remember it so
+          // the remaining providers in this run are not blocked by a stale cache.
+          balanceCache.set(provider.id, 0);
+        }
         await supabase.from("provider_orders").insert({
           order_id,
           provider_id: provider.id,
@@ -249,9 +299,39 @@ serve(async (req) => {
         await updatePerformance(supabase, provider.id, mapping.id, "failure");
       }
 
-      // All providers failed — mark order as failed
+      // Nothing could be routed — mark the order failed and refund the wallet once.
       await supabase.from("orders").update({ status: "failed" }).eq("id", order_id);
-      return jsonResponse({ routed: false, message: `All ${attempt} providers failed. Last error: ${lastError}` });
+
+      const { data: failedOrder } = await supabase
+        .from("orders")
+        .select("user_id, cost, service")
+        .eq("id", order_id)
+        .maybeSingle();
+      let refunded = false;
+      if (failedOrder && Number(failedOrder.cost) > 0) {
+        const refRef = `RFD-${order_id}`;
+        const { data: existingRefund } = await supabase
+          .from("transactions").select("id").eq("reference", refRef).limit(1);
+        if (!existingRefund || existingRefund.length === 0) {
+          const { error: refundErr } = await supabase.from("transactions").insert({
+            user_id: failedOrder.user_id,
+            type: "deposit",
+            amount: failedOrder.cost,
+            method: "wallet_refund",
+            status: "completed",
+            description: `Auto-refund: ${failedOrder.service} (could not be routed)`,
+            reference: refRef,
+          });
+          refunded = !refundErr;
+        } else {
+          refunded = true;
+        }
+      }
+
+      const message = attempt === 0
+        ? "No provider currently has enough balance for this order. Your wallet was not charged for an undelivered order."
+        : `All ${attempt} providers failed. Last error: ${lastError}`;
+      return jsonResponse({ routed: false, refunded, skipped_low_balance: skippedForFunds, message });
     }
 
     // ===== CHECK ORDER STATUS =====

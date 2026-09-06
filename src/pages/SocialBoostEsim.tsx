@@ -91,6 +91,7 @@ export default function SocialBoostEsim() {
   const [orders, setOrders] = useState<SbOrder[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [qrDialog, setQrDialog] = useState<SbOrder | null>(null);
+  const [supplierDown, setSupplierDown] = useState(false);
 
   const loadPackages = async () => {
     setLoading(true);
@@ -122,6 +123,12 @@ export default function SocialBoostEsim() {
 
   useEffect(() => { loadPackages(); }, []);
   useEffect(() => { loadOrders(); }, [user]);
+  useEffect(() => {
+    if (!user) return;
+    socialBoostPurchase<any>("esim.availability")
+      .then((r) => setSupplierDown(r?.available === false))
+      .catch(() => setSupplierDown(false));
+  }, [user]);
 
   const regions = useMemo(() => {
     const s = new Set<string>();
@@ -193,6 +200,12 @@ export default function SocialBoostEsim() {
         </div>
 
         {/* Wallet */}
+        {supplierDown && (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-foreground">
+            eSIM plans are temporarily unavailable while we top up our supplier account. Nothing will be charged to your wallet in the meantime.
+          </div>
+        )}
+
         <Card className="dash-card">
           <CardContent className="p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-3 justify-between">
@@ -272,8 +285,8 @@ export default function SocialBoostEsim() {
                           <p className="text-[10px] text-muted-foreground">Price</p>
                           <p className="font-heading font-bold text-primary text-base">{formatNgn(priceNgn)}</p>
                         </div>
-                        <Button size="sm" onClick={() => buy(p)} disabled={buyingCode === p.packageCode || !canAfford} className="min-h-[36px]">
-                          {buyingCode === p.packageCode ? (<><Loader2 className="w-3.5 h-3.5 animate-spin" /></>) : canAfford ? "Buy eSIM" : "Fund wallet"}
+                        <Button size="sm" onClick={() => buy(p)} disabled={buyingCode === p.packageCode || !canAfford || supplierDown} className="min-h-[36px]">
+                          {buyingCode === p.packageCode ? (<><Loader2 className="w-3.5 h-3.5 animate-spin" /></>) : supplierDown ? "Unavailable" : canAfford ? "Buy eSIM" : "Fund wallet"}
                         </Button>
                       </div>
                     </CardContent>

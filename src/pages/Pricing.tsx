@@ -236,7 +236,7 @@ const Pricing = () => {
               Spend More, <span className="text-gradient-primary">Save More</span>
             </h2>
             <p className="text-sm text-muted-foreground mt-2 max-w-md mx-auto">
-              Discounts are applied automatically based on your monthly spending. Stack with plan discounts for maximum savings.
+              Discounts are applied automatically at checkout based on your spending over the last 30 days.
             </p>
           </div>
 
@@ -274,11 +274,12 @@ const Pricing = () => {
                   <HelpCircle className="w-5 h-5 text-primary-foreground" />
                 </div>
                 <div className="text-center sm:text-left">
-                  <p className="text-sm font-semibold text-foreground mb-0.5">Example: Agency + Gold Tier</p>
+                  <p className="text-sm font-semibold text-foreground mb-0.5">Example: Gold Tier</p>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Agency plan (20% off) + ₦4M/month spend (Gold = 15% off) = <span className="font-bold text-primary">35% total savings</span>. 
-                    A ₦10,000 service costs just ₦6,500 instead.
+                    Spend ₦4M in the last 30 days and you reach Gold = <span className="font-bold text-primary">15% off every order</span>.
+                    A ₦10,000 order costs just ₦8,500, applied automatically at checkout.
                   </p>
+
                 </div>
               </CardContent>
             </Card>

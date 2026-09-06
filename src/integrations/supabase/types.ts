@@ -741,6 +741,7 @@ export type Database = {
           description: string
           id: string
           method: string
+          provider_payment_id: string | null
           reference: string | null
           status: string
           type: string
@@ -752,6 +753,7 @@ export type Database = {
           description?: string
           id?: string
           method?: string
+          provider_payment_id?: string | null
           reference?: string | null
           status?: string
           type?: string
@@ -763,6 +765,7 @@ export type Database = {
           description?: string
           id?: string
           method?: string
+          provider_payment_id?: string | null
           reference?: string | null
           status?: string
           type?: string

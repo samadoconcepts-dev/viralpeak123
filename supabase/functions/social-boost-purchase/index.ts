@@ -280,7 +280,7 @@ async function handleRentalSms(supabase: any, userId: string, body: any) {
   if (!order || order.kind !== "rental") return json({ error: "Order not found" }, 404);
 
   const provider = String(order.metadata?.provider ?? "2");
-  const r = await otpget("rental", "getRentalSMS", { order_id: order.external_id, provider });
+  const r = await otpget("rental", "getRentalSMS", { rental_id: order.external_id, order_id: order.external_id, provider });
   const d = r.data as any;
   const messages = Array.isArray(d?.messages) ? d.messages : [];
   await supabase.from("social_boost_orders")
@@ -409,7 +409,8 @@ async function handleRentalRenew(supabase: any, userId: string, body: any) {
   }
 
   // Renew FIRST — charge only after the provider confirms.
-  const r = await otpget("rental", "renewRental", { order_id: order.external_id, duration_hours, provider });
+  // OTPGet renewRental expects rental_id; send order_id too for compatibility.
+  const r = await otpget("rental", "renewRental", { rental_id: order.external_id, order_id: order.external_id, duration_hours, provider });
   const d = r.data as any;
   if (String(d?.status) !== "200") {
     return json({ error: d?.message || r.text || "Renewal failed", provider_response: r.text }, 502);

@@ -285,8 +285,8 @@ export default function SocialBoostEsim() {
                           <p className="text-[10px] text-muted-foreground">Price</p>
                           <p className="font-heading font-bold text-primary text-base">{formatNgn(priceNgn)}</p>
                         </div>
-                        <Button size="sm" onClick={() => buy(p)} disabled={buyingCode === p.packageCode || !canAfford} className="min-h-[36px]">
-                          {buyingCode === p.packageCode ? (<><Loader2 className="w-3.5 h-3.5 animate-spin" /></>) : canAfford ? "Buy eSIM" : "Fund wallet"}
+                        <Button size="sm" onClick={() => buy(p)} disabled={buyingCode === p.packageCode || !canAfford || supplierDown} className="min-h-[36px]">
+                          {buyingCode === p.packageCode ? (<><Loader2 className="w-3.5 h-3.5 animate-spin" /></>) : supplierDown ? "Unavailable" : canAfford ? "Buy eSIM" : "Fund wallet"}
                         </Button>
                       </div>
                     </CardContent>

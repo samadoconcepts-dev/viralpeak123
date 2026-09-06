@@ -35,6 +35,11 @@ serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, serviceKey);
 
+    if (action === "get_discount") {
+      const d = await getVolumeDiscount(supabase, user.id);
+      return jsonResponse(d);
+    }
+
     if (action === "withdraw") {
       return await handleWithdraw(supabase, user, body);
     }
@@ -65,6 +70,44 @@ serve(async (req) => {
     return jsonResponse({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
   }
 });
+
+// --- VOLUME DISCOUNT (server-side, based on last 30 days of completed spend) ---
+async function getVolumeDiscount(
+  supabase: any,
+  userId: string,
+): Promise<{ spend_30d: number; label: string; discount_percent: number }> {
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+  const { data: spendTx } = await supabase
+    .from("transactions")
+    .select("amount")
+    .eq("user_id", userId)
+    .eq("type", "spend")
+    .eq("status", "completed")
+    .gte("created_at", since);
+
+  const spend = (spendTx || []).reduce(
+    (sum: number, t: any) => sum + Math.abs(Number(t.amount) || 0),
+    0,
+  );
+
+  const { data: tiers } = await supabase
+    .from("volume_discount_tiers")
+    .select("label, min_spend, max_spend, discount_percent")
+    .eq("is_active", true)
+    .order("min_spend", { ascending: false });
+
+  const tier = (tiers || []).find((t: any) =>
+    spend >= Number(t.min_spend) &&
+    (t.max_spend === null || t.max_spend === undefined || spend < Number(t.max_spend))
+  );
+
+  return {
+    spend_30d: spend,
+    label: tier?.label ?? "Standard",
+    discount_percent: Number(tier?.discount_percent ?? 0),
+  };
+}
 
 async function getBalance(supabase: any, userId: string): Promise<number> {
   const { data: txns } = await supabase

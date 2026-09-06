@@ -1,5 +1,6 @@
 import Seo from "@/components/Seo";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -25,95 +26,39 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
-const plans = [
-  {
-    name: "Starter",
-    icon: Rocket,
-    description: "Perfect for creators just getting started with social growth.",
-    price: 0,
-    priceLabel: "Free",
-    period: "",
-    highlight: false,
-    features: [
-      "Access to all platforms",
-      "Standard delivery speed",
-      "Email support",
-      "Basic analytics",
-      "Pay-as-you-go pricing",
-      "No minimum deposit",
-    ],
-    cta: "Get Started Free",
-  },
-  {
-    name: "Pro",
-    icon: Star,
-    description: "For serious creators and small agencies scaling their growth.",
-    price: 45000,
-    priceLabel: "₦45,000",
-    period: "/mo",
-    highlight: true,
-    badge: "Most Popular",
-    features: [
-      "Everything in Starter",
-      "10% discount on all services",
-      "Priority delivery speed",
-      "Priority support (live chat)",
-      "Advanced analytics dashboard",
-      "Bulk order tools",
-      "Custom order scheduling",
-    ],
-    cta: "Start Pro Trial",
-  },
-  {
-    name: "Agency",
-    icon: Users,
-    description: "Built for agencies managing multiple client accounts at scale.",
-    price: 150000,
-    priceLabel: "₦150,000",
-    period: "/mo",
-    highlight: false,
-    features: [
-      "Everything in Pro",
-      "20% discount on all services",
-      "Fastest delivery priority",
-      "Dedicated account manager",
-      "White-label child panels",
-      "Team member access (5 seats)",
-      "Custom API rate limits",
-      "Invoice billing",
-    ],
-    cta: "Contact Sales",
-  },
-  {
-    name: "Enterprise",
-    icon: Building2,
-    description: "Custom solutions for large-scale resellers and enterprises.",
-    price: null,
-    priceLabel: "Custom",
-    period: "",
-    highlight: false,
-    features: [
-      "Everything in Agency",
-      "Up to 40% bulk discounts",
-      "Unlimited team seats",
-      "Custom API integrations",
-      "SLA guarantees",
-      "24/7 priority phone support",
-      "Custom service packages",
-      "Volume-based pricing tiers",
-    ],
-    cta: "Talk to Us",
-  },
-];
+interface DbPlan {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  period: string;
+  is_highlighted: boolean;
+  badge: string | null;
+  features: string[];
+  cta_text: string;
+}
 
-const bulkTiers = [
-  { volume: "₦0 - ₦149,999", discount: "0%", label: "Standard" },
-  { volume: "₦150K - ₦749K", discount: "5%", label: "Bronze" },
-  { volume: "₦750K - ₦2.9M", discount: "10%", label: "Silver" },
-  { volume: "₦3M - ₦7.4M", discount: "15%", label: "Gold" },
-  { volume: "₦7.5M - ₦14.9M", discount: "25%", label: "Platinum" },
-  { volume: "₦15M+", discount: "40%", label: "Diamond" },
-];
+interface DbTier {
+  id: string;
+  label: string;
+  min_spend: number;
+  max_spend: number | null;
+  discount_percent: number;
+}
+
+const planIcons = [Rocket, Star, Users, Building2];
+
+const compactNaira = (n: number) => {
+  if (n >= 1_000_000) return `₦${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)}M`;
+  if (n >= 1_000) return `₦${(n / 1_000).toFixed(n % 1_000 === 0 ? 0 : 1)}K`;
+  return `₦${n}`;
+};
+
+const tierRange = (t: DbTier) =>
+  t.max_spend === null
+    ? `${compactNaira(Number(t.min_spend))}+`
+    : `${compactNaira(Number(t.min_spend))} - ${compactNaira(Number(t.max_spend) - 1)}`;
+
 
 const faqs = [
   {

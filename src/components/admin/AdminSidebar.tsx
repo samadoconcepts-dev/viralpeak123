@@ -1,4 +1,4 @@
-import { BarChart3, Users, ShoppingCart, Settings, LayoutDashboard, Moon, Sun, LogOut, Package, DollarSign, ArrowLeft, Shield, Server, Link2, Activity, Percent, FileSearch } from "lucide-react";
+import { LifeBuoy, BarChart3, Users, ShoppingCart, Settings, LayoutDashboard, Moon, Sun, LogOut, Package, DollarSign, ArrowLeft, Shield, Server, Link2, Activity, Percent, FileSearch } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
@@ -23,6 +23,7 @@ const mainNav = [
   { title: "Users", url: "/admin/users", icon: Users },
   { title: "Orders", url: "/admin/orders", icon: ShoppingCart },
   { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
+  { title: "Support Inbox", url: "/admin/support", icon: LifeBuoy },
 ];
 
 const contentNav = [

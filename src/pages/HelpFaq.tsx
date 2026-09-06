@@ -121,7 +121,7 @@ const HelpFaq = () => (
         className="mt-14 rounded-xl border border-border/60 bg-card shadow-professional p-8 text-center"
       >
         <h3 className="font-heading font-semibold text-lg text-foreground mb-2">Still need help?</h3>
-        <p className="text-sm text-muted-foreground mb-5">Our support team is available 24/7 to assist you.</p>
+        <p className="text-sm text-muted-foreground mb-5">Our support team replies within 24 hours, usually much sooner.</p>
         <div className="flex gap-3 justify-center">
           <Button variant="outline" className="rounded-lg font-semibold" asChild>
             <a href="/contact">Contact Us</a>

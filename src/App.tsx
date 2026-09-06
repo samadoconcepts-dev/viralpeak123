@@ -46,6 +46,7 @@ import AdminServiceMappings from "./pages/admin/AdminServiceMappings";
 import AdminApiDashboard from "./pages/admin/AdminApiDashboard";
 import AdminMarkup from "./pages/admin/AdminMarkup";
 import AdminAudit from "./pages/admin/AdminAudit";
+import AdminSupport from "./pages/admin/AdminSupport";
 import WhatsAppChat from "@/components/WhatsAppChat";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 
@@ -101,6 +102,7 @@ const App = () => (
                 <Route path="/admin/api" element={<AdminRoute><AdminApiDashboard /></AdminRoute>} />
                 <Route path="/admin/markup" element={<AdminRoute><AdminMarkup /></AdminRoute>} />
                 <Route path="/admin/audit" element={<AdminRoute><AdminAudit /></AdminRoute>} />
+                <Route path="/admin/support" element={<AdminRoute><AdminSupport /></AdminRoute>} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </NotificationsProvider>

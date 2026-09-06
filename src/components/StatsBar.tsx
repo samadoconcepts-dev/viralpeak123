@@ -4,7 +4,7 @@ const stats = [
   { value: "0.12s", label: "Avg. Processing" },
   { value: "72M+", label: "Orders Delivered" },
   { value: "₦5/K", label: "Starting Price" },
-  { value: "24/7", label: "Expert Support" },
+  { value: "<24h", label: "Support Response" },
 ];
 
 const StatsBar = () => {

@@ -12,9 +12,9 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
 const contactMethods = [
-  { icon: Mail, title: "Email", value: "support@viralpeak.com", desc: "We respond within 2 hours" },
-  { icon: MessageCircle, title: "Live Chat", value: "Available 24/7", desc: "Instant help from our team" },
-  { icon: Clock, title: "Response Time", value: "Under 30 min", desc: "Average first response" },
+  { icon: Mail, title: "Email", value: "support@viralpeak.org", desc: "Send us a message any time" },
+  { icon: MessageCircle, title: "WhatsApp", value: "Chat with our team", desc: "Use the chat button on any page" },
+  { icon: Clock, title: "Response Time", value: "Within 24 hours", desc: "Usually much sooner" },
 ];
 
 const Contact = () => {
@@ -28,26 +28,32 @@ const Contact = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSending(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    const { error } = await supabase.from("contact_inquiries").insert({
-      user_id: user?.id ?? null,
-      name,
-      email,
-      subject,
-      message,
+    const { data, error } = await supabase.functions.invoke("support-ticket", {
+      body: { name, email, subject, message },
     });
     setSending(false);
-    if (error) {
-      toast({ title: "Could not send message", description: error.message, variant: "destructive" });
+    const errMsg = (data as { error?: string } | null)?.error;
+    if (error || errMsg) {
+      toast({
+        title: "Could not send message",
+        description: errMsg || error?.message || "Please try again in a moment.",
+        variant: "destructive",
+      });
       return;
     }
-    toast({ title: "Message sent!", description: "We'll get back to you shortly." });
+    const reference = (data as { reference?: string } | null)?.reference;
+    toast({
+      title: "Message received",
+      description: reference
+        ? `Your reference is ${reference}. Our team will reply to ${email}.`
+        : `Our team will reply to ${email}.`,
+    });
     setName(""); setEmail(""); setSubject(""); setMessage("");
   };
 
   return (
     <div className="min-h-screen bg-background">
-      <Seo title={"Contact ViralPeak Support | 24/7 Help"} description={"Reach the ViralPeak team for support, billing questions or partnership enquiries. Live chat and email support available 24/7."} path="/contact" />
+      <Seo title={"Contact ViralPeak Support | Get Help"} description={"Reach the ViralPeak team for support, billing questions or partnership enquiries. Email and WhatsApp support with replies within 24 hours."} path="/contact" />
       <PageHeader title="Contact" />
 
       <main className="container mx-auto px-4 py-12 max-w-4xl">

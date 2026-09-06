@@ -62,17 +62,18 @@ const tierRange = (t: DbTier) =>
 
 const faqs = [
   {
-    q: "How do bulk discounts work?",
-    a: "Bulk discounts are automatically applied based on your monthly spending. The more you spend, the higher your discount tier. Discounts reset on the 1st of each month.",
+    q: "How do volume discounts work?",
+    a: "Volume discounts are applied automatically at checkout based on how much you have spent in the last 30 days. The discount is calculated on our servers, so the price you see is the price you pay.",
   },
   {
-    q: "Can I switch plans at any time?",
-    a: "Yes, you can upgrade or downgrade your plan at any time. Upgrades take effect immediately, and downgrades apply at the start of your next billing cycle.",
+    q: "Are subscription plans available now?",
+    a: "Subscription billing is not live yet. Every account is currently on pay-as-you-go with automatic volume discounts. Contact us if you want early access to Pro, Agency or Enterprise terms.",
   },
   {
-    q: "Do plan discounts stack with bulk discounts?",
-    a: "Yes! Your plan discount and bulk volume discount stack together. For example, an Agency plan (20%) combined with Gold tier (15%) gives you 35% total savings.",
+    q: "Do plan discounts stack with volume discounts?",
+    a: "Once subscription billing goes live, the plan discount will stack with your volume tier. Today only the volume discount is applied.",
   },
+
   {
     q: "What payment methods do you accept?",
     a: "We accept all major credit cards, PayPal, cryptocurrency (BTC, ETH, USDT), and bank transfers for Enterprise accounts.",

@@ -132,8 +132,13 @@ serve(async (req) => {
 
     // ===== AUTHENTICATED USER ACTIONS =====
     const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
-    const { data: { user } } = await admin.auth.getUser(token);
-    if (!user) return json({ error: "Unauthorized" }, 401);
+    // Service-role calls (backend maintenance jobs) may run reconciliation for everyone.
+    const isServiceCall = !!token && token === supabaseServiceKey;
+    const { data: { user } } = isServiceCall
+      ? { data: { user: null as any } }
+      : await admin.auth.getUser(token);
+    if (!user && !isServiceCall) return json({ error: "Unauthorized" }, 401);
+
 
     if (action === "initialize") {
       const { amount, email } = body;

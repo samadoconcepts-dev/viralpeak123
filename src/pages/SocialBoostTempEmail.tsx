@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,11 @@ import { Mail, RefreshCw, Wallet, Copy, X, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { callOtpget, formatNgn, pkrToNgn, socialBoostPurchase } from "@/lib/otpget";
 import { useWallet } from "@/contexts/WalletContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Domain { domain: string; price: number; count: number }
+interface Service { service_code: string; service_name: string; price: number; count: number }
 
 const POPULAR_SITES: { value: string; label: string }[] = [
   { value: "telegram.com", label: "Telegram" },
@@ -39,87 +42,130 @@ const POPULAR_SITES: { value: string; label: string }[] = [
 const CUSTOM = "__custom__";
 
 interface EmailOrder {
-  id: string; external_id: string; email: string; domain: string; site: string;
-  createdAt: number; status: "waiting" | "received" | "cancelled"; code?: string; raw?: string;
+  id: string;
+  external_id: string;
+  email: string;
+  label: string;
+  status: string;
+  code?: string;
+  createdAt: string;
 }
 
 export default function SocialBoostTempEmail() {
   const { balance: walletNgn, loading: walletLoading, refresh: refreshWallet } = useWallet();
+  const { user } = useAuth();
+
+  const [server, setServer] = useState<"1" | "2">("1");
   const [site, setSite] = useState<string>("telegram.com");
   const [siteChoice, setSiteChoice] = useState<string>("telegram.com");
   const [customSite, setCustomSite] = useState<string>("");
   const [domains, setDomains] = useState<Domain[]>([]);
   const [domain, setDomain] = useState<string>("");
+  const [services, setServices] = useState<Service[]>([]);
+  const [serviceId, setServiceId] = useState<string>("");
+  const [serverDomain, setServerDomain] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState(false);
   const [orders, setOrders] = useState<EmailOrder[]>([]);
   const pollRef = useRef<number | null>(null);
 
-  const loadDomains = async (targetSite: string) => {
-    if (!targetSite) return;
+  const loadCatalog = useCallback(async (srv: "1" | "2", targetSite: string) => {
+    setLoading(true);
     try {
-      const r = await callOtpget<{ domains?: Domain[] }>("email", "getEmailServices", { server: 2, site: targetSite });
-      const list = (r.data as any)?.domains ?? [];
-      setDomains(list);
-      setDomain(list[0]?.domain ?? "");
-      if (!list.length) {
-        toast({ title: "No inboxes available", description: `No domains offered for ${targetSite}. Try another site.`, variant: "destructive" });
+      if (srv === "1") {
+        const r = await callOtpget<any>("email", "getEmailServices", { server: 1 });
+        const list: Service[] = r.data?.services ?? [];
+        setServices(list);
+        setServerDomain(r.data?.domain ?? "");
+        setServiceId(list[0]?.service_code ?? "");
+      } else {
+        const r = await callOtpget<any>("email", "getEmailServices", { server: 2, site: targetSite });
+        const list: Domain[] = r.data?.domains ?? [];
+        setDomains(list);
+        setDomain(list[0]?.domain ?? "");
+        if (!list.length) {
+          toast({ title: "No inboxes available", description: `No domains offered for ${targetSite}.`, variant: "destructive" });
+        }
       }
     } catch (e) {
-      toast({ title: "Failed to load domains", description: String(e), variant: "destructive" });
+      toast({ title: "Failed to load inboxes", description: String(e), variant: "destructive" });
     }
-  };
+    setLoading(false);
+  }, []);
 
-  useEffect(() => { (async () => { setLoading(true); await loadDomains(site); setLoading(false); })(); /* eslint-disable-next-line */ }, []);
+  const loadOrders = useCallback(async () => {
+    if (!user) return;
+    const { data } = await (supabase as any)
+      .from("social_boost_orders")
+      .select("id, external_id, identifier, label, status, metadata, created_at")
+      .eq("user_id", user.id)
+      .eq("kind", "email")
+      .order("created_at", { ascending: false })
+      .limit(25);
+    setOrders(
+      (data || []).map((o: any) => ({
+        id: o.id,
+        external_id: o.external_id,
+        email: o.identifier,
+        label: o.label,
+        status: o.status,
+        code: o.metadata?.code || undefined,
+        createdAt: o.created_at,
+      })),
+    );
+  }, [user]);
+
+  useEffect(() => { loadCatalog(server, site); /* eslint-disable-next-line */ }, [server]);
+  useEffect(() => { loadOrders(); }, [loadOrders]);
 
   const applySiteChoice = async (v: string) => {
     setSiteChoice(v);
     if (v === CUSTOM) return;
     setSite(v);
-    await loadDomains(v);
+    await loadCatalog("2", v);
   };
 
   const applyCustomSite = async () => {
     const clean = customSite.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
     if (!clean) return;
     setSite(clean);
-    await loadDomains(clean);
+    await loadCatalog("2", clean);
   };
 
-  const pollOrders = async () => {
+  // Server-side polling keeps order status and refunds authoritative.
+  const pollOrders = useCallback(async () => {
     const waiting = orders.filter((o) => o.status === "waiting");
     for (const o of waiting) {
       try {
-        const r = await callOtpget<any>("email", "getEmailCode", { email_id: o.external_id, server: 2 });
-        const d = r.data;
-        if (d?.status === "200" && d?.messages?.length) {
-          const first = d.messages[0];
-          setOrders((prev) => prev.map((x) => x.id === o.id ? { ...x, status: "received", code: first.code || "", raw: first.text || first.subject } : x));
-        } else if (d?.status === "300") {
-          setOrders((prev) => prev.map((x) => x.id === o.id ? { ...x, status: "cancelled" } : x));
+        const r = await socialBoostPurchase<any>("email.status", { order_id: o.id });
+        if (r.status !== "waiting") {
+          setOrders((prev) => prev.map((x) => x.id === o.id ? { ...x, status: r.status, code: r.code || x.code } : x));
+          if (r.refunded) await refreshWallet();
         }
-      } catch { /* ignore */ }
+      } catch { /* transient */ }
     }
-  };
+  }, [orders, refreshWallet]);
 
   useEffect(() => {
     if (pollRef.current) window.clearInterval(pollRef.current);
     if (orders.some((o) => o.status === "waiting")) pollRef.current = window.setInterval(pollOrders, 8000);
     return () => { if (pollRef.current) window.clearInterval(pollRef.current); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orders.map((o) => `${o.id}:${o.status}`).join("|")]);
+  }, [orders, pollOrders]);
 
   const buy = async () => {
-    if (!domain || !site) return;
     setBuying(true);
     try {
-      const resp = await socialBoostPurchase<any>("email.buy", { site, domain, server: 2 });
-      setOrders((prev) => [
-        { id: resp.order.id, external_id: String(resp.order.external_id), email: resp.email, domain, site, createdAt: Date.now(), status: "waiting" },
-        ...prev,
-      ]);
+      const clientToken = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const payload = server === "1"
+        ? { server: "1", service_id: serviceId, domain: serverDomain, client_token: clientToken }
+        : { server: "2", site, domain, client_token: clientToken };
+      const resp = await socialBoostPurchase<any>("email.buy", payload);
+      await loadOrders();
       await refreshWallet();
-      toast({ title: `Email activated (${formatNgn(resp.cost_ngn)})`, description: resp.email });
+      toast({
+        title: resp.duplicate ? "Existing email reused" : `Email activated (${formatNgn(resp.cost_ngn)})`,
+        description: resp.email,
+      });
     } catch (e: any) {
       toast({ title: "Order failed", description: e?.message || String(e), variant: "destructive" });
     }
@@ -128,16 +174,18 @@ export default function SocialBoostTempEmail() {
 
   const cancel = async (orderId: string) => {
     try {
-      await socialBoostPurchase("email.cancel", { order_id: orderId });
-      setOrders((prev) => prev.map((x) => x.id === orderId ? { ...x, status: "cancelled" } : x));
-      toast({ title: "Cancelled & refunded" });
-      await refreshWallet();
+      const r = await socialBoostPurchase<any>("email.cancel", { order_id: orderId });
+      await loadOrders();
+      if (r.refunded) await refreshWallet();
+      toast({ title: r.refunded ? "Cancelled & refunded" : "Cancelled" });
     } catch (e: any) {
       toast({ title: "Failed", description: e?.message || String(e), variant: "destructive" });
     }
   };
 
   const copy = (t: string) => { navigator.clipboard.writeText(t); toast({ title: "Copied" }); };
+
+  const canBuy = server === "1" ? !!serviceId : !!domain;
 
   return (
     <DashboardLayout title="Temporary Email">
@@ -168,12 +216,42 @@ export default function SocialBoostTempEmail() {
               </div>
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" asChild><Link to="/dashboard/wallet">Fund Wallet</Link></Button>
-                <Button size="sm" variant="outline" onClick={refreshWallet} className="gap-1"><RefreshCw className="w-3.5 h-3.5" /> Refresh</Button>
+                <Button size="sm" variant="outline" onClick={() => { refreshWallet(); loadOrders(); }} className="gap-1"><RefreshCw className="w-3.5 h-3.5" /> Refresh</Button>
               </div>
+            </div>
+
+            <div className="mb-3">
+              <label className="text-[11px] text-muted-foreground mb-1 block">Server</label>
+              <Select value={server} onValueChange={(v) => setServer(v as "1" | "2")}>
+                <SelectTrigger className="min-h-[44px] text-sm sm:max-w-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">Server 1 (recommended)</SelectItem>
+                  <SelectItem value="2">Server 2</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {loading ? (
               <div className="grid gap-3 sm:grid-cols-3"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
+            ) : server === "1" ? (
+              <div className="grid gap-3 sm:grid-cols-[1fr,auto]">
+                <div>
+                  <label className="text-[11px] text-muted-foreground mb-1 block">Service {serverDomain && `(${serverDomain} inbox)`}</label>
+                  <Select value={serviceId} onValueChange={setServiceId}>
+                    <SelectTrigger className="min-h-[44px] text-sm"><SelectValue placeholder="Choose service" /></SelectTrigger>
+                    <SelectContent className="max-h-72">
+                      {services.map((s) => (
+                        <SelectItem key={s.service_code} value={s.service_code}>
+                          {s.service_name} — {formatNgn(pkrToNgn(s.price))} ({s.count.toLocaleString()} left)
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-end">
+                  <Button className="w-full sm:w-auto min-h-[44px]" onClick={buy} disabled={!canBuy || buying}>{buying ? "Creating..." : "Create Email"}</Button>
+                </div>
+              </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-[1fr,1fr,auto]">
                 <div>
@@ -196,9 +274,6 @@ export default function SocialBoostTempEmail() {
                       <Button variant="outline" size="sm" className="min-h-[44px]" onClick={applyCustomSite}>Load</Button>
                     </div>
                   )}
-                  <p className="text-[10px] text-muted-foreground mt-1">
-                    Tip: enter the exact domain the verification email will come from.
-                  </p>
                 </div>
                 <div>
                   <label className="text-[11px] text-muted-foreground mb-1 block">Email domain</label>
@@ -215,7 +290,7 @@ export default function SocialBoostTempEmail() {
                   </Select>
                 </div>
                 <div className="flex items-end">
-                  <Button className="w-full sm:w-auto min-h-[44px]" onClick={buy} disabled={!domain || buying}>{buying ? "Creating..." : "Create Email"}</Button>
+                  <Button className="w-full sm:w-auto min-h-[44px]" onClick={buy} disabled={!canBuy || buying}>{buying ? "Creating..." : "Create Email"}</Button>
                 </div>
               </div>
             )}
@@ -223,9 +298,9 @@ export default function SocialBoostTempEmail() {
         </Card>
 
         <div className="space-y-2">
-          <h3 className="text-sm font-heading font-semibold text-foreground">Active Emails</h3>
+          <h3 className="text-sm font-heading font-semibold text-foreground">Your Emails</h3>
           {orders.length === 0 ? (
-            <div className="text-center py-8 border border-dashed border-border rounded-xl text-xs text-muted-foreground">No active emails yet.</div>
+            <div className="text-center py-8 border border-dashed border-border rounded-xl text-xs text-muted-foreground">No emails yet.</div>
           ) : (
             <div className="grid gap-2">
               {orders.map((o) => (
@@ -235,12 +310,12 @@ export default function SocialBoostTempEmail() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="font-mono text-sm font-semibold text-foreground break-all">{o.email}</p>
-                          <Badge variant="outline" className="text-[10px]">{o.site}</Badge>
+                          <Badge variant="outline" className="text-[10px]">{o.label}</Badge>
                         </div>
                         {o.code && (<p className="text-xs mt-1 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5 text-success" />Code: <span className="font-mono font-bold text-primary">{o.code}</span></p>)}
-                        {o.raw && !o.code && (<p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">{o.raw}</p>)}
                         {o.status === "waiting" && (<p className="text-[11px] text-muted-foreground mt-1">Waiting for message...</p>)}
                         {o.status === "cancelled" && (<p className="text-[11px] text-muted-foreground mt-1">Cancelled & refunded</p>)}
+                        {o.status === "expired" && (<p className="text-[11px] text-muted-foreground mt-1">Expired & refunded</p>)}
                       </div>
                       <div className="flex gap-2">
                         <Button size="sm" variant="outline" onClick={() => copy(o.email)} className="gap-1"><Copy className="w-3.5 h-3.5" /> Email</Button>

@@ -66,23 +66,31 @@ Deno.serve(async (req) => {
 
       const orderId = String(body.order_id || "");
       const status = String(body.payment_status || "");
+      const paymentId = body.payment_id ? String(body.payment_id) : null;
       if (!orderId) return json({ error: "Missing order_id" }, 400);
 
       const { data: tx } = await supabase
         .from("transactions")
-        .select("id, status")
+        .select("id, status, provider_payment_id")
         .eq("reference", orderId)
         .maybeSingle();
 
       if (!tx) return json({ received: true, note: "No matching transaction" });
+      // Backfill the provider payment id so reconciliation always has a handle.
+      if (paymentId && !tx.provider_payment_id) {
+        await supabase.from("transactions").update({ provider_payment_id: paymentId }).eq("id", tx.id);
+      }
       if (tx.status === "completed") return json({ received: true, note: "Already credited" });
 
+      // The `.eq("status","pending")` guard makes crediting idempotent: a repeated
+      // IPN or a concurrent reconcile can never credit the same deposit twice.
       if (status === "finished" || status === "confirmed") {
-        await supabase.from("transactions").update({ status: "completed" }).eq("id", tx.id);
+        await supabase.from("transactions").update({ status: "completed" }).eq("id", tx.id).eq("status", "pending");
       } else if (status === "failed" || status === "refunded" || status === "expired") {
-        await supabase.from("transactions").update({ status: "failed" }).eq("id", tx.id);
+        await supabase.from("transactions").update({ status: "failed" }).eq("id", tx.id).eq("status", "pending");
       }
       return json({ received: true });
+
     }
 
     // ===== AUTHENTICATED USER ACTIONS =====
@@ -99,6 +107,80 @@ Deno.serve(async (req) => {
         .from("site_settings").select("value").eq("key", "exchange_rate").maybeSingle();
       return Number(rateRow?.value?.usd_to_ngn) || 1600;
     }
+
+    // Maps a provider payment status onto our transaction status.
+    function mapStatus(s: string): "completed" | "failed" | "pending" {
+      if (s === "finished" || s === "confirmed") return "completed";
+      if (s === "failed" || s === "refunded" || s === "expired") return "failed";
+      return "pending"; // waiting, confirming, sending, partially_paid
+    }
+
+    // Re-checks a single pending crypto deposit against the real provider API.
+    // Credits (marks completed) only once, and only when the provider confirms.
+    async function reconcileTx(tx: any): Promise<{ id: string; from: string; to: string; provider_status: string | null }> {
+      if (tx.status !== "pending") {
+        return { id: tx.id, from: tx.status, to: tx.status, provider_status: null };
+      }
+
+      let providerStatus: string | null = null;
+
+      if (tx.provider_payment_id) {
+        const resp = await fetch(`${NP_API}/payment/${encodeURIComponent(tx.provider_payment_id)}`, {
+          headers: { "x-api-key": apiKey },
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data?.payment_status) providerStatus = String(data.payment_status);
+      }
+
+      if (!providerStatus) {
+        // Legacy rows created before the payment id was stored, or an invoice the
+        // user never opened. Nothing was ever credited, so once the provider
+        // payment window (24h) has long passed we close it out as expired.
+        const ageHours = (Date.now() - new Date(tx.created_at).getTime()) / 36e5;
+        if (ageHours > 24) {
+          await supabase.from("transactions")
+            .update({ status: "failed", description: `${tx.description} - expired, no payment received` })
+            .eq("id", tx.id).eq("status", "pending");
+          return { id: tx.id, from: "pending", to: "failed", provider_status: "expired (unverifiable)" };
+        }
+        return { id: tx.id, from: "pending", to: "pending", provider_status: null };
+      }
+
+      const next = mapStatus(providerStatus);
+      if (next === "pending") return { id: tx.id, from: "pending", to: "pending", provider_status: providerStatus };
+
+      // Guarded by `.eq("status","pending")` so a concurrent IPN can never
+      // double-credit the same deposit.
+      await supabase.from("transactions").update({ status: next }).eq("id", tx.id).eq("status", "pending");
+      return { id: tx.id, from: "pending", to: next, provider_status: providerStatus };
+    }
+
+    if (action === "reconcile") {
+      const isAdmin = await supabase
+        .from("user_roles").select("id").eq("user_id", user.id).eq("role", "admin").maybeSingle()
+        .then((r) => !!r.data);
+      const all = body.scope === "all" && isAdmin;
+
+      let q = supabase.from("transactions")
+        .select("id, user_id, status, description, reference, provider_payment_id, created_at, amount")
+        .eq("method", "crypto").eq("status", "pending")
+        .order("created_at", { ascending: false }).limit(200);
+      if (!all) q = q.eq("user_id", user.id);
+
+      const { data: pending, error: pErr } = await q;
+      if (pErr) return json({ error: "Could not load pending deposits" }, 500);
+
+      const results = [];
+      for (const tx of pending || []) results.push(await reconcileTx(tx));
+      return json({
+        checked: results.length,
+        credited: results.filter((r) => r.to === "completed").length,
+        failed: results.filter((r) => r.to === "failed").length,
+        still_pending: results.filter((r) => r.to === "pending").length,
+        results,
+      });
+    }
+
 
     if (action === "currencies") {
       const resp = await fetch(`${NP_API}/merchant/coins`, { headers: { "x-api-key": apiKey } });
@@ -215,6 +297,7 @@ Deno.serve(async (req) => {
         status: "pending",
         description: `Crypto deposit via NOWPayments ($${amountUsd} in ${payCurrency.toUpperCase()})`,
         reference: orderId,
+        provider_payment_id: String(data.payment_id),
       });
       if (txErr) {
         console.error("Pending crypto tx error:", txErr);
@@ -246,11 +329,17 @@ Deno.serve(async (req) => {
 
       const status = String(data.payment_status || "");
       const orderId = String(data.order_id || "");
-      if (orderId && (status === "finished" || status === "confirmed")) {
+      if (orderId) {
         const { data: tx } = await supabase
-          .from("transactions").select("id, status, user_id").eq("reference", orderId).maybeSingle();
-        if (tx && tx.user_id === user.id && tx.status !== "completed") {
-          await supabase.from("transactions").update({ status: "completed" }).eq("id", tx.id);
+          .from("transactions").select("id, status, user_id, provider_payment_id").eq("reference", orderId).maybeSingle();
+        if (tx && tx.user_id === user.id) {
+          if (!tx.provider_payment_id) {
+            await supabase.from("transactions").update({ provider_payment_id: paymentId }).eq("id", tx.id);
+          }
+          const next = mapStatus(status);
+          if (next !== "pending" && tx.status === "pending") {
+            await supabase.from("transactions").update({ status: next }).eq("id", tx.id).eq("status", "pending");
+          }
         }
       }
       return json({
@@ -307,6 +396,7 @@ Deno.serve(async (req) => {
         status: "pending",
         description: `Crypto deposit via NOWPayments ($${amountUsd})`,
         reference: orderId,
+        provider_payment_id: data.id ? String(data.id) : null,
       });
       if (txErr) {
         console.error("Pending crypto tx error:", txErr);

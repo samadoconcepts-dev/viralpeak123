@@ -1,13 +1,16 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 
 // Server-side proxy for OTPGet.com. Keeps OTPGET_API_KEY off the client.
+// SECURITY: authenticated users only, and CATALOG (read-only) actions only.
+// Every action that spends money, issues a number/inbox, or reads someone's
+// messages goes through the `social-boost-purchase` function, which scopes
+// records to the signed-in user. The shared provider account is never exposed.
 // Docs: https://otpget.com/docs
-// Supports:
-//   - SMS OTP numbers      (handler_api.php)
-//   - Rental numbers       (rental-handler.php)
-//   - Temporary email OTP  (email_handler.php)
 
 const API_KEY = Deno.env.get('OTPGET_API_KEY');
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const BASE = 'https://otpget.com/stubs';
 
 type Handler = 'sms' | 'rental' | 'email';
@@ -18,32 +21,22 @@ const HANDLERS: Record<Handler, string> = {
   email: `${BASE}/email_handler.php`,
 };
 
+// Catalog-only allowlist. Nothing here issues, reads or cancels an activation.
 const ALLOWED_ACTIONS: Record<Handler, Set<string>> = {
   sms: new Set([
-    'getBalance',
     'getCountries',
     'getServices',
-    'getNumber',
-    'getStatus',
-    'setStatus',
   ]),
   rental: new Set([
     'getRentalCountries',
     'getRentalPricing',
     'getAvailableRentals',
-    'rentNumber',
-    'getMyRentals',
-    'getRentalSMS',
-    'renewRental',
   ]),
   email: new Set([
     'getEmailServices',
-    'buyEmail',
-    'getEmailCode',
-    'cancelEmail',
-    'getEmailHistory',
   ]),
 };
+
 
 // Sanitize scalar params to strings; drop anything unsafe.
 function toParams(input: Record<string, unknown> | undefined): Record<string, string> {

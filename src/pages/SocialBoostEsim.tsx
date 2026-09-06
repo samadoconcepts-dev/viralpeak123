@@ -123,6 +123,12 @@ export default function SocialBoostEsim() {
 
   useEffect(() => { loadPackages(); }, []);
   useEffect(() => { loadOrders(); }, [user]);
+  useEffect(() => {
+    if (!user) return;
+    socialBoostPurchase<any>("esim.availability")
+      .then((r) => setSupplierDown(r?.available === false))
+      .catch(() => setSupplierDown(false));
+  }, [user]);
 
   const regions = useMemo(() => {
     const s = new Set<string>();
@@ -194,6 +200,12 @@ export default function SocialBoostEsim() {
         </div>
 
         {/* Wallet */}
+        {supplierDown && (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-foreground">
+            eSIM plans are temporarily unavailable while we top up our supplier account. Nothing will be charged to your wallet in the meantime.
+          </div>
+        )}
+
         <Card className="dash-card">
           <CardContent className="p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-3 justify-between">

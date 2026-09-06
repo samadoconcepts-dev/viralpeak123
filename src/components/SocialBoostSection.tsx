@@ -8,7 +8,7 @@ export const socialBoostFeatures = [
     name: "Virtual Numbers",
     desc: "Rent a dedicated number for hours, days or months",
     items: ["Any country", "SMS history", "Renewable"],
-    url: "/dashboard/social-boost/long-term-numbers",
+    url: "/dashboard/social-boost/virtual-numbers",
     bg: "bg-[#0ea5e9]",
   },
   {

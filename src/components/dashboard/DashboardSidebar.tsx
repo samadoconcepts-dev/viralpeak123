@@ -47,7 +47,7 @@ const analyticsNav = [
 
 const socialBoostNav = [
   { title: "Social Media", url: "/dashboard/services", icon: Layers },
-  { title: "Virtual Numbers", url: "/dashboard/social-boost/long-term-numbers", icon: Phone },
+  { title: "Virtual Numbers", url: "/dashboard/social-boost/virtual-numbers", icon: Phone },
   { title: "OTP Numbers", url: "/dashboard/social-boost/otp-numbers", icon: KeyRound },
   { title: "eSIM Marketplace", url: "/dashboard/social-boost/esim", icon: Globe },
   { title: "Temporary Email", url: "/dashboard/social-boost/temp-email", icon: Mail },

@@ -243,17 +243,76 @@ async function handleOtpSetStatus(supabase: any, userId: string, body: any) {
 
 
 // ------- Rental Numbers -------
+// All rental data is served from OUR database, scoped to the signed-in user.
+// The shared provider account is never exposed to the browser.
+
+// Provider (OTPGet) account balance in PKR. `known:false` => could not read it.
+async function otpgetBalancePkr(): Promise<{ known: boolean; pkr: number }> {
+  try {
+    const r = await otpget("sms", "getBalance");
+    const m = /ACCESS_BALANCE:([0-9.]+)/.exec(r.text || "");
+    if (!m) return { known: false, pkr: 0 };
+    return { known: true, pkr: Number(m[1]) };
+  } catch {
+    return { known: false, pkr: 0 };
+  }
+}
+
+async function rentalPricePkr(country_code: string, provider: string, duration_hours: string): Promise<number | null> {
+  const pricingResp = await otpget("rental", "getRentalPricing", { country_code, provider });
+  const list = (pricingResp.data as any)?.pricing ?? [];
+  const row = list.find((p: any) => String(p.duration_hours) === duration_hours);
+  const price = row ? Number(row.price) : NaN;
+  return isFinite(price) && price > 0 ? price : null;
+}
+
+async function handleRentalList(supabase: any, userId: string) {
+  const { data } = await supabase.from("social_boost_orders")
+    .select("*").eq("user_id", userId).eq("kind", "rental")
+    .order("created_at", { ascending: false });
+  return json({ success: true, rentals: data ?? [] });
+}
+
+async function handleRentalSms(supabase: any, userId: string, body: any) {
+  const orderId = String(body.order_id || "");
+  const { data: order } = await supabase.from("social_boost_orders")
+    .select("*").eq("id", orderId).eq("user_id", userId).maybeSingle();
+  if (!order || order.kind !== "rental") return json({ error: "Order not found" }, 404);
+
+  const provider = String(order.metadata?.provider ?? "2");
+  const r = await otpget("rental", "getRentalSMS", { order_id: order.external_id, provider });
+  const d = r.data as any;
+  const messages = Array.isArray(d?.messages) ? d.messages : [];
+  await supabase.from("social_boost_orders")
+    .update({ metadata: { ...(order.metadata || {}), messages, sms_checked_at: new Date().toISOString() } })
+    .eq("id", orderId).eq("user_id", userId);
+  return json({ success: true, messages, provider_status: d?.status ?? null });
+}
+
 async function handleRentalRent(supabase: any, userId: string, body: any) {
   const country_code = String(body.country_code || "");
   const provider = String(body.provider || "2");
   const duration_hours = String(body.duration_hours || "");
+  const clientToken = String(body.client_token || "");
   if (!country_code || !duration_hours) return json({ error: "country_code and duration_hours required" }, 400);
+  if (!["1", "2"].includes(provider)) return json({ error: "Invalid server" }, 400);
 
-  const pricingResp = await otpget("rental", "getRentalPricing", { country_code, provider });
-  const list = (pricingResp.data as any)?.pricing ?? [];
-  const row = list.find((p: any) => String(p.duration_hours) === duration_hours);
-  if (!row) return json({ error: "Pricing not available" }, 400);
-  const pricePkr = Number(row.price);
+  // Idempotency: a repeat click or refresh must never buy twice.
+  if (clientToken) {
+    const { data: dupe } = await supabase.from("social_boost_orders")
+      .select("*").eq("user_id", userId).eq("kind", "rental")
+      .contains("metadata", { client_token: clientToken }).maybeSingle();
+    if (dupe) return json({ success: true, duplicate: true, order: dupe, cost_ngn: Number(dupe.cost_ngn) });
+  }
+  const since = new Date(Date.now() - 30_000).toISOString();
+  const { data: recent } = await supabase.from("social_boost_orders")
+    .select("id").eq("user_id", userId).eq("kind", "rental")
+    .contains("metadata", { country_code, provider, duration_hours })
+    .gte("created_at", since).maybeSingle();
+  if (recent) return json({ error: "This number was just purchased. Please wait a moment." }, 429);
+
+  const pricePkr = await rentalPricePkr(country_code, provider, duration_hours);
+  if (!pricePkr) return json({ error: "Pricing not available" }, 400);
   const costNgn = pkrToNgn(pricePkr);
 
   const balance = await getWalletBalance(supabase, userId);
@@ -261,66 +320,122 @@ async function handleRentalRent(supabase: any, userId: string, body: any) {
     return json({ error: "Insufficient wallet balance", required: costNgn, available: balance, shortfall: costNgn - balance }, 402);
   }
 
-  const ref = `SB-RENT-${Date.now()}`;
-  await chargeWallet(supabase, userId, costNgn, `Long-term rental (${duration_hours}h)`, ref);
+  // Provider funds pre-flight: block before any charge if our account cannot cover it.
+  const supplier = await otpgetBalancePkr();
+  if (supplier.known && supplier.pkr < pricePkr) {
+    return json({
+      error: "Virtual numbers are temporarily unavailable while we top up our provider account. You have not been charged.",
+      unavailable: true,
+    }, 503);
+  }
 
+  // Rent FIRST — the wallet is charged only after a number is actually issued.
   const r = await otpget("rental", "rentNumber", { country_code, provider, duration_hours });
   const d = r.data as any;
-  if (d?.status !== "200") {
-    await refundWallet(supabase, userId, costNgn, `Refund: rental failed`, `RFD-${ref}`);
-    return json({ error: d?.message || "Rental failed" }, 502);
+  const phone = d?.phone || d?.number || d?.phone_number;
+  if (String(d?.status) !== "200" || !phone) {
+    const msg = String(d?.message || r.text || "Rental failed");
+    const funds = /balance|insufficient|fund/i.test(msg);
+    return json({
+      error: funds
+        ? "Virtual numbers are temporarily unavailable while we top up our provider account. You have not been charged."
+        : msg,
+      provider_response: msg,
+      unavailable: funds,
+    }, funds ? 503 : 502);
+  }
+
+  const extId = String(d.order_id ?? d.rental_id ?? "");
+  const ref = `SB-RENT-${extId || Date.now()}`;
+  try {
+    await chargeWallet(supabase, userId, costNgn, `Virtual number (${phone})`, ref);
+  } catch {
+    return json({ error: "Could not charge wallet, please contact support with this reference: " + ref }, 500);
   }
 
   const { data: order } = await supabase.from("social_boost_orders").insert({
-    user_id: userId, kind: "rental", provider: "otpget", external_id: String(d.order_id ?? d.rental_id ?? ""),
-    label: `${country_code.toUpperCase()} • ${duration_hours}h`, identifier: d.phone || d.number,
+    user_id: userId, kind: "rental", provider: "otpget", external_id: extId,
+    label: `${country_code.toUpperCase()} • ${duration_hours}h`, identifier: phone,
     status: "active", cost_ngn: costNgn,
-    metadata: { country_code, provider, duration_hours, expires: d.expires, charge_ref: ref, raw: d },
+    metadata: {
+      country_code, provider, duration_hours, expires: d.expiry_time ?? d.expires ?? null,
+      charge_ref: ref, price_pkr: pricePkr, client_token: clientToken || null, raw: d,
+    },
   }).select().single();
 
-  return json({ success: true, order, cost_ngn: costNgn, provider_data: d });
+  return json({ success: true, order, cost_ngn: costNgn, provider_data: { phone } });
 }
 
 async function handleRentalRenew(supabase: any, userId: string, body: any) {
   const orderId = String(body.order_id || "");
-  const externalId = String(body.external_id || "");
   const duration_hours = String(body.duration_hours || "");
-  if ((!orderId && !externalId) || !duration_hours) return json({ error: "order id and duration_hours required" }, 400);
+  const clientToken = String(body.client_token || "");
+  if (!orderId || !duration_hours) return json({ error: "order_id and duration_hours required" }, 400);
 
-  const q = supabase.from("social_boost_orders").select("*").eq("user_id", userId).eq("kind", "rental");
-  const { data: rows } = externalId
-    ? await q.eq("external_id", externalId).limit(1)
-    : await q.eq("id", orderId).limit(1);
-  const order = rows?.[0];
+  // Our own record id only — ownership is enforced here.
+  const { data: order } = await supabase.from("social_boost_orders")
+    .select("*").eq("id", orderId).eq("user_id", userId).maybeSingle();
   if (!order || order.kind !== "rental") return json({ error: "Order not found" }, 404);
+
   const meta = order.metadata || {};
   const provider = String(meta.provider ?? "2");
   const country_code = String(meta.country_code ?? "");
 
-  const pricingResp = await otpget("rental", "getRentalPricing", { country_code, provider });
-  const list = (pricingResp.data as any)?.pricing ?? [];
-  const row = list.find((p: any) => String(p.duration_hours) === duration_hours);
-  if (!row) return json({ error: "Renewal pricing unavailable" }, 400);
-  const costNgn = pkrToNgn(Number(row.price));
+  // Duplicate renewal guard.
+  const renewals: any[] = Array.isArray(meta.renewals) ? meta.renewals : [];
+  if (clientToken && renewals.some((x) => x?.client_token === clientToken)) {
+    return json({ success: true, duplicate: true, cost_ngn: 0 });
+  }
+  const lastAt = renewals.length ? Date.parse(renewals[renewals.length - 1]?.at || "") : 0;
+  if (lastAt && Date.now() - lastAt < 30_000) {
+    return json({ error: "This number was just renewed. Please wait a moment." }, 429);
+  }
+
+  const pricePkr = await rentalPricePkr(country_code, provider, duration_hours);
+  if (!pricePkr) return json({ error: "Renewal pricing unavailable" }, 400);
+  const costNgn = pkrToNgn(pricePkr);
 
   const balance = await getWalletBalance(supabase, userId);
   if (balance < costNgn) {
     return json({ error: "Insufficient wallet balance", required: costNgn, available: balance, shortfall: costNgn - balance }, 402);
   }
 
-  const ref = `SB-RENEW-${Date.now()}`;
-  await chargeWallet(supabase, userId, costNgn, `Rental renewal (${duration_hours}h)`, ref);
+  const supplier = await otpgetBalancePkr();
+  if (supplier.known && supplier.pkr < pricePkr) {
+    return json({
+      error: "Renewals are temporarily unavailable while we top up our provider account. You have not been charged.",
+      unavailable: true,
+    }, 503);
+  }
+
+  // Renew FIRST — charge only after the provider confirms.
   const r = await otpget("rental", "renewRental", { order_id: order.external_id, duration_hours, provider });
   const d = r.data as any;
-  if (d?.status !== "200") {
-    await refundWallet(supabase, userId, costNgn, `Refund: renewal failed`, `RFD-${ref}`);
-    return json({ error: d?.message || "Renewal failed" }, 502);
+  if (String(d?.status) !== "200") {
+    return json({ error: d?.message || r.text || "Renewal failed", provider_response: r.text }, 502);
   }
+
+  const ref = `SB-RENEW-${order.id}-${Date.now()}`;
+  try {
+    await chargeWallet(supabase, userId, costNgn, `Virtual number renewal (${duration_hours}h)`, ref);
+  } catch {
+    return json({ error: "Could not charge wallet, please contact support with this reference: " + ref }, 500);
+  }
+
   await supabase.from("social_boost_orders").update({
-    metadata: { ...meta, duration_hours, last_renewal: new Date().toISOString(), renewal_raw: d },
-  }).eq("id", orderId);
+    status: "active",
+    metadata: {
+      ...meta,
+      duration_hours,
+      expires: d.expiry_time ?? d.expires ?? meta.expires ?? null,
+      renewals: [...renewals, { at: new Date().toISOString(), duration_hours, cost_ngn: costNgn, charge_ref: ref, client_token: clientToken || null }],
+      renewal_raw: d,
+    },
+  }).eq("id", order.id).eq("user_id", userId);
+
   return json({ success: true, cost_ngn: costNgn, provider_data: d });
 }
+
 
 // ------- Temporary Email -------
 // OTPGet email API (stubs/email_handler.php) has TWO different shapes:
@@ -617,6 +732,9 @@ Deno.serve(async (req) => {
 
       case "rental.rent": return handleRentalRent(supabase, user.id, body);
       case "rental.renew": return handleRentalRenew(supabase, user.id, body);
+      case "rental.list": return handleRentalList(supabase, user.id);
+      case "rental.sms": return handleRentalSms(supabase, user.id, body);
+
       case "email.buy": return handleEmailBuy(supabase, user.id, body);
       case "email.status": return handleEmailStatus(supabase, user.id, body);
       case "email.cancel": return handleEmailCancel(supabase, user.id, body);

@@ -14,9 +14,12 @@ import { useWallet } from "@/contexts/WalletContext";
 
 interface RentalCountry { id: string; provider: string; name: string; country_code: string }
 interface Pricing { duration_hours: string; price: string; country_name?: string }
-interface Rental { id: string; server: string; phone_number: string; order_id: string; status: string; country_code: string; expiry_time: string }
 interface SmsMsg { from: string; text: string; code: string; timestamp: string }
-interface DbOrder { id: string; external_id: string; identifier: string; label: string; status: string; metadata: any }
+// Our own record — rentals are read from our database, scoped to the signed-in user.
+interface DbRental {
+  id: string; external_id: string; identifier: string; label: string;
+  status: string; cost_ngn: number; created_at: string; metadata: any;
+}
 
 const DURATION_LABEL: Record<string, string> = {
   "12": "12 hours", "24": "1 day", "168": "1 week", "720": "1 month", "4320": "6 months", "8640": "1 year",
@@ -26,6 +29,9 @@ const regionName = (code: string) => {
   try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code.toUpperCase()) || code; }
   catch { return code; }
 };
+
+const newToken = () =>
+  (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 export default function SocialBoostVirtualNumbers() {
   const { balance: walletNgn, loading: walletLoading, refresh: refreshWallet } = useWallet();
@@ -42,7 +48,7 @@ export default function SocialBoostVirtualNumbers() {
   const [buying, setBuying] = useState(false);
 
   // My numbers
-  const [rentals, setRentals] = useState<Rental[]>([]);
+  const [rentals, setRentals] = useState<DbRental[]>([]);
   const [rentalFilter, setRentalFilter] = useState<string>("all");
   const [messages, setMessages] = useState<Record<string, SmsMsg[]>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -51,29 +57,40 @@ export default function SocialBoostVirtualNumbers() {
   const [renewPricing, setRenewPricing] = useState<Pricing[]>([]);
   const [renewing, setRenewing] = useState(false);
   const pollRef = useRef<number | null>(null);
+  const buyToken = useRef<string>(newToken());
+  const renewToken = useRef<string>(newToken());
 
   const loadRentals = async () => {
     try {
-      const r = await callOtpget<{ rentals?: Rental[] }>("rental", "getMyRentals");
-      setRentals(r.data?.rentals ?? []);
+      const r = await socialBoostPurchase<{ rentals?: DbRental[] }>("rental.list");
+      setRentals(r.rentals ?? []);
     } catch (e: any) {
-      toast({ title: "Couldn't refresh rentals", description: e?.message || String(e), variant: "destructive" });
+      toast({ title: "Couldn't refresh your numbers", description: e?.message || String(e), variant: "destructive" });
     }
   };
 
   useEffect(() => { (async () => { setLoading(true); await loadRentals(); setLoading(false); })(); }, []);
 
-  // Realtime SMS polling for active rentals with expanded messages panel
+  const loadSms = async (orderId: string) => {
+    try {
+      const r = await socialBoostPurchase<{ messages?: SmsMsg[] }>("rental.sms", { order_id: orderId });
+      setMessages((prev) => ({ ...prev, [orderId]: r.messages ?? [] }));
+    } catch (e: any) {
+      toast({ title: "Failed to fetch SMS", description: e?.message || String(e), variant: "destructive" });
+    }
+  };
+
+  // Poll SMS for active numbers with an open messages panel
   useEffect(() => {
     if (pollRef.current) window.clearInterval(pollRef.current);
-    const activeIds = rentals.filter((r) => r.status === "active" && expanded[r.order_id]).map((r) => r.order_id);
+    const activeIds = rentals.filter((r) => r.status === "active" && expanded[r.id]).map((r) => r.id);
     if (activeIds.length === 0) return;
     pollRef.current = window.setInterval(() => { activeIds.forEach(loadSms); }, 10000);
     return () => { if (pollRef.current) window.clearInterval(pollRef.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rentals.map(r => `${r.order_id}:${r.status}:${expanded[r.order_id] ? 1 : 0}`).join("|")]);
+  }, [rentals.map(r => `${r.id}:${r.status}:${expanded[r.id] ? 1 : 0}`).join("|")]);
 
-  // Load countries when provider changes
+  // Load countries when provider changes (catalog only — no account data)
   useEffect(() => {
     (async () => {
       setCountryCode(""); setPricing([]); setDuration("");
@@ -104,11 +121,17 @@ export default function SocialBoostVirtualNumbers() {
   }, [countryCode, provider]);
 
   const buy = async () => {
-    if (!countryCode || !duration) return;
+    if (!countryCode || !duration || buying) return;
     setBuying(true);
     try {
-      const resp = await socialBoostPurchase<any>("rental.rent", { country_code: countryCode, provider, duration_hours: duration });
-      toast({ title: `Virtual number purchased (${formatNgn(resp.cost_ngn)})`, description: resp.provider_data?.phone ? `+${resp.provider_data.phone}` : "Success" });
+      const resp = await socialBoostPurchase<any>("rental.rent", {
+        country_code: countryCode, provider, duration_hours: duration, client_token: buyToken.current,
+      });
+      toast({
+        title: resp.duplicate ? "Already purchased" : `Virtual number purchased (${formatNgn(resp.cost_ngn)})`,
+        description: resp.provider_data?.phone ? `+${resp.provider_data.phone}` : resp.order?.identifier ? `+${resp.order.identifier}` : "Success",
+      });
+      buyToken.current = newToken();
       await Promise.all([refreshWallet(), loadRentals()]);
     } catch (e: any) {
       toast({ title: "Purchase failed", description: e?.message || String(e), variant: "destructive" });
@@ -116,25 +139,18 @@ export default function SocialBoostVirtualNumbers() {
     setBuying(false);
   };
 
-  const loadSms = async (orderId: string) => {
-    try {
-      const r = await callOtpget<{ messages?: SmsMsg[] }>("rental", "getRentalSMS", { order_id: orderId });
-      setMessages((prev) => ({ ...prev, [orderId]: r.data?.messages ?? [] }));
-    } catch (e: any) {
-      toast({ title: "Failed to fetch SMS", description: e?.message || String(e), variant: "destructive" });
-    }
+  const toggleExpand = (r: DbRental) => {
+    const next = !expanded[r.id];
+    setExpanded((p) => ({ ...p, [r.id]: next }));
+    if (next && !messages[r.id]) loadSms(r.id);
   };
 
-  const toggleExpand = (r: Rental) => {
-    const next = !expanded[r.order_id];
-    setExpanded((p) => ({ ...p, [r.order_id]: next }));
-    if (next && !messages[r.order_id]) loadSms(r.order_id);
-  };
-
-  const openRenew = async (r: Rental) => {
-    setRenewFor(r.order_id); setRenewDuration(""); setRenewPricing([]);
+  const openRenew = async (r: DbRental) => {
+    setRenewFor(r.id); setRenewDuration(""); setRenewPricing([]);
     try {
-      const pr = await callOtpget<{ pricing?: Pricing[] }>("rental", "getRentalPricing", { country_code: r.country_code, provider: r.server === "server1" ? "1" : "2" });
+      const pr = await callOtpget<{ pricing?: Pricing[] }>("rental", "getRentalPricing", {
+        country_code: String(r.metadata?.country_code || ""), provider: String(r.metadata?.provider || "2"),
+      });
       setRenewPricing(pr.data?.pricing ?? []);
     } catch (e: any) {
       toast({ title: "Couldn't load renewal pricing", description: e?.message || String(e), variant: "destructive" });
@@ -142,12 +158,15 @@ export default function SocialBoostVirtualNumbers() {
   };
 
   const doRenew = async () => {
-    if (!renewFor || !renewDuration) return;
+    if (!renewFor || !renewDuration || renewing) return;
     setRenewing(true);
     try {
-      // Backend needs our internal DB order id. Look it up via provider external id (order_id).
-      const resp = await socialBoostPurchase<any>("rental.renew", { external_id: renewFor, order_id: renewFor, duration_hours: renewDuration });
-      toast({ title: `Renewed (${formatNgn(resp.cost_ngn)})` });
+      // Our own record id — the backend resolves and updates that exact order.
+      const resp = await socialBoostPurchase<any>("rental.renew", {
+        order_id: renewFor, duration_hours: renewDuration, client_token: renewToken.current,
+      });
+      toast({ title: resp.duplicate ? "Already renewed" : `Renewed (${formatNgn(resp.cost_ngn)})` });
+      renewToken.current = newToken();
       setRenewFor(null); setRenewDuration(""); setRenewPricing([]);
       await Promise.all([refreshWallet(), loadRentals()]);
     } catch (e: any) {
@@ -168,15 +187,17 @@ export default function SocialBoostVirtualNumbers() {
     label: `${DURATION_LABEL[p.duration_hours] ?? p.duration_hours + "h"} • ${formatNgn(pkrToNgn(p.price))}`,
   }));
 
+  const countryOf = (r: DbRental) => String(r.metadata?.country_code || "").toUpperCase();
+
   const filteredRentals = useMemo(() => {
     if (rentalFilter === "all") return rentals;
-    return rentals.filter((r) => r.country_code.toUpperCase() === rentalFilter.toUpperCase());
+    return rentals.filter((r) => countryOf(r) === rentalFilter.toUpperCase());
   }, [rentals, rentalFilter]);
 
-  const rentalCountryOptions = useMemo(() => {
-    const set = new Set(rentals.map((r) => r.country_code.toUpperCase()));
-    return Array.from(set);
-  }, [rentals]);
+  const rentalCountryOptions = useMemo(
+    () => Array.from(new Set(rentals.map(countryOf).filter(Boolean))),
+    [rentals],
+  );
 
   return (
     <DashboardLayout title="Virtual Numbers">
@@ -287,37 +308,39 @@ export default function SocialBoostVirtualNumbers() {
           ) : (
             <div className="grid gap-2">
               {filteredRentals.map((r) => (
-                <Card key={r.order_id} className="dash-card">
+                <Card key={r.id} className="dash-card">
                   <CardContent className="p-3">
                     <div className="flex flex-wrap items-center gap-3 justify-between">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-mono text-sm font-semibold text-foreground">+{r.phone_number}</p>
-                          <Badge variant="outline" className="text-[10px]">{regionName(r.country_code)}</Badge>
-                          <Badge variant="outline" className="text-[10px]">{r.server}</Badge>
+                          <p className="font-mono text-sm font-semibold text-foreground">+{r.identifier}</p>
+                          <Badge variant="outline" className="text-[10px]">{regionName(countryOf(r))}</Badge>
+                          <Badge variant="outline" className="text-[10px]">Server {r.metadata?.provider ?? "?"}</Badge>
                           <Badge variant="outline" className={`text-[10px] ${r.status === "active" ? "text-success border-success/25" : ""}`}>{r.status}</Badge>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1">Expires: {r.expiry_time}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                          {r.metadata?.expires ? `Expires: ${r.metadata.expires}` : `Purchased: ${new Date(r.created_at).toLocaleString()}`} • {formatNgn(Number(r.cost_ngn))}
+                        </p>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        <Button size="sm" variant="outline" onClick={() => copy(r.phone_number)} className="gap-1"><Copy className="w-3.5 h-3.5" /> Copy</Button>
-                        <Button size="sm" variant="outline" onClick={() => toggleExpand(r)} className="gap-1"><MessageSquare className="w-3.5 h-3.5" /> {expanded[r.order_id] ? "Hide SMS" : "View SMS"}</Button>
+                        <Button size="sm" variant="outline" onClick={() => copy(r.identifier)} className="gap-1"><Copy className="w-3.5 h-3.5" /> Copy</Button>
+                        <Button size="sm" variant="outline" onClick={() => toggleExpand(r)} className="gap-1"><MessageSquare className="w-3.5 h-3.5" /> {expanded[r.id] ? "Hide SMS" : "View SMS"}</Button>
                         <Button size="sm" variant="outline" onClick={() => openRenew(r)} className="gap-1"><RotateCw className="w-3.5 h-3.5" /> Renew</Button>
                       </div>
                     </div>
 
-                    {expanded[r.order_id] && (
+                    {expanded[r.id] && (
                       <div className="mt-3 border-t border-border pt-2 space-y-2">
                         <div className="flex items-center justify-between">
                           <p className="text-[11px] font-semibold text-foreground">SMS History</p>
-                          <Button size="sm" variant="ghost" onClick={() => loadSms(r.order_id)} className="h-7 gap-1 text-[11px]"><RefreshCw className="w-3 h-3" /> Refresh</Button>
+                          <Button size="sm" variant="ghost" onClick={() => loadSms(r.id)} className="h-7 gap-1 text-[11px]"><RefreshCw className="w-3 h-3" /> Refresh</Button>
                         </div>
-                        {!messages[r.order_id] ? (
+                        {!messages[r.id] ? (
                           <Skeleton className="h-12" />
-                        ) : messages[r.order_id].length === 0 ? (
+                        ) : messages[r.id].length === 0 ? (
                           <p className="text-[11px] text-muted-foreground">No messages received yet. Auto-refreshing every 10s.</p>
                         ) : (
-                          messages[r.order_id].map((m, i) => (
+                          messages[r.id].map((m, i) => (
                             <div key={i} className="text-[11px] rounded-md bg-muted/40 border border-border px-2 py-1.5">
                               <p className="text-foreground/90 break-words">{m.text}</p>
                               <p className="text-[10px] text-muted-foreground mt-0.5">{m.from} • {m.timestamp}{m.code ? ` • Code: ${m.code}` : ""}</p>
@@ -327,7 +350,7 @@ export default function SocialBoostVirtualNumbers() {
                       </div>
                     )}
 
-                    {renewFor === r.order_id && (
+                    {renewFor === r.id && (
                       <div className="mt-3 border-t border-border pt-3 space-y-2">
                         <p className="text-[11px] font-semibold text-foreground">Renew this number</p>
                         <div className="grid gap-2 sm:grid-cols-[1fr,auto,auto]">

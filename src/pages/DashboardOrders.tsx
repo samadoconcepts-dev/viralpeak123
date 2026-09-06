@@ -167,6 +167,29 @@ export default function DashboardOrders() {
   });
   const [serviceSearch, setServiceSearch] = useState("");
   const [comments, setComments] = useState("");
+  const [discount, setDiscount] = useState<{ label: string; discount_percent: number; spend_30d: number }>({
+    label: "Standard",
+    discount_percent: 0,
+    spend_30d: 0,
+  });
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const { data } = await supabase.functions.invoke("wallet-operations", {
+        body: { action: "get_discount" },
+      });
+      if (active && data && typeof data.discount_percent === "number") {
+        setDiscount({
+          label: data.label ?? "Standard",
+          discount_percent: Number(data.discount_percent) || 0,
+          spend_30d: Number(data.spend_30d) || 0,
+        });
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
   // Smart grouping is the default and only sort mode now
   const sortMode = "smart";
 

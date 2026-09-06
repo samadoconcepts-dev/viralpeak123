@@ -141,8 +141,10 @@ serve(async (req) => {
 
 
     if (action === "initialize") {
+      if (!user) return json({ error: "Unauthorized" }, 401);
       const { amount, email } = body;
       if (!amount || amount < 10000) return json({ error: "Minimum deposit is ₦100" }, 400);
+
 
       const reference = `BZP-${user.id.slice(0, 8)}-${Date.now()}`;
 

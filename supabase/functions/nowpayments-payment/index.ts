@@ -66,23 +66,31 @@ Deno.serve(async (req) => {
 
       const orderId = String(body.order_id || "");
       const status = String(body.payment_status || "");
+      const paymentId = body.payment_id ? String(body.payment_id) : null;
       if (!orderId) return json({ error: "Missing order_id" }, 400);
 
       const { data: tx } = await supabase
         .from("transactions")
-        .select("id, status")
+        .select("id, status, provider_payment_id")
         .eq("reference", orderId)
         .maybeSingle();
 
       if (!tx) return json({ received: true, note: "No matching transaction" });
+      // Backfill the provider payment id so reconciliation always has a handle.
+      if (paymentId && !tx.provider_payment_id) {
+        await supabase.from("transactions").update({ provider_payment_id: paymentId }).eq("id", tx.id);
+      }
       if (tx.status === "completed") return json({ received: true, note: "Already credited" });
 
+      // The `.eq("status","pending")` guard makes crediting idempotent: a repeated
+      // IPN or a concurrent reconcile can never credit the same deposit twice.
       if (status === "finished" || status === "confirmed") {
-        await supabase.from("transactions").update({ status: "completed" }).eq("id", tx.id);
+        await supabase.from("transactions").update({ status: "completed" }).eq("id", tx.id).eq("status", "pending");
       } else if (status === "failed" || status === "refunded" || status === "expired") {
-        await supabase.from("transactions").update({ status: "failed" }).eq("id", tx.id);
+        await supabase.from("transactions").update({ status: "failed" }).eq("id", tx.id).eq("status", "pending");
       }
       return json({ received: true });
+
     }
 
     // ===== AUTHENTICATED USER ACTIONS =====

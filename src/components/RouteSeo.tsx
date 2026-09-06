@@ -34,11 +34,6 @@ const ROUTE_META: Record<string, Meta> = {
     description: "Rent long-term virtual phone numbers, receive SMS in real time and manage renewals from your ViralPeak wallet.",
     noIndex: true,
   },
-  "/dashboard/social-boost/long-term-numbers": {
-    title: "Virtual Numbers Rental | ViralPeak",
-    description: "Rent virtual numbers by country and service, view live pricing in naira and read incoming messages instantly.",
-    noIndex: true,
-  },
   "/dashboard/social-boost/otp-numbers": {
     title: "OTP Numbers | ViralPeak",
     description: "Buy one-time OTP numbers for account verification and receive your confirmation code within seconds.",

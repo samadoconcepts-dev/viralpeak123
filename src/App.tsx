@@ -14,7 +14,6 @@ import Dashboard from "./pages/Dashboard";
 import DashboardOrders from "./pages/DashboardOrders";
 import DashboardServicesPage from "./pages/DashboardServicesPage";
 import SocialBoostVirtualNumbers from "./pages/SocialBoostVirtualNumbers";
-import SocialBoostLongTermNumbers from "./pages/SocialBoostLongTermNumbers";
 import SocialBoostOtpNumbers from "./pages/SocialBoostOtpNumbers";
 import SocialBoostEsim from "./pages/SocialBoostEsim";
 import SocialBoostTempEmail from "./pages/SocialBoostTempEmail";
@@ -73,7 +72,8 @@ const App = () => (
                 <Route path="/dashboard/orders" element={<ProtectedRoute><DashboardOrders /></ProtectedRoute>} />
                 <Route path="/dashboard/services" element={<ProtectedRoute><DashboardServicesPage /></ProtectedRoute>} />
                 <Route path="/dashboard/social-boost/virtual-numbers" element={<ProtectedRoute><SocialBoostVirtualNumbers /></ProtectedRoute>} />
-                <Route path="/dashboard/social-boost/long-term-numbers" element={<ProtectedRoute><SocialBoostLongTermNumbers /></ProtectedRoute>} />
+                {/* Retired duplicate page: keep the old link working */}
+                <Route path="/dashboard/social-boost/long-term-numbers" element={<Navigate to="/dashboard/social-boost/virtual-numbers" replace />} />
                 <Route path="/dashboard/social-boost/otp-numbers" element={<ProtectedRoute><SocialBoostOtpNumbers /></ProtectedRoute>} />
                 <Route path="/dashboard/social-boost/esim" element={<ProtectedRoute><SocialBoostEsim /></ProtectedRoute>} />
                 <Route path="/dashboard/social-boost/temp-email" element={<ProtectedRoute><SocialBoostTempEmail /></ProtectedRoute>} />

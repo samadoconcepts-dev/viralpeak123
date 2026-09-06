@@ -281,6 +281,14 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
   orderCost = svc.price * (qty / 1000);
   verifiedServiceId = svc.id;
 
+  // --- VOLUME DISCOUNT (server-side; frontend value is never trusted) ---
+  const discount = await getVolumeDiscount(supabase, user.id);
+  const listCost = orderCost;
+  if (discount.discount_percent > 0) {
+    orderCost = Math.round(listCost * (1 - discount.discount_percent / 100) * 100) / 100;
+  }
+
+
   // --- PROFIT MARGIN CHECK ---
   // Get exchange rate and check if we'd lose money on this order
   const exchangeRate = await getExchangeRate(supabase);
@@ -341,7 +349,10 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
     amount: orderCost,
     method: "wallet",
     status: "completed",
-    description: `Order: ${svc.name} (${qty} units)`,
+    description: `Order: ${svc.name} (${qty} units)` +
+      (discount.discount_percent > 0
+        ? ` — ${discount.label} tier ${discount.discount_percent}% off (list ₦${listCost.toFixed(2)})`
+        : ""),
     reference: `ORD-${Date.now()}`,
   });
 

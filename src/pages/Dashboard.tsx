@@ -18,6 +18,7 @@ import {
   Rocket,
   Target,
   Layers,
+  Crown,
 } from "lucide-react";
 import { formatNaira } from "@/lib/utils";
 import { motion } from "framer-motion";
@@ -51,6 +52,7 @@ export default function Dashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [allOrders, setAllOrders] = useState<Order[]>([]);
   const [spentToday, setSpentToday] = useState(0);
+  const [plan, setPlan] = useState<{ plan_name: string; status: string; current_period_end: string | null } | null>(null);
 
   const loadData = useCallback(async () => {
     if (!user) return;
@@ -75,6 +77,13 @@ export default function Dashboard() {
   }, [user]);
 
   useEffect(() => { loadData(); }, [loadData]);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase.functions
+      .invoke("subscription-billing", { body: { action: "get" } })
+      .then(({ data }) => setPlan((data as any)?.subscription ?? null));
+  }, [user]);
 
   const chartData = useMemo(() => {
     const buckets: Record<string, { orders: number; spend: number }> = {};
@@ -131,6 +140,33 @@ export default function Dashboard() {
           <Layers className="w-4 h-4" /> Service Catalogue
         </Button>
       </div>
+
+      {/* Subscription status */}
+      <Card className="dash-card mb-4">
+        <CardContent className="p-4 flex flex-wrap items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
+            <Crown className="w-4 h-4 text-primary" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground">
+              {plan ? `${plan.plan_name} plan` : "Pay as you go"}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {plan
+                ? `${plan.status === "cancelled" ? "Access until" : "Renews"} ${plan.current_period_end ? new Date(plan.current_period_end).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" }) : "-"}`
+                : "No active subscription. Volume discounts still apply automatically."}
+            </p>
+          </div>
+          {plan && (
+            <Badge variant="outline" className={plan.status === "active" ? "bg-success/15 text-success border-success/25" : "bg-warning/15 text-warning border-warning/25"}>
+              {plan.status}
+            </Badge>
+          )}
+          <Button size="sm" variant="outline" className="ml-auto rounded-lg" onClick={() => navigate("/dashboard/subscription")}>
+            {plan ? "Manage plan" : "View plans"}
+          </Button>
+        </CardContent>
+      </Card>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">

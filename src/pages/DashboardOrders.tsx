@@ -783,8 +783,9 @@ export default function DashboardOrders() {
                   </div>
                   {(() => {
                     const renderItem = (s: ServiceOption) => {
-                    const c = detectCountryFromService(s.name, s.description, s.category);
-                    const at = detectAccountType(s.name, s.description, s.category);
+                    const m = meta.get(s.id);
+                    const c = m?.country;
+                    const at = m?.account ?? { type: "unknown" as const, label: "" };
                     const isRecent = recentlyAppliedId === s.id;
                     return (
                       <SelectItem

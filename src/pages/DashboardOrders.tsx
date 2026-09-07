@@ -848,14 +848,19 @@ export default function DashboardOrders() {
                         </div>
                       );
                     }
+                    const moreNote = hiddenCount > 0 ? (
+                      <div key="more-note" className="px-3 py-3 text-center text-[11px] text-muted-foreground border-t border-border">
+                        Showing first {visibleServices.length} of {platformServices.length}. Use search or the country filter to narrow down.
+                      </div>
+                    ) : null;
                     if (sortMode !== "smart") {
-                      return platformServices.map(renderItem);
+                      return [...visibleServices.map(renderItem), moreNote];
                     }
                     // Group by country for smart sorting
                     const groups = new Map<string, { label: string; flag: string; items: ServiceOption[] }>();
                     const unrecognized: ServiceOption[] = [];
-                    for (const s of platformServices) {
-                      const c = detectCountryFromService(s.name, s.description, s.category);
+                    for (const s of visibleServices) {
+                      const c = meta.get(s.id)?.country;
                       if (!c) { unrecognized.push(s); continue; }
                       if (!groups.has(c.code)) groups.set(c.code, { label: c.label, flag: c.flag, items: [] });
                       groups.get(c.code)!.items.push(s);
@@ -890,9 +895,11 @@ export default function DashboardOrders() {
                         </SelectGroup>
                       );
                     }
+                    if (moreNote) nodes.push(moreNote);
                     return nodes;
                   })()}
                 </SelectContent>
+
               </Select>
               {selectedService && (() => {
                 const c = detectCountryFromService(selectedService.name, selectedService.description, selectedService.category);

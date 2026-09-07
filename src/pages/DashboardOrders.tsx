@@ -728,18 +728,12 @@ export default function DashboardOrders() {
                         No country tags detected
                       </SelectItem>
                     )}
-                    {availableCountries.map((c) => {
-                      const count = basePlatformServices.filter((s) => {
-                        const cc = detectCountryFromService(s.name, s.description, s.category);
-                        return cc?.code === c.code;
-                      }).length;
-                      return (
-                        <SelectItem key={c.code} value={c.code}>
-                          {c.flag} {c.label} ({count})
-                        </SelectItem>
-                      );
-                    })}
-                    {basePlatformServices.some((s) => !detectCountryFromService(s.name, s.description, s.category)) && (
+                    {availableCountries.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.flag} {c.label} ({countryCounts.get(c.code) || 0})
+                      </SelectItem>
+                    ))}
+                    {hasUnrecognized && (
                       <SelectItem value="unrecognized">
                         ❔ Other / Untargeted
                       </SelectItem>

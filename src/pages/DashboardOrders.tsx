@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWallet } from "@/contexts/WalletContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -510,44 +510,80 @@ export default function DashboardOrders() {
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
 
-  const basePlatformServices = link.trim()
-    ? services.filter((s) => s.platform === platform)
-    : services;
+  // Precompute country/account-type detection once per service (heavy regex work)
+  const meta = useMemo(() => {
+    const m = new Map<string, { country: ReturnType<typeof detectCountryFromService>; account: ReturnType<typeof detectAccountType>; search: string }>();
+    for (const s of services) {
+      m.set(s.id, {
+        country: detectCountryFromService(s.name, s.description, s.category),
+        account: detectAccountType(s.name, s.description, s.category),
+        search: `${s.name} ${s.description ?? ""} ${s.category ?? ""}`.toLowerCase(),
+      });
+    }
+    return m;
+  }, [services]);
 
-  // Available countries within current platform scope
-  const availableCountries = getUniqueCountries(
-    basePlatformServices.map((s) => `${s.name} ${s.description ?? ""} ${s.category ?? ""}`)
+  const basePlatformServices = useMemo(
+    () => (link.trim() ? services.filter((s) => s.platform === platform) : services),
+    [services, link, platform]
   );
 
+  // Available countries within current platform scope + counts
+  const { availableCountries, countryCounts, hasUnrecognized } = useMemo(() => {
+    const counts = new Map<string, number>();
+    let unrec = false;
+    for (const s of basePlatformServices) {
+      const c = meta.get(s.id)?.country;
+      if (!c) { unrec = true; continue; }
+      counts.set(c.code, (counts.get(c.code) || 0) + 1);
+    }
+    const list = getUniqueCountries(
+      basePlatformServices.map((s) => `${s.name} ${s.description ?? ""} ${s.category ?? ""}`)
+    );
+    return { availableCountries: list, countryCounts: counts, hasUnrecognized: unrec };
+  }, [basePlatformServices, meta]);
+
   // Apply country filter
-  const filteredByCountry = basePlatformServices.filter((s) => {
-    if (countryFilter === "all") return true;
-    const c = detectCountryFromService(s.name, s.description, s.category);
-    if (countryFilter === "unrecognized") return !c;
-    return c?.code === countryFilter;
-  });
+  const filteredByCountry = useMemo(
+    () =>
+      basePlatformServices.filter((s) => {
+        if (countryFilter === "all") return true;
+        const c = meta.get(s.id)?.country;
+        if (countryFilter === "unrecognized") return !c;
+        return c?.code === countryFilter;
+      }),
+    [basePlatformServices, countryFilter, meta]
+  );
 
   // Search filter
-  const searchedServices = serviceSearch.trim()
-    ? filteredByCountry.filter((s) => {
-        const q = serviceSearch.toLowerCase();
-        return (
-          s.name.toLowerCase().includes(q) ||
-          (s.description?.toLowerCase().includes(q) ?? false) ||
-          (s.category?.toLowerCase().includes(q) ?? false)
-        );
-      })
-    : filteredByCountry;
+  const searchedServices = useMemo(() => {
+    const q = serviceSearch.trim().toLowerCase();
+    if (!q) return filteredByCountry;
+    return filteredByCountry.filter((s) => meta.get(s.id)?.search.includes(q));
+  }, [filteredByCountry, serviceSearch, meta]);
 
   // Smart sort: group by country, "Unrecognized" last
-  const platformServices = [...searchedServices].sort((a, b) => {
-    const ca = detectCountryFromService(a.name, a.description, a.category);
-    const cb = detectCountryFromService(b.name, b.description, b.category);
-    if (ca && !cb) return -1;
-    if (!ca && cb) return 1;
-    if (ca && cb && ca.code !== cb.code) return ca.label.localeCompare(cb.label);
-    return a.name.localeCompare(b.name);
-  });
+  const platformServices = useMemo(
+    () =>
+      [...searchedServices].sort((a, b) => {
+        const ca = meta.get(a.id)?.country;
+        const cb = meta.get(b.id)?.country;
+        if (ca && !cb) return -1;
+        if (!ca && cb) return 1;
+        if (ca && cb && ca.code !== cb.code) return ca.label.localeCompare(cb.label);
+        return a.name.localeCompare(b.name);
+      }),
+    [searchedServices, meta]
+  );
+
+  // Only render a slice: thousands of options freeze the dropdown on mobile
+  const VISIBLE_LIMIT = 120;
+  const visibleServices = useMemo(
+    () => platformServices.slice(0, VISIBLE_LIMIT),
+    [platformServices]
+  );
+  const hiddenCount = platformServices.length - visibleServices.length;
+
 
   // Auto-reset country filter if it isn't available within current platform scope
   useEffect(() => {
@@ -692,18 +728,12 @@ export default function DashboardOrders() {
                         No country tags detected
                       </SelectItem>
                     )}
-                    {availableCountries.map((c) => {
-                      const count = basePlatformServices.filter((s) => {
-                        const cc = detectCountryFromService(s.name, s.description, s.category);
-                        return cc?.code === c.code;
-                      }).length;
-                      return (
-                        <SelectItem key={c.code} value={c.code}>
-                          {c.flag} {c.label} ({count})
-                        </SelectItem>
-                      );
-                    })}
-                    {basePlatformServices.some((s) => !detectCountryFromService(s.name, s.description, s.category)) && (
+                    {availableCountries.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.flag} {c.label} ({countryCounts.get(c.code) || 0})
+                      </SelectItem>
+                    ))}
+                    {hasUnrecognized && (
                       <SelectItem value="unrecognized">
                         ❔ Other / Untargeted
                       </SelectItem>
@@ -753,8 +783,9 @@ export default function DashboardOrders() {
                   </div>
                   {(() => {
                     const renderItem = (s: ServiceOption) => {
-                    const c = detectCountryFromService(s.name, s.description, s.category);
-                    const at = detectAccountType(s.name, s.description, s.category);
+                    const m = meta.get(s.id);
+                    const c = m?.country;
+                    const at = m?.account ?? { type: "unknown" as const, label: "" };
                     const isRecent = recentlyAppliedId === s.id;
                     return (
                       <SelectItem
@@ -817,14 +848,19 @@ export default function DashboardOrders() {
                         </div>
                       );
                     }
+                    const moreNote = hiddenCount > 0 ? (
+                      <div key="more-note" className="px-3 py-3 text-center text-[11px] text-muted-foreground border-t border-border">
+                        Showing first {visibleServices.length} of {platformServices.length}. Use search or the country filter to narrow down.
+                      </div>
+                    ) : null;
                     if (sortMode !== "smart") {
-                      return platformServices.map(renderItem);
+                      return [...visibleServices.map(renderItem), moreNote];
                     }
                     // Group by country for smart sorting
                     const groups = new Map<string, { label: string; flag: string; items: ServiceOption[] }>();
                     const unrecognized: ServiceOption[] = [];
-                    for (const s of platformServices) {
-                      const c = detectCountryFromService(s.name, s.description, s.category);
+                    for (const s of visibleServices) {
+                      const c = meta.get(s.id)?.country;
                       if (!c) { unrecognized.push(s); continue; }
                       if (!groups.has(c.code)) groups.set(c.code, { label: c.label, flag: c.flag, items: [] });
                       groups.get(c.code)!.items.push(s);
@@ -859,9 +895,11 @@ export default function DashboardOrders() {
                         </SelectGroup>
                       );
                     }
+                    if (moreNote) nodes.push(moreNote);
                     return nodes;
                   })()}
                 </SelectContent>
+
               </Select>
               {selectedService && (() => {
                 const c = detectCountryFromService(selectedService.name, selectedService.description, selectedService.category);

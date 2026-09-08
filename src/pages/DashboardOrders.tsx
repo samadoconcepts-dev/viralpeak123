@@ -29,6 +29,8 @@ interface Order {
   cost: number;
   status: string;
   created_at: string;
+  boost?: boolean;
+  detail?: string;
 }
 
 interface ServiceOption {

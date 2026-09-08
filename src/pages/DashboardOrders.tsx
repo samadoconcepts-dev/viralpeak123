@@ -29,7 +29,24 @@ interface Order {
   cost: number;
   status: string;
   created_at: string;
+  boost?: boolean;
+  detail?: string;
 }
+const BOOST_LABELS: Record<string, string> = {
+  otp: "OTP Number",
+  rental: "Rental Number",
+  email: "Temp Email",
+  esim: "eSIM",
+};
+
+const BOOST_STATUS_MAP: Record<string, string> = {
+  waiting: "pending",
+  active: "processing",
+  received: "completed",
+  finished: "completed",
+  expired: "cancelled",
+};
+
 
 interface ServiceOption {
   id: string;
@@ -264,12 +281,30 @@ export default function DashboardOrders() {
 
   const loadOrders = useCallback(async () => {
     if (!user) return;
-    const { data } = await supabase
-      .from("orders")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
-    if (data) setOrders(data as Order[]);
+    const [smm, boost] = await Promise.all([
+      supabase.from("orders").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
+      supabase.from("social_boost_orders").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
+    ]);
+
+    const smmOrders = (smm.data ?? []) as Order[];
+    const boostOrders: Order[] = ((boost.data ?? []) as any[]).map((b) => ({
+      id: b.id,
+      service: b.label || BOOST_LABELS[b.kind as string] || "Social Boost",
+      platform: BOOST_LABELS[b.kind as string] || b.kind,
+      link: "",
+      quantity: 1,
+      cost: Number(b.cost_ngn) || 0,
+      status: BOOST_STATUS_MAP[b.status as string] || b.status,
+      created_at: b.created_at,
+      boost: true,
+      detail: b.identifier || undefined,
+    }));
+
+    setOrders(
+      [...smmOrders, ...boostOrders].sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      )
+    );
   }, [user]);
 
   useEffect(() => { loadOrders(); }, [loadOrders]);
@@ -1161,8 +1196,8 @@ export default function DashboardOrders() {
           ) : (
             <div className="divide-y divide-border">
               {filtered.map((order, i) => {
-                const isInFlight = ["pending", "processing", "in_progress"].includes(order.status);
-                const isPaused = order.status === "paused";
+                const isInFlight = !order.boost && ["pending", "processing", "in_progress"].includes(order.status);
+                const isPaused = !order.boost && order.status === "paused";
                 const canCancel = isInFlight || isPaused;
                 const acting = actingOrderId === order.id;
                 return (
@@ -1177,10 +1212,18 @@ export default function DashboardOrders() {
                     <p className="text-xs font-medium truncate">{order.service}</p>
                     <div className="flex items-center gap-2 mt-1">
                       <Badge variant="outline" className="text-[9px] capitalize">{order.platform}</Badge>
-                      <span className="text-[10px] text-muted-foreground">{order.quantity.toLocaleString()} units</span>
-                      <a href={order.link} target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary flex items-center gap-0.5 hover:underline">
-                        <ExternalLink className="w-2.5 h-2.5" /> Link
-                      </a>
+                      {order.boost ? (
+                        order.detail && (
+                          <span className="text-[10px] text-muted-foreground font-mono truncate">{order.detail}</span>
+                        )
+                      ) : (
+                        <>
+                          <span className="text-[10px] text-muted-foreground">{order.quantity.toLocaleString()} units</span>
+                          <a href={order.link} target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary flex items-center gap-0.5 hover:underline">
+                            <ExternalLink className="w-2.5 h-2.5" /> Link
+                          </a>
+                        </>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">

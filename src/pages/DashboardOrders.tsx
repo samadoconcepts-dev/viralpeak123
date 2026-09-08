@@ -266,12 +266,30 @@ export default function DashboardOrders() {
 
   const loadOrders = useCallback(async () => {
     if (!user) return;
-    const { data } = await supabase
-      .from("orders")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
-    if (data) setOrders(data as Order[]);
+    const [smm, boost] = await Promise.all([
+      supabase.from("orders").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
+      supabase.from("social_boost_orders").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
+    ]);
+
+    const smmOrders = (smm.data ?? []) as Order[];
+    const boostOrders: Order[] = ((boost.data ?? []) as any[]).map((b) => ({
+      id: b.id,
+      service: b.label || BOOST_LABELS[b.kind as string] || "Social Boost",
+      platform: BOOST_LABELS[b.kind as string] || b.kind,
+      link: "",
+      quantity: 1,
+      cost: Number(b.cost_ngn) || 0,
+      status: BOOST_STATUS_MAP[b.status as string] || b.status,
+      created_at: b.created_at,
+      boost: true,
+      detail: b.identifier || undefined,
+    }));
+
+    setOrders(
+      [...smmOrders, ...boostOrders].sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      )
+    );
   }, [user]);
 
   useEffect(() => { loadOrders(); }, [loadOrders]);

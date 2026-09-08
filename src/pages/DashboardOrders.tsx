@@ -32,6 +32,21 @@ interface Order {
   boost?: boolean;
   detail?: string;
 }
+const BOOST_LABELS: Record<string, string> = {
+  otp: "OTP Number",
+  rental: "Rental Number",
+  email: "Temp Email",
+  esim: "eSIM",
+};
+
+const BOOST_STATUS_MAP: Record<string, string> = {
+  waiting: "pending",
+  active: "processing",
+  received: "completed",
+  finished: "completed",
+  expired: "cancelled",
+};
+
 
 interface ServiceOption {
   id: string;

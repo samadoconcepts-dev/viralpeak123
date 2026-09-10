@@ -909,6 +909,30 @@ export type Database = {
           },
         ]
       }
+      tmp_pairs: {
+        Row: {
+          coverage: number | null
+          jaccard: number | null
+          shared: number | null
+          sid: string | null
+          vid: string | null
+        }
+        Insert: {
+          coverage?: number | null
+          jaccard?: number | null
+          shared?: number | null
+          sid?: string | null
+          vid?: string | null
+        }
+        Update: {
+          coverage?: number | null
+          jaccard?: number | null
+          shared?: number | null
+          sid?: string | null
+          vid?: string | null
+        }
+        Relationships: []
+      }
       tmp_sf_norm: {
         Row: {
           cancel: boolean | null
@@ -954,6 +978,21 @@ export type Database = {
         }
         Relationships: []
       }
+      tmp_sf_tok: {
+        Row: {
+          id: string | null
+          t: string | null
+        }
+        Insert: {
+          id?: string | null
+          t?: string | null
+        }
+        Update: {
+          id?: string | null
+          t?: string | null
+        }
+        Relationships: []
+      }
       tmp_vp_norm: {
         Row: {
           category: string | null
@@ -987,6 +1026,21 @@ export type Database = {
           norm?: string | null
           platform?: string | null
           price?: number | null
+        }
+        Relationships: []
+      }
+      tmp_vp_tok: {
+        Row: {
+          id: string | null
+          t: string | null
+        }
+        Insert: {
+          id?: string | null
+          t?: string | null
+        }
+        Update: {
+          id?: string | null
+          t?: string | null
         }
         Relationships: []
       }

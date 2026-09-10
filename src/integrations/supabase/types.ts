@@ -909,6 +909,48 @@ export type Database = {
           },
         ]
       }
+      tmp_match: {
+        Row: {
+          alt_count: number | null
+          platform: string | null
+          score: number | null
+          sf_id: string | null
+          verdict: string | null
+          vp_category: string | null
+          vp_id: string | null
+          vp_max: number | null
+          vp_min: number | null
+          vp_name: string | null
+          vp_price_ngn: number | null
+        }
+        Insert: {
+          alt_count?: number | null
+          platform?: string | null
+          score?: number | null
+          sf_id?: string | null
+          verdict?: string | null
+          vp_category?: string | null
+          vp_id?: string | null
+          vp_max?: number | null
+          vp_min?: number | null
+          vp_name?: string | null
+          vp_price_ngn?: number | null
+        }
+        Update: {
+          alt_count?: number | null
+          platform?: string | null
+          score?: number | null
+          sf_id?: string | null
+          verdict?: string | null
+          vp_category?: string | null
+          vp_id?: string | null
+          vp_max?: number | null
+          vp_min?: number | null
+          vp_name?: string | null
+          vp_price_ngn?: number | null
+        }
+        Relationships: []
+      }
       tmp_pairs: {
         Row: {
           coverage: number | null

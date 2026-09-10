@@ -909,6 +909,63 @@ export type Database = {
           },
         ]
       }
+      tmp_match: {
+        Row: {
+          coverage: number | null
+          exact_alts: number | null
+          jaccard: number | null
+          kind: string | null
+          loose_alts: number | null
+          platform: string | null
+          sf_id: string | null
+          strong_alts: number | null
+          verdict: string | null
+          vp_category: string | null
+          vp_core: string | null
+          vp_id: string | null
+          vp_max: number | null
+          vp_min: number | null
+          vp_name: string | null
+          vp_price_ngn: number | null
+        }
+        Insert: {
+          coverage?: number | null
+          exact_alts?: number | null
+          jaccard?: number | null
+          kind?: string | null
+          loose_alts?: number | null
+          platform?: string | null
+          sf_id?: string | null
+          strong_alts?: number | null
+          verdict?: string | null
+          vp_category?: string | null
+          vp_core?: string | null
+          vp_id?: string | null
+          vp_max?: number | null
+          vp_min?: number | null
+          vp_name?: string | null
+          vp_price_ngn?: number | null
+        }
+        Update: {
+          coverage?: number | null
+          exact_alts?: number | null
+          jaccard?: number | null
+          kind?: string | null
+          loose_alts?: number | null
+          platform?: string | null
+          sf_id?: string | null
+          strong_alts?: number | null
+          verdict?: string | null
+          vp_category?: string | null
+          vp_core?: string | null
+          vp_id?: string | null
+          vp_max?: number | null
+          vp_min?: number | null
+          vp_name?: string | null
+          vp_price_ngn?: number | null
+        }
+        Relationships: []
+      }
       tmp_pairs: {
         Row: {
           coverage: number | null

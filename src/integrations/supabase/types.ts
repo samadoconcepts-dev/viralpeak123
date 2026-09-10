@@ -909,6 +909,87 @@ export type Database = {
           },
         ]
       }
+      tmp_sf_norm: {
+        Row: {
+          cancel: boolean | null
+          category: string | null
+          external_service_id: string | null
+          id: string | null
+          kind: string | null
+          max_order: number | null
+          min_order: number | null
+          name: string | null
+          norm: string | null
+          platform: string | null
+          rate: number | null
+          refill: boolean | null
+        }
+        Insert: {
+          cancel?: boolean | null
+          category?: string | null
+          external_service_id?: string | null
+          id?: string | null
+          kind?: string | null
+          max_order?: number | null
+          min_order?: number | null
+          name?: string | null
+          norm?: string | null
+          platform?: string | null
+          rate?: number | null
+          refill?: boolean | null
+        }
+        Update: {
+          cancel?: boolean | null
+          category?: string | null
+          external_service_id?: string | null
+          id?: string | null
+          kind?: string | null
+          max_order?: number | null
+          min_order?: number | null
+          name?: string | null
+          norm?: string | null
+          platform?: string | null
+          rate?: number | null
+          refill?: boolean | null
+        }
+        Relationships: []
+      }
+      tmp_vp_norm: {
+        Row: {
+          category: string | null
+          id: string | null
+          kind: string | null
+          max_order: number | null
+          min_order: number | null
+          name: string | null
+          norm: string | null
+          platform: string | null
+          price: number | null
+        }
+        Insert: {
+          category?: string | null
+          id?: string | null
+          kind?: string | null
+          max_order?: number | null
+          min_order?: number | null
+          name?: string | null
+          norm?: string | null
+          platform?: string | null
+          price?: number | null
+        }
+        Update: {
+          category?: string | null
+          id?: string | null
+          kind?: string | null
+          max_order?: number | null
+          min_order?: number | null
+          name?: string | null
+          norm?: string | null
+          platform?: string | null
+          price?: number | null
+        }
+        Relationships: []
+      }
       transactions: {
         Row: {
           amount: number

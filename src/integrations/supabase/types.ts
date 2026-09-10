@@ -277,6 +277,71 @@ export type Database = {
         }
         Relationships: []
       }
+      provider_catalog_services: {
+        Row: {
+          cancel: boolean
+          category: string
+          created_at: string
+          currency: string
+          external_service_id: string
+          fetched_at: string
+          id: string
+          max_order: number
+          min_order: number
+          name: string
+          provider_id: string
+          rate: number
+          raw: Json | null
+          refill: boolean
+          type: string | null
+          updated_at: string
+        }
+        Insert: {
+          cancel?: boolean
+          category?: string
+          created_at?: string
+          currency?: string
+          external_service_id: string
+          fetched_at?: string
+          id?: string
+          max_order?: number
+          min_order?: number
+          name: string
+          provider_id: string
+          rate?: number
+          raw?: Json | null
+          refill?: boolean
+          type?: string | null
+          updated_at?: string
+        }
+        Update: {
+          cancel?: boolean
+          category?: string
+          created_at?: string
+          currency?: string
+          external_service_id?: string
+          fetched_at?: string
+          id?: string
+          max_order?: number
+          min_order?: number
+          name?: string
+          provider_id?: string
+          rate?: number
+          raw?: Json | null
+          refill?: boolean
+          type?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_catalog_services_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "smm_providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       provider_orders: {
         Row: {
           attempt_number: number

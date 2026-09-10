@@ -911,10 +911,12 @@ export type Database = {
       }
       tmp_match: {
         Row: {
-          alt_count: number | null
+          coverage: number | null
+          jaccard: number | null
+          kind: string | null
           platform: string | null
-          score: number | null
           sf_id: string | null
+          strong_alts: number | null
           verdict: string | null
           vp_category: string | null
           vp_id: string | null
@@ -924,10 +926,12 @@ export type Database = {
           vp_price_ngn: number | null
         }
         Insert: {
-          alt_count?: number | null
+          coverage?: number | null
+          jaccard?: number | null
+          kind?: string | null
           platform?: string | null
-          score?: number | null
           sf_id?: string | null
+          strong_alts?: number | null
           verdict?: string | null
           vp_category?: string | null
           vp_id?: string | null
@@ -937,10 +941,12 @@ export type Database = {
           vp_price_ngn?: number | null
         }
         Update: {
-          alt_count?: number | null
+          coverage?: number | null
+          jaccard?: number | null
+          kind?: string | null
           platform?: string | null
-          score?: number | null
           sf_id?: string | null
+          strong_alts?: number | null
           verdict?: string | null
           vp_category?: string | null
           vp_id?: string | null
@@ -979,6 +985,7 @@ export type Database = {
         Row: {
           cancel: boolean | null
           category: string | null
+          core: string | null
           external_service_id: string | null
           id: string | null
           kind: string | null
@@ -993,6 +1000,7 @@ export type Database = {
         Insert: {
           cancel?: boolean | null
           category?: string | null
+          core?: string | null
           external_service_id?: string | null
           id?: string | null
           kind?: string | null
@@ -1007,6 +1015,7 @@ export type Database = {
         Update: {
           cancel?: boolean | null
           category?: string | null
+          core?: string | null
           external_service_id?: string | null
           id?: string | null
           kind?: string | null
@@ -1038,6 +1047,7 @@ export type Database = {
       tmp_vp_norm: {
         Row: {
           category: string | null
+          core: string | null
           id: string | null
           kind: string | null
           max_order: number | null
@@ -1049,6 +1059,7 @@ export type Database = {
         }
         Insert: {
           category?: string | null
+          core?: string | null
           id?: string | null
           kind?: string | null
           max_order?: number | null
@@ -1060,6 +1071,7 @@ export type Database = {
         }
         Update: {
           category?: string | null
+          core?: string | null
           id?: string | null
           kind?: string | null
           max_order?: number | null

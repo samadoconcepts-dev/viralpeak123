@@ -155,6 +155,13 @@ export type Database = {
             foreignKeyName: "markup_settings_service_id_fkey"
             columns: ["service_id"]
             isOneToOne: false
+            referencedRelation: "sellable_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "markup_settings_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
@@ -588,6 +595,8 @@ export type Database = {
           internal_service_id: string
           is_active: boolean
           markup_percent: number
+          max_order: number | null
+          min_order: number | null
           provider_id: string
           provider_price: number
           updated_at: string
@@ -599,6 +608,8 @@ export type Database = {
           internal_service_id: string
           is_active?: boolean
           markup_percent?: number
+          max_order?: number | null
+          min_order?: number | null
           provider_id: string
           provider_price?: number
           updated_at?: string
@@ -610,11 +621,20 @@ export type Database = {
           internal_service_id?: string
           is_active?: boolean
           markup_percent?: number
+          max_order?: number | null
+          min_order?: number | null
           provider_id?: string
           provider_price?: number
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "service_mappings_internal_service_id_fkey"
+            columns: ["internal_service_id"]
+            isOneToOne: false
+            referencedRelation: "sellable_services"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "service_mappings_internal_service_id_fkey"
             columns: ["internal_service_id"]
@@ -1046,7 +1066,63 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      sellable_services: {
+        Row: {
+          category: string | null
+          created_at: string | null
+          description: string | null
+          id: string | null
+          is_active: boolean | null
+          max_order: number | null
+          min_order: number | null
+          name: string | null
+          platform: string | null
+          price: number | null
+          quality: string | null
+          rating: number | null
+          sort_order: number | null
+          speed: string | null
+          unit: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string | null
+          description?: string | null
+          id?: string | null
+          is_active?: boolean | null
+          max_order?: number | null
+          min_order?: number | null
+          name?: string | null
+          platform?: string | null
+          price?: number | null
+          quality?: string | null
+          rating?: number | null
+          sort_order?: number | null
+          speed?: string | null
+          unit?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          category?: string | null
+          created_at?: string | null
+          description?: string | null
+          id?: string | null
+          is_active?: boolean | null
+          max_order?: number | null
+          min_order?: number | null
+          name?: string | null
+          platform?: string | null
+          price?: number | null
+          quality?: string | null
+          rating?: number | null
+          sort_order?: number | null
+          speed?: string | null
+          unit?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       generate_api_key: { Args: never; Returns: string }

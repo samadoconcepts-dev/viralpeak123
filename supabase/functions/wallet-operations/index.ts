@@ -289,30 +289,54 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
   }
 
 
-  // --- PROFIT MARGIN CHECK ---
-  // Get exchange rate and check if we'd lose money on this order
-  const exchangeRate = await getExchangeRate(supabase);
-
-  const { data: mapping } = await supabase
+  // --- FULFILMENT CHECK ---
+  // A service is only purchasable when it has at least one ACTIVE mapping to an
+  // ACTIVE provider. Unmapped / provider-OFF services must never be charged for.
+  const { data: routableMappings } = await supabase
     .from("service_mappings")
-    .select("provider_price, markup_percent")
+    .select("provider_price, markup_percent, min_order, max_order, provider:smm_providers!inner(id, name, status)")
     .eq("internal_service_id", verifiedServiceId)
     .eq("is_active", true)
-    .order("provider_price", { ascending: true })
-    .limit(1)
-    .single();
+    .eq("smm_providers.status", "active")
+    .order("provider_price", { ascending: true });
 
-  if (mapping) {
-    const apiCostUsd = mapping.provider_price * (qty / 1000);
-    const apiCostNgn = apiCostUsd * exchangeRate;
+  const usable = (routableMappings || []).filter((m: any) => {
+    const p = Array.isArray(m.provider) ? m.provider[0] : m.provider;
+    return p && p.status === "active";
+  });
 
-    if (apiCostNgn >= orderCost) {
-      // Log warning for admin
-      console.error(`LOSS ALERT: Service "${svc.name}" — API cost ₦${apiCostNgn.toFixed(2)} >= selling price ₦${orderCost.toFixed(2)}`);
-      return jsonResponse({
-        error: "This service is temporarily unavailable due to pricing adjustment. Please try again later or contact support.",
-      }, 400);
-    }
+  if (usable.length === 0) {
+    return jsonResponse({
+      error: "This service is currently unavailable. Please choose another service.",
+    }, 400);
+  }
+
+  // Provider-level min/max (when known) must also allow this quantity.
+  const withinProviderLimits = usable.filter((m: any) =>
+    (m.min_order == null || qty >= Number(m.min_order)) &&
+    (m.max_order == null || qty <= Number(m.max_order))
+  );
+
+  if (withinProviderLimits.length === 0) {
+    const mins = usable.map((m: any) => m.min_order).filter((v: any) => v != null);
+    const maxs = usable.map((m: any) => m.max_order).filter((v: any) => v != null);
+    const lo = mins.length ? Math.min(...mins.map(Number)) : svc.min_order;
+    const hi = maxs.length ? Math.max(...maxs.map(Number)) : svc.max_order;
+    return jsonResponse({
+      error: `Quantity must be between ${lo} and ${hi} for this service.`,
+    }, 400);
+  }
+
+  // --- PROFIT MARGIN CHECK ---
+  const exchangeRate = await getExchangeRate(supabase);
+  const mapping = withinProviderLimits[0];
+  const apiCostNgn = Number(mapping.provider_price) * (qty / 1000) * exchangeRate;
+
+  if (apiCostNgn >= orderCost) {
+    console.error(`LOSS ALERT: Service "${svc.name}" — API cost ₦${apiCostNgn.toFixed(2)} >= selling price ₦${orderCost.toFixed(2)}`);
+    return jsonResponse({
+      error: "This service is temporarily unavailable due to pricing adjustment. Please try again later or contact support.",
+    }, 400);
   }
 
   // --- BALANCE CHECK ---

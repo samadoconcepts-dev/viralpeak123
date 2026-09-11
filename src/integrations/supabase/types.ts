@@ -155,13 +155,6 @@ export type Database = {
             foreignKeyName: "markup_settings_service_id_fkey"
             columns: ["service_id"]
             isOneToOne: false
-            referencedRelation: "sellable_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "markup_settings_service_id_fkey"
-            columns: ["service_id"]
-            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
@@ -632,13 +625,6 @@ export type Database = {
             foreignKeyName: "service_mappings_internal_service_id_fkey"
             columns: ["internal_service_id"]
             isOneToOne: false
-            referencedRelation: "sellable_services"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "service_mappings_internal_service_id_fkey"
-            columns: ["internal_service_id"]
-            isOneToOne: false
             referencedRelation: "services"
             referencedColumns: ["id"]
           },
@@ -658,6 +644,7 @@ export type Database = {
           description: string
           id: string
           is_active: boolean
+          is_sellable: boolean
           max_order: number
           min_order: number
           name: string
@@ -676,6 +663,7 @@ export type Database = {
           description?: string
           id?: string
           is_active?: boolean
+          is_sellable?: boolean
           max_order?: number
           min_order?: number
           name: string
@@ -694,6 +682,7 @@ export type Database = {
           description?: string
           id?: string
           is_active?: boolean
+          is_sellable?: boolean
           max_order?: number
           min_order?: number
           name?: string
@@ -1066,63 +1055,7 @@ export type Database = {
       }
     }
     Views: {
-      sellable_services: {
-        Row: {
-          category: string | null
-          created_at: string | null
-          description: string | null
-          id: string | null
-          is_active: boolean | null
-          max_order: number | null
-          min_order: number | null
-          name: string | null
-          platform: string | null
-          price: number | null
-          quality: string | null
-          rating: number | null
-          sort_order: number | null
-          speed: string | null
-          unit: string | null
-          updated_at: string | null
-        }
-        Insert: {
-          category?: string | null
-          created_at?: string | null
-          description?: string | null
-          id?: string | null
-          is_active?: boolean | null
-          max_order?: number | null
-          min_order?: number | null
-          name?: string | null
-          platform?: string | null
-          price?: number | null
-          quality?: string | null
-          rating?: number | null
-          sort_order?: number | null
-          speed?: string | null
-          unit?: string | null
-          updated_at?: string | null
-        }
-        Update: {
-          category?: string | null
-          created_at?: string | null
-          description?: string | null
-          id?: string | null
-          is_active?: boolean | null
-          max_order?: number | null
-          min_order?: number | null
-          name?: string | null
-          platform?: string | null
-          price?: number | null
-          quality?: string | null
-          rating?: number | null
-          sort_order?: number | null
-          speed?: string | null
-          unit?: string | null
-          updated_at?: string | null
-        }
-        Relationships: []
-      }
+      [_ in never]: never
     }
     Functions: {
       generate_api_key: { Args: never; Returns: string }
@@ -1132,6 +1065,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      recompute_service_sellable: {
+        Args: { _service_ids: string[] }
+        Returns: undefined
       }
       resolve_referrer: {
         Args: { _code: string; _new_user: string }

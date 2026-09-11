@@ -165,20 +165,36 @@ serve(async (req) => {
         return jsonError("Missing required fields");
       }
 
-      const { data: mappings } = await supabase
+      const { data: allMappings } = await supabase
         .from("service_mappings")
         .select(`
-          id, external_service_id, provider_price, markup_percent,
+          id, external_service_id, provider_price, markup_percent, min_order, max_order,
           provider:smm_providers!inner(id, name, slug, api_url, api_key_encrypted, status, priority)
         `)
         .eq("internal_service_id", service_id)
         .eq("is_active", true);
 
-      if (!mappings || mappings.length === 0) {
-        return jsonResponse({ routed: false, message: "No provider mapping found." });
+      // Only ACTIVE providers may receive new orders. Existing orders are never
+      // touched here, so an OFF provider keeps serving what it already accepted.
+      const mappings = (allMappings || []).filter((m: any) => {
+        const p = Array.isArray(m.provider) ? m.provider[0] : m.provider;
+        return p && p.status === "active";
+      });
+
+      if (mappings.length === 0) {
+        return jsonResponse({ routed: false, message: "No active provider is available for this service." });
       }
 
-      const providerIds = mappings.map((m: any) => (Array.isArray(m.provider) ? m.provider[0] : m.provider).id);
+      // Provider-level quantity limits (when known) must allow this order.
+      const qtyOk = mappings.filter((m: any) =>
+        (m.min_order == null || quantity >= Number(m.min_order)) &&
+        (m.max_order == null || quantity <= Number(m.max_order))
+      );
+      if (qtyOk.length === 0) {
+        return jsonResponse({ routed: false, message: "Quantity is outside the provider's allowed range for this service." });
+      }
+
+      const providerIds = qtyOk.map((m: any) => (Array.isArray(m.provider) ? m.provider[0] : m.provider).id);
       const { data: perfData } = await supabase
         .from("provider_performance")
         .select("*")
@@ -187,21 +203,38 @@ serve(async (req) => {
       const perfMap: Record<string, any> = {};
       perfData?.forEach((p: any) => { perfMap[`${p.provider_id}_${p.service_mapping_id || "global"}`] = p; });
 
-      const enriched: ProviderMapping[] = mappings.map((m: any) => ({
+      const enriched: ProviderMapping[] = qtyOk.map((m: any) => ({
         ...m,
         provider: Array.isArray(m.provider) ? m.provider[0] : m.provider,
         performance: perfMap[`${(Array.isArray(m.provider) ? m.provider[0] : m.provider).id}_${m.id}`] ||
                      perfMap[`${(Array.isArray(m.provider) ? m.provider[0] : m.provider).id}_global`] || null,
       }));
 
+      // Fallback is opt-in: after the first attempt we only continue to providers
+      // explicitly configured as a fallback (priority secondary/backup) and only
+      // while routing.allow_fallback is enabled.
+      const { data: routingSetting } = await supabase
+        .from("site_settings").select("value").eq("key", "routing").maybeSingle();
+      const allowFallback = routingSetting?.value?.allow_fallback !== false;
+
       const ranked = rankProviders(enriched);
       let attempt = 0;
       let lastError = "";
       let skippedForFunds = 0;
+      let blockedFallback = 0;
       const balanceCache = new Map<string, number | null>();
 
       for (const mapping of ranked) {
         const provider = mapping.provider;
+
+        if (attempt > 0) {
+          const isConfiguredFallback = ["secondary", "backup"].includes(provider.priority);
+          if (!allowFallback || !isConfiguredFallback) {
+            blockedFallback++;
+            continue;
+          }
+        }
+
         const apiKey = decryptKey(provider.api_key_encrypted);
         const requiredCost = mapping.provider_price * (quantity / 1000);
 
@@ -330,8 +363,14 @@ serve(async (req) => {
 
       const message = attempt === 0
         ? "No provider currently has enough balance for this order. Your wallet was not charged for an undelivered order."
-        : `All ${attempt} providers failed. Last error: ${lastError}`;
-      return jsonResponse({ routed: false, refunded, skipped_low_balance: skippedForFunds, message });
+        : `All ${attempt} attempted provider(s) failed. Last error: ${lastError}`;
+      return jsonResponse({
+        routed: false,
+        refunded,
+        skipped_low_balance: skippedForFunds,
+        skipped_no_fallback: blockedFallback,
+        message,
+      });
     }
 
     // ===== CHECK ORDER STATUS =====

@@ -588,6 +588,8 @@ export type Database = {
           internal_service_id: string
           is_active: boolean
           markup_percent: number
+          max_order: number | null
+          min_order: number | null
           provider_id: string
           provider_price: number
           updated_at: string
@@ -599,6 +601,8 @@ export type Database = {
           internal_service_id: string
           is_active?: boolean
           markup_percent?: number
+          max_order?: number | null
+          min_order?: number | null
           provider_id: string
           provider_price?: number
           updated_at?: string
@@ -610,6 +614,8 @@ export type Database = {
           internal_service_id?: string
           is_active?: boolean
           markup_percent?: number
+          max_order?: number | null
+          min_order?: number | null
           provider_id?: string
           provider_price?: number
           updated_at?: string
@@ -638,6 +644,7 @@ export type Database = {
           description: string
           id: string
           is_active: boolean
+          is_sellable: boolean
           max_order: number
           min_order: number
           name: string
@@ -656,6 +663,7 @@ export type Database = {
           description?: string
           id?: string
           is_active?: boolean
+          is_sellable?: boolean
           max_order?: number
           min_order?: number
           name: string
@@ -674,6 +682,7 @@ export type Database = {
           description?: string
           id?: string
           is_active?: boolean
+          is_sellable?: boolean
           max_order?: number
           min_order?: number
           name?: string
@@ -909,204 +918,6 @@ export type Database = {
           },
         ]
       }
-      tmp_match: {
-        Row: {
-          coverage: number | null
-          exact_alts: number | null
-          jaccard: number | null
-          kind: string | null
-          loose_alts: number | null
-          platform: string | null
-          sf_id: string | null
-          strong_alts: number | null
-          verdict: string | null
-          vp_category: string | null
-          vp_core: string | null
-          vp_id: string | null
-          vp_max: number | null
-          vp_min: number | null
-          vp_name: string | null
-          vp_price_ngn: number | null
-        }
-        Insert: {
-          coverage?: number | null
-          exact_alts?: number | null
-          jaccard?: number | null
-          kind?: string | null
-          loose_alts?: number | null
-          platform?: string | null
-          sf_id?: string | null
-          strong_alts?: number | null
-          verdict?: string | null
-          vp_category?: string | null
-          vp_core?: string | null
-          vp_id?: string | null
-          vp_max?: number | null
-          vp_min?: number | null
-          vp_name?: string | null
-          vp_price_ngn?: number | null
-        }
-        Update: {
-          coverage?: number | null
-          exact_alts?: number | null
-          jaccard?: number | null
-          kind?: string | null
-          loose_alts?: number | null
-          platform?: string | null
-          sf_id?: string | null
-          strong_alts?: number | null
-          verdict?: string | null
-          vp_category?: string | null
-          vp_core?: string | null
-          vp_id?: string | null
-          vp_max?: number | null
-          vp_min?: number | null
-          vp_name?: string | null
-          vp_price_ngn?: number | null
-        }
-        Relationships: []
-      }
-      tmp_pairs: {
-        Row: {
-          coverage: number | null
-          jaccard: number | null
-          shared: number | null
-          sid: string | null
-          vid: string | null
-        }
-        Insert: {
-          coverage?: number | null
-          jaccard?: number | null
-          shared?: number | null
-          sid?: string | null
-          vid?: string | null
-        }
-        Update: {
-          coverage?: number | null
-          jaccard?: number | null
-          shared?: number | null
-          sid?: string | null
-          vid?: string | null
-        }
-        Relationships: []
-      }
-      tmp_sf_norm: {
-        Row: {
-          cancel: boolean | null
-          category: string | null
-          core: string | null
-          external_service_id: string | null
-          id: string | null
-          kind: string | null
-          max_order: number | null
-          min_order: number | null
-          name: string | null
-          norm: string | null
-          platform: string | null
-          rate: number | null
-          refill: boolean | null
-        }
-        Insert: {
-          cancel?: boolean | null
-          category?: string | null
-          core?: string | null
-          external_service_id?: string | null
-          id?: string | null
-          kind?: string | null
-          max_order?: number | null
-          min_order?: number | null
-          name?: string | null
-          norm?: string | null
-          platform?: string | null
-          rate?: number | null
-          refill?: boolean | null
-        }
-        Update: {
-          cancel?: boolean | null
-          category?: string | null
-          core?: string | null
-          external_service_id?: string | null
-          id?: string | null
-          kind?: string | null
-          max_order?: number | null
-          min_order?: number | null
-          name?: string | null
-          norm?: string | null
-          platform?: string | null
-          rate?: number | null
-          refill?: boolean | null
-        }
-        Relationships: []
-      }
-      tmp_sf_tok: {
-        Row: {
-          id: string | null
-          t: string | null
-        }
-        Insert: {
-          id?: string | null
-          t?: string | null
-        }
-        Update: {
-          id?: string | null
-          t?: string | null
-        }
-        Relationships: []
-      }
-      tmp_vp_norm: {
-        Row: {
-          category: string | null
-          core: string | null
-          id: string | null
-          kind: string | null
-          max_order: number | null
-          min_order: number | null
-          name: string | null
-          norm: string | null
-          platform: string | null
-          price: number | null
-        }
-        Insert: {
-          category?: string | null
-          core?: string | null
-          id?: string | null
-          kind?: string | null
-          max_order?: number | null
-          min_order?: number | null
-          name?: string | null
-          norm?: string | null
-          platform?: string | null
-          price?: number | null
-        }
-        Update: {
-          category?: string | null
-          core?: string | null
-          id?: string | null
-          kind?: string | null
-          max_order?: number | null
-          min_order?: number | null
-          name?: string | null
-          norm?: string | null
-          platform?: string | null
-          price?: number | null
-        }
-        Relationships: []
-      }
-      tmp_vp_tok: {
-        Row: {
-          id: string | null
-          t: string | null
-        }
-        Insert: {
-          id?: string | null
-          t?: string | null
-        }
-        Update: {
-          id?: string | null
-          t?: string | null
-        }
-        Relationships: []
-      }
       transactions: {
         Row: {
           amount: number
@@ -1254,6 +1065,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      recompute_service_sellable: {
+        Args: { _service_ids: string[] }
+        Returns: undefined
       }
       resolve_referrer: {
         Args: { _code: string; _new_user: string }

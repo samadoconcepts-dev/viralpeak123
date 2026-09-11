@@ -103,7 +103,7 @@ const Services = () => {
   useEffect(() => {
     const load = async () => {
       const data = await fetchAllPaged<Service>((from, to) =>
-        supabase.from("services").select("*").eq("is_active", true).order("sort_order").range(from, to)
+        supabase.from("services").select("*").eq("is_active", true).eq("is_sellable", true).order("sort_order").range(from, to)
       );
       if (data) setServices(data as Service[]);
       setLoading(false);

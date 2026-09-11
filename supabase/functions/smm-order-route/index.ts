@@ -194,7 +194,7 @@ serve(async (req) => {
         return jsonResponse({ routed: false, message: "Quantity is outside the provider's allowed range for this service." });
       }
 
-      const providerIds = mappings.map((m: any) => (Array.isArray(m.provider) ? m.provider[0] : m.provider).id);
+      const providerIds = qtyOk.map((m: any) => (Array.isArray(m.provider) ? m.provider[0] : m.provider).id);
       const { data: perfData } = await supabase
         .from("provider_performance")
         .select("*")
@@ -203,21 +203,38 @@ serve(async (req) => {
       const perfMap: Record<string, any> = {};
       perfData?.forEach((p: any) => { perfMap[`${p.provider_id}_${p.service_mapping_id || "global"}`] = p; });
 
-      const enriched: ProviderMapping[] = mappings.map((m: any) => ({
+      const enriched: ProviderMapping[] = qtyOk.map((m: any) => ({
         ...m,
         provider: Array.isArray(m.provider) ? m.provider[0] : m.provider,
         performance: perfMap[`${(Array.isArray(m.provider) ? m.provider[0] : m.provider).id}_${m.id}`] ||
                      perfMap[`${(Array.isArray(m.provider) ? m.provider[0] : m.provider).id}_global`] || null,
       }));
 
+      // Fallback is opt-in: after the first attempt we only continue to providers
+      // explicitly configured as a fallback (priority secondary/backup) and only
+      // while routing.allow_fallback is enabled.
+      const { data: routingSetting } = await supabase
+        .from("site_settings").select("value").eq("key", "routing").maybeSingle();
+      const allowFallback = routingSetting?.value?.allow_fallback !== false;
+
       const ranked = rankProviders(enriched);
       let attempt = 0;
       let lastError = "";
       let skippedForFunds = 0;
+      let blockedFallback = 0;
       const balanceCache = new Map<string, number | null>();
 
       for (const mapping of ranked) {
         const provider = mapping.provider;
+
+        if (attempt > 0) {
+          const isConfiguredFallback = ["secondary", "backup"].includes(provider.priority);
+          if (!allowFallback || !isConfiguredFallback) {
+            blockedFallback++;
+            continue;
+          }
+        }
+
         const apiKey = decryptKey(provider.api_key_encrypted);
         const requiredCost = mapping.provider_price * (quantity / 1000);
 

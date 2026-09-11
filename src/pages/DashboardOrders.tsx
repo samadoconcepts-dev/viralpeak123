@@ -223,6 +223,7 @@ export default function DashboardOrders() {
           .from("services")
           .select("id, name, platform, price, min_order, max_order, description, category")
           .eq("is_active", true)
+          .eq("is_sellable", true)
           .order("sort_order")
           .range(from, to)
       );

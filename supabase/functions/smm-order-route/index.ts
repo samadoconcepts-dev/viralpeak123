@@ -363,8 +363,14 @@ serve(async (req) => {
 
       const message = attempt === 0
         ? "No provider currently has enough balance for this order. Your wallet was not charged for an undelivered order."
-        : `All ${attempt} providers failed. Last error: ${lastError}`;
-      return jsonResponse({ routed: false, refunded, skipped_low_balance: skippedForFunds, message });
+        : `All ${attempt} attempted provider(s) failed. Last error: ${lastError}`;
+      return jsonResponse({
+        routed: false,
+        refunded,
+        skipped_low_balance: skippedForFunds,
+        skipped_no_fallback: blockedFallback,
+        message,
+      });
     }
 
     // ===== CHECK ORDER STATUS =====

@@ -165,17 +165,33 @@ serve(async (req) => {
         return jsonError("Missing required fields");
       }
 
-      const { data: mappings } = await supabase
+      const { data: allMappings } = await supabase
         .from("service_mappings")
         .select(`
-          id, external_service_id, provider_price, markup_percent,
+          id, external_service_id, provider_price, markup_percent, min_order, max_order,
           provider:smm_providers!inner(id, name, slug, api_url, api_key_encrypted, status, priority)
         `)
         .eq("internal_service_id", service_id)
         .eq("is_active", true);
 
-      if (!mappings || mappings.length === 0) {
-        return jsonResponse({ routed: false, message: "No provider mapping found." });
+      // Only ACTIVE providers may receive new orders. Existing orders are never
+      // touched here, so an OFF provider keeps serving what it already accepted.
+      const mappings = (allMappings || []).filter((m: any) => {
+        const p = Array.isArray(m.provider) ? m.provider[0] : m.provider;
+        return p && p.status === "active";
+      });
+
+      if (mappings.length === 0) {
+        return jsonResponse({ routed: false, message: "No active provider is available for this service." });
+      }
+
+      // Provider-level quantity limits (when known) must allow this order.
+      const qtyOk = mappings.filter((m: any) =>
+        (m.min_order == null || quantity >= Number(m.min_order)) &&
+        (m.max_order == null || quantity <= Number(m.max_order))
+      );
+      if (qtyOk.length === 0) {
+        return jsonResponse({ routed: false, message: "Quantity is outside the provider's allowed range for this service." });
       }
 
       const providerIds = mappings.map((m: any) => (Array.isArray(m.provider) ? m.provider[0] : m.provider).id);

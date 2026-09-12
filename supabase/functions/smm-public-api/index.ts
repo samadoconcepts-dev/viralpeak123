@@ -60,6 +60,7 @@ serve(async (req) => {
         .from("services")
         .select("id, name, platform, category, price, unit, min_order, max_order, speed, quality")
         .eq("is_active", true)
+        .eq("is_sellable", true)
         .order("sort_order");
 
       return jsonResponse(services || []);

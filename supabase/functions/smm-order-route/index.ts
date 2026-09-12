@@ -748,9 +748,9 @@ serve(async (req) => {
           .limit(1);
 
         if (existingMapping && existingMapping.length > 0) {
-          // Update price only
+          // Update price/limits only — never flip an admin's manual ON/OFF choice.
           await supabase.from("service_mappings")
-            .update({ provider_price: rate })
+            .update({ provider_price: rate, min_order: minQty, max_order: maxQty })
             .eq("id", existingMapping[0].id);
           skipped++;
           return;
@@ -778,8 +778,9 @@ serve(async (req) => {
 
         if (existingSvc && existingSvc.length > 0) {
           internalServiceId = existingSvc[0].id;
+          // Do NOT touch is_active: the admin's per-service ON/OFF switch wins.
           await supabase.from("services")
-            .update({ price: sellingPrice, min_order: minQty, max_order: maxQty, is_active: true })
+            .update({ price: sellingPrice, min_order: minQty, max_order: maxQty })
             .eq("id", internalServiceId);
         } else {
           const { data: newSvc } = await supabase.from("services").insert({
@@ -805,6 +806,8 @@ serve(async (req) => {
           provider_id: provider_id,
           external_service_id: extId,
           provider_price: rate,
+          min_order: minQty,
+          max_order: maxQty,
           markup_percent: 50,
           is_active: true,
         });

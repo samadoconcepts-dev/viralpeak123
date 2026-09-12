@@ -80,9 +80,10 @@ serve(async (req) => {
         .select("*")
         .eq("id", service)
         .eq("is_active", true)
-        .single();
+        .eq("is_sellable", true)
+        .maybeSingle();
 
-      if (!svc) return jsonError("Service not found or inactive");
+      if (!svc) return jsonError("Service not found, inactive, or unavailable from any active provider");
 
       if (quantity < svc.min_order) {
         return jsonError(`Minimum order quantity is ${svc.min_order}`);

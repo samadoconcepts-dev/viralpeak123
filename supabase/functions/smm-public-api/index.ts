@@ -98,20 +98,31 @@ serve(async (req) => {
       const { data: rateRow } = await supabase.from("site_settings").select("value").eq("key", "exchange_rate").single();
       const exchangeRate = rateRow?.value?.usd_to_ngn || 1600;
 
-      const { data: mapping } = await supabase
+      // Fulfilment check: must have an ACTIVE mapping on an ACTIVE provider
+      // whose own min/max allows this quantity.
+      const { data: rawMappings } = await supabase
         .from("service_mappings")
-        .select("provider_price")
+        .select("provider_price, min_order, max_order, provider:smm_providers!inner(id, status)")
         .eq("internal_service_id", service)
         .eq("is_active", true)
-        .order("provider_price", { ascending: true })
-        .limit(1)
-        .single();
+        .order("provider_price", { ascending: true });
 
-      if (mapping) {
-        const apiCostNgn = mapping.provider_price * exchangeRate * (quantity / 1000);
-        if (apiCostNgn >= cost) {
-          return jsonError("This service is temporarily unavailable due to pricing adjustment.");
-        }
+      const usable = (rawMappings || []).filter((m: any) => {
+        const p = Array.isArray(m.provider) ? m.provider[0] : m.provider;
+        if (!p || p.status !== "active") return false;
+        if (m.min_order != null && quantity < Number(m.min_order)) return false;
+        if (m.max_order != null && quantity > Number(m.max_order)) return false;
+        return true;
+      });
+
+      if (usable.length === 0) {
+        return jsonError("This service is currently unavailable for the requested quantity.");
+      }
+
+      const mapping = usable[0];
+      const apiCostNgn = Number(mapping.provider_price) * exchangeRate * (quantity / 1000);
+      if (apiCostNgn >= cost) {
+        return jsonError("This service is temporarily unavailable due to pricing adjustment.");
       }
 
       // Check balance

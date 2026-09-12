@@ -995,6 +995,11 @@ serve(async (req) => {
           const newMin = Number(ext.min || 100);
           const newMax = Number(ext.max || 100000);
 
+          // Keep provider limits current so ordering can be validated up-front.
+          await supabase.from("service_mappings")
+            .update({ min_order: newMin, max_order: newMax })
+            .eq("id", mapping.id);
+
           // Update mapping price if changed
           if (Math.abs(newRate - mapping.provider_price) > 0.0001) {
             await supabase.from("service_mappings").update({ provider_price: newRate }).eq("id", mapping.id);
@@ -1011,10 +1016,7 @@ serve(async (req) => {
             totalUpdated++;
           }
 
-          // Re-enable if was disabled but now available
-          if (!mapping.is_active) {
-            await supabase.from("service_mappings").update({ is_active: true }).eq("id", mapping.id);
-          }
+          // NOTE: mappings switched off by an admin are never auto re-enabled here.
         }
       }
 

@@ -135,7 +135,26 @@ export default function AdminProviders() {
 
   const toggleStatus = async (id: string, current: string) => {
     const newStatus = current === "active" ? "inactive" : "active";
-    await supabase.from("smm_providers").update({ status: newStatus }).eq("id", id);
+    const { error } = await supabase.from("smm_providers").update({ status: newStatus }).eq("id", id);
+    if (error) {
+      toast({ title: "Could not update provider", description: error.message, variant: "destructive" });
+      return;
+    }
+
+    // Report how many services customers can still buy after the change.
+    const { count } = await supabase
+      .from("services")
+      .select("id", { count: "exact", head: true })
+      .eq("is_active", true)
+      .eq("is_sellable", true);
+
+    toast({
+      title: newStatus === "active" ? "Provider switched ON" : "Provider switched OFF",
+      description:
+        newStatus === "active"
+          ? `${count ?? 0} services are now available to customers. Existing orders are unaffected.`
+          : `New orders will no longer go to this provider. ${count ?? 0} services remain available from other active providers. Existing orders keep running on it.`,
+    });
     load();
   };
 

@@ -320,16 +320,24 @@ export default function AdminServices() {
     load();
   };
 
+  const externalCounts = useMemo(() => {
+    const c: Record<string, number> = { new: 0, staging: 0, mapped: 0, active: 0, duplicate: 0 };
+    externalServices.forEach((s: any) => { c[s.status] = (c[s.status] || 0) + 1; });
+    return c;
+  }, [externalServices]);
+
   const filteredExternal = useMemo(() => {
     const q = importSearch.trim().toLowerCase();
-    if (!q) return externalServices;
-    return externalServices.filter(
-      (s: any) =>
+    return externalServices.filter((s: any) => {
+      if (statusFilter !== "all" && s.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
         (s.name || "").toLowerCase().includes(q) ||
         String(s.service || "").includes(q) ||
         (s.category || "").toLowerCase().includes(q)
-    );
-  }, [externalServices, importSearch]);
+      );
+    });
+  }, [externalServices, importSearch, statusFilter]);
 
   const visibleExternal = useMemo(() => filteredExternal.slice(0, 200), [filteredExternal]);
   const allVisibleSelected = useMemo(

@@ -84,6 +84,18 @@ export default function AdminServices() {
   const [importing, setImporting] = useState(false);
   const [importSearch, setImportSearch] = useState("");
   const [importProgress, setImportProgress] = useState({ done: 0, total: 0 });
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  // Staging / activation state
+  const [stagingOpen, setStagingOpen] = useState(false);
+  const [stagingProvider, setStagingProvider] = useState("");
+  const [stagingRows, setStagingRows] = useState<any[]>([]);
+  const [stagingLoading, setStagingLoading] = useState(false);
+  const [selectedStaging, setSelectedStaging] = useState<Set<string>>(new Set());
+  const [activating, setActivating] = useState(false);
+  const [activateMarkup, setActivateMarkup] = useState(50);
+  const [stagingSearch, setStagingSearch] = useState("");
+  const [stagingOnlyPending, setStagingOnlyPending] = useState(true);
 
   const load = async () => {
     // Paginate services + mappings since Supabase enforces a hard 1000-row cap per request.
@@ -188,7 +200,11 @@ export default function AdminServices() {
     } else {
       const list = Array.isArray(data?.services) ? data.services : [];
       setExternalServices(list);
-      toast({ title: `Fetched ${list.length} services from provider` });
+      const c = data?.counts || {};
+      toast({
+        title: `Fetched ${list.length} services`,
+        description: `${c.new || 0} new · ${c.staging || 0} in staging · ${c.mapped || 0} mapped · ${c.active || 0} live · ${c.duplicate || 0} duplicate`,
+      });
     }
   };
 
@@ -206,9 +222,8 @@ export default function AdminServices() {
     if (selectedExternal.size === 0) return;
     setImporting(true);
     const selected = externalServices.filter((s: any) => selectedExternal.has(String(s.service || s.id)));
-    const chunkSize = 25; // server caps import_services at 25 per request
-    let imported = 0;
-    let skipped = 0;
+    const chunkSize = 250;
+    let staged = 0;
     let failed = false;
     setImportProgress({ done: 0, total: selected.length });
 
@@ -224,32 +239,105 @@ export default function AdminServices() {
         break;
       }
 
-      imported += Number(data?.imported || 0);
-      skipped += Number(data?.skipped || 0);
+      staged += Number(data?.staged || 0);
       setImportProgress({ done: Math.min(i + chunk.length, selected.length), total: selected.length });
-      // Yield to the browser so the dialog stays responsive on large imports.
       await new Promise((r) => setTimeout(r, 0));
     }
 
     setImporting(false);
     setImportProgress({ done: 0, total: 0 });
     if (!failed) {
-      toast({ title: `Imported ${imported} services, ${skipped} updated` });
-      setImportOpen(false);
-      load();
+      toast({
+        title: `${staged} services saved to staging`,
+        description: "Nothing is on sale yet. Open Staging & Activation to approve the ones you want.",
+      });
+      setSelectedExternal(new Set());
+      fetchProviderServices();
     }
   };
 
+  // ---- Staging & activation ----
+  const loadStaging = async (providerId: string) => {
+    if (!providerId) return;
+    setStagingLoading(true);
+    setSelectedStaging(new Set());
+    const pageAll = async (table: string, select: string) => {
+      const all: any[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from(table as any)
+          .select(select)
+          .eq("provider_id", providerId)
+          .range(from, from + 999);
+        if (error) break;
+        const rows = (data as any[]) || [];
+        all.push(...rows);
+        if (rows.length < 1000) break;
+      }
+      return all;
+    };
+    const [rows, maps] = await Promise.all([
+      pageAll("provider_catalog_services", "external_service_id, name, category, rate, min_order, max_order, refill"),
+      pageAll("service_mappings", "external_service_id, is_active, internal_service_id"),
+    ]);
+    const mapByExt = new Map(maps.map((m: any) => [String(m.external_service_id), m]));
+    setStagingRows(
+      rows.map((r: any) => {
+        const m = mapByExt.get(String(r.external_service_id));
+        return { ...r, activated: !!m, mapping_active: m?.is_active ?? false, service_id: m?.internal_service_id ?? null };
+      })
+    );
+    setStagingLoading(false);
+  };
+
+  const activateStaged = async () => {
+    if (selectedStaging.size === 0) return;
+    setActivating(true);
+    const ids = Array.from(selectedStaging);
+    let activated = 0;
+    let skipped = 0;
+    for (let i = 0; i < ids.length; i += 50) {
+      const chunk = ids.slice(i, i + 50);
+      const { data, error } = await supabase.functions.invoke("smm-order-route", {
+        body: {
+          action: "activate_staged_services",
+          provider_id: stagingProvider,
+          external_service_ids: chunk,
+          markup_percent: activateMarkup,
+        },
+      });
+      if (error || data?.error) {
+        toast({ title: "Activation failed", description: data?.error || error?.message, variant: "destructive" });
+        break;
+      }
+      activated += Number(data?.activated || 0);
+      skipped += Number(data?.skipped || 0);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    setActivating(false);
+    toast({ title: `${activated} services activated`, description: skipped ? `${skipped} skipped (already mapped or invalid limits).` : "They are now visible to customers." });
+    await loadStaging(stagingProvider);
+    load();
+  };
+
+  const externalCounts = useMemo(() => {
+    const c: Record<string, number> = { new: 0, staging: 0, mapped: 0, active: 0, duplicate: 0 };
+    externalServices.forEach((s: any) => { c[s.status] = (c[s.status] || 0) + 1; });
+    return c;
+  }, [externalServices]);
+
   const filteredExternal = useMemo(() => {
     const q = importSearch.trim().toLowerCase();
-    if (!q) return externalServices;
-    return externalServices.filter(
-      (s: any) =>
+    return externalServices.filter((s: any) => {
+      if (statusFilter !== "all" && s.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
         (s.name || "").toLowerCase().includes(q) ||
         String(s.service || "").includes(q) ||
         (s.category || "").toLowerCase().includes(q)
-    );
-  }, [externalServices, importSearch]);
+      );
+    });
+  }, [externalServices, importSearch, statusFilter]);
 
   const visibleExternal = useMemo(() => filteredExternal.slice(0, 200), [filteredExternal]);
   const allVisibleSelected = useMemo(
@@ -512,6 +600,26 @@ export default function AdminServices() {
 
             {externalServices.length > 0 && (
               <>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { key: "all", label: `All (${externalServices.length})` },
+                    { key: "new", label: `New (${externalCounts.new || 0})` },
+                    { key: "staging", label: `Staging only (${externalCounts.staging || 0})` },
+                    { key: "mapped", label: `Mapped, off (${externalCounts.mapped || 0})` },
+                    { key: "active", label: `Live (${externalCounts.active || 0})` },
+                    { key: "duplicate", label: `Duplicate (${externalCounts.duplicate || 0})` },
+                  ].map((f) => (
+                    <Button
+                      key={f.key}
+                      size="sm"
+                      variant={statusFilter === f.key ? "default" : "outline"}
+                      className="text-[10px] h-7 px-2"
+                      onClick={() => setStatusFilter(f.key)}
+                    >
+                      {f.label}
+                    </Button>
+                  ))}
+                </div>
                 <div className="flex items-center justify-between gap-2">
                   <div className="relative flex-1 max-w-xs">
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
@@ -531,14 +639,28 @@ export default function AdminServices() {
                         <TableHead className="w-10"></TableHead>
                         <TableHead className="text-xs">ID</TableHead>
                         <TableHead className="text-xs">Name</TableHead>
+                        <TableHead className="text-xs">Status</TableHead>
                         <TableHead className="text-xs">Rate (USD)</TableHead>
                         <TableHead className="text-xs">Min/Max</TableHead>
-                        <TableHead className="text-xs">Category</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {visibleExternal.map((s: any) => {
                         const extId = String(s.service || s.id);
+                        const statusLabel: Record<string, string> = {
+                          new: "New",
+                          staging: "In staging",
+                          mapped: "Mapped (off)",
+                          active: "Live",
+                          duplicate: "Duplicate",
+                        };
+                        const statusClass: Record<string, string> = {
+                          new: "bg-info/15 text-info border-info/25",
+                          staging: "bg-warning/15 text-warning border-warning/25",
+                          mapped: "bg-muted text-muted-foreground border-border",
+                          active: "bg-success/15 text-success border-success/25",
+                          duplicate: "bg-destructive/10 text-destructive border-destructive/25",
+                        };
                         return (
                           <TableRow key={extId} className="cursor-pointer hover:bg-muted/30" onClick={() => {
                             const next = new Set(selectedExternal);
@@ -549,10 +671,14 @@ export default function AdminServices() {
                               <Checkbox checked={selectedExternal.has(extId)} />
                             </TableCell>
                             <TableCell className="text-xs font-mono">{extId}</TableCell>
-                            <TableCell className="text-xs max-w-[200px] truncate">{s.name}</TableCell>
+                            <TableCell className="text-xs max-w-[220px] truncate" title={s.name}>{s.name}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className={`text-[9px] ${statusClass[s.status] || ""}`}>
+                                {statusLabel[s.status] || s.status}
+                              </Badge>
+                            </TableCell>
                             <TableCell className="text-xs font-mono">${Number(s.rate).toFixed(4)}</TableCell>
                             <TableCell className="text-[10px] text-muted-foreground">{s.min}–{s.max}</TableCell>
-                            <TableCell className="text-[10px]">{s.category}</TableCell>
                           </TableRow>
                         );
                       })}
@@ -563,18 +689,18 @@ export default function AdminServices() {
                   )}
                 </div>
                 <p className="text-[10px] text-muted-foreground">
-                  Services will be auto-grouped by platform and type. Quality tier is assigned based on provider (JAP → Standard, USDSMM/SMMWiz → Premium, MTP → Elite). Auto-pricing at 50% margin above API cost.
+                  Importing only saves these services to staging. Nothing goes on sale until you approve it in Staging &amp; Activation.
                 </p>
               </>
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setImportOpen(false)}>Close</Button>
             <Button onClick={runImport} disabled={importing || selectedExternal.size === 0}>
               {importing ? (
-                <><Loader2 className="w-4 h-4 animate-spin mr-1" /> Importing {importProgress.done}/{importProgress.total}...</>
+                <><Loader2 className="w-4 h-4 animate-spin mr-1" /> Saving {importProgress.done}/{importProgress.total}...</>
               ) : (
-                `Import ${selectedExternal.size} Services`
+                `Import ${selectedExternal.size} to staging`
               )}
             </Button>
           </DialogFooter>

@@ -650,7 +650,7 @@ serve(async (req) => {
       return jsonError(result.error || "Balance check failed");
     }
 
-    // ===== LIST PROVIDER SERVICES =====
+    // ===== LIST PROVIDER SERVICES (annotated against staging + live catalog) =====
     if (action === "provider_services") {
       if (!isAdmin) return jsonError("Admin only", 403);
       const { provider_id } = body;
@@ -665,14 +665,87 @@ serve(async (req) => {
 
       const apiKey = decryptKey(provider.api_key_encrypted);
       const result = await callProviderAPI(provider.api_url, apiKey, "services", {});
+      if (!result.success) return jsonError(result.error || "Failed to fetch services");
 
-      if (result.success) {
-        return jsonResponse({ services: result.data });
+      const live: any[] = Array.isArray(result.data) ? result.data : [];
+
+      // Mappings already created for this provider
+      const mappingByExt = new Map<string, { internal_service_id: string; is_active: boolean }>();
+      for (let from = 0; ; from += 1000) {
+        const { data } = await supabase
+          .from("service_mappings")
+          .select("external_service_id, internal_service_id, is_active")
+          .eq("provider_id", provider_id)
+          .range(from, from + 999);
+        (data || []).forEach((m: any) => mappingByExt.set(String(m.external_service_id), m));
+        if (!data || data.length < 1000) break;
       }
-      return jsonError(result.error || "Failed to fetch services");
+
+      // Already staged rows for this provider
+      const staged = new Set<string>();
+      for (let from = 0; ; from += 1000) {
+        const { data } = await supabase
+          .from("provider_catalog_services")
+          .select("external_service_id")
+          .eq("provider_id", provider_id)
+          .range(from, from + 999);
+        (data || []).forEach((r: any) => staged.add(String(r.external_service_id)));
+        if (!data || data.length < 1000) break;
+      }
+
+      // Existing internal catalog, for duplicate-name detection
+      const svcByName = new Map<string, { id: string; is_active: boolean }>();
+      const svcById = new Map<string, { name: string; is_active: boolean }>();
+      for (let from = 0; ; from += 1000) {
+        const { data } = await supabase
+          .from("services")
+          .select("id, name, platform, is_active")
+          .range(from, from + 999);
+        (data || []).forEach((s: any) => {
+          svcByName.set(`${s.platform}::${String(s.name).trim().toLowerCase()}`, { id: s.id, is_active: s.is_active });
+          svcById.set(s.id, { name: s.name, is_active: s.is_active });
+        });
+        if (!data || data.length < 1000) break;
+      }
+
+      const seenNames = new Set<string>();
+      const annotated = live.map((s: any) => {
+        const extId = String(s.service ?? s.id ?? "");
+        const name = String(s.name || "").trim();
+        const platform = detectPlatform(name, String(s.category || ""));
+        const key = `${platform}::${name.toLowerCase()}`;
+        const mapping = mappingByExt.get(extId);
+        const linked = mapping ? svcById.get(mapping.internal_service_id) : undefined;
+        const duplicateInFeed = seenNames.has(key);
+        seenNames.add(key);
+
+        let status: string;
+        if (mapping && mapping.is_active && linked?.is_active) status = "active";
+        else if (mapping) status = "mapped";
+        else if (staged.has(extId)) status = "staging";
+        else if (svcByName.has(key)) status = "duplicate";
+        else status = "new";
+        if (duplicateInFeed && status === "new") status = "duplicate";
+
+        return {
+          ...s,
+          service: extId,
+          status,
+          platform,
+          already_imported: !!mapping || staged.has(extId),
+          existing_service_id: mapping?.internal_service_id || svcByName.get(key)?.id || null,
+        };
+      });
+
+      const counts = annotated.reduce((acc: Record<string, number>, s: any) => {
+        acc[s.status] = (acc[s.status] || 0) + 1;
+        return acc;
+      }, {});
+
+      return jsonResponse({ services: annotated, counts, total: annotated.length });
     }
 
-    // ===== IMPORT SERVICES (auto-map provider services into internal catalog) =====
+    // ===== IMPORT SERVICES TO STAGING (never creates sellable services) =====
     if (action === "import_services") {
       if (!isAdmin) return jsonError("Admin only", 403);
       const { provider_id, services: selectedServices } = body;
@@ -683,150 +756,168 @@ serve(async (req) => {
 
       const { data: provider } = await supabase
         .from("smm_providers")
+        .select("id, name, slug, currency")
+        .eq("id", provider_id)
+        .single();
+      if (!provider) return jsonError("Provider not found");
+
+      const MAX_IMPORT_PER_REQUEST = 250;
+      const requestServices = selectedServices.slice(0, MAX_IMPORT_PER_REQUEST);
+
+      const rows = requestServices
+        .map((s: any) => ({
+          provider_id,
+          external_service_id: String(s.service ?? s.id ?? ""),
+          name: String(s.name || "").trim(),
+          category: String(s.category || "Other"),
+          type: s.type ? String(s.type) : null,
+          rate: Number(s.rate || 0) || 0,
+          min_order: parseInt(String(s.min ?? 0), 10) || 0,
+          max_order: parseInt(String(s.max ?? 0), 10) || 0,
+          refill: s.refill === true || s.refill === "true",
+          cancel: s.cancel === true || s.cancel === "true",
+          currency: provider.currency || "USD",
+          raw: s,
+          fetched_at: new Date().toISOString(),
+        }))
+        .filter((r: any) => r.external_service_id && r.name);
+
+      const { error: stageErr } = await supabase
+        .from("provider_catalog_services")
+        .upsert(rows, { onConflict: "provider_id,external_service_id" });
+      if (stageErr) return jsonError(stageErr.message);
+
+      return jsonResponse({
+        staged: rows.length,
+        imported: rows.length,
+        skipped: requestServices.length - rows.length,
+        processed: requestServices.length,
+        total: selectedServices.length,
+        remaining: Math.max(0, selectedServices.length - requestServices.length),
+      });
+    }
+
+    // ===== ACTIVATE STAGED SERVICES (approve -> sellable) =====
+    if (action === "activate_staged_services") {
+      if (!isAdmin) return jsonError("Admin only", 403);
+      const { provider_id, external_service_ids, markup_percent } = body;
+      if (!provider_id || !Array.isArray(external_service_ids) || external_service_ids.length === 0) {
+        return jsonError("provider_id and external_service_ids required");
+      }
+
+      const { data: provider } = await supabase
+        .from("smm_providers")
         .select("id, name, slug")
         .eq("id", provider_id)
         .single();
       if (!provider) return jsonError("Provider not found");
 
-      // Determine quality tier from provider slug
-      const qualityMap: Record<string, string> = {
-        morethanpanel: "Elite",
-        mtp: "Elite",
-        jap: "Standard",
-        justanotherpanel: "Standard",
-        smmwiz: "Premium",
-        usdsmm: "Premium",
-        airsmm: "Standard",
-      };
-      const defaultQuality = qualityMap[provider.slug.toLowerCase()] || "Standard";
-
-      const MAX_IMPORT_PER_REQUEST = 25;
-      const requestServices = selectedServices.slice(0, MAX_IMPORT_PER_REQUEST);
-      let imported = 0;
-      let skipped = 0;
-
-      // Fetch exchange rate ONCE (was being called per-iteration causing CPU exhaustion)
+      const markup = Math.max(10, Math.min(500, Number(markup_percent) || 50));
       const exchangeRate = await getExchangeRate(supabase);
+      const ids = external_service_ids.slice(0, 50).map((v: any) => String(v));
 
-      // Process services in parallel batches to stay within CPU limits
-      const processOne = async (ext: any) => {
-        const extId = String(ext.service || ext.id);
-        const name = String(ext.name || "");
-        const rate = Number(ext.rate || 0);
-        const minQty = Number(ext.min || 100);
-        const maxQty = Number(ext.max || 100000);
-        const category = String(ext.category || "Other");
+      const { data: stagedRows } = await supabase
+        .from("provider_catalog_services")
+        .select("external_service_id, name, category, rate, min_order, max_order, refill")
+        .eq("provider_id", provider_id)
+        .in("external_service_id", ids);
 
-        // Detect platform from name/category
-        const combined = `${name} ${category}`.toLowerCase();
-        let platform = "instagram";
-        if (combined.includes("tiktok") || combined.includes("tik tok")) platform = "tiktok";
-        else if (combined.includes("youtube") || combined.includes("yt")) platform = "youtube";
-        else if (combined.includes("facebook") || combined.includes("fb")) platform = "facebook";
-        else if (combined.includes("twitter") || combined.includes("x.com") || combined.includes("𝕏")) platform = "twitter";
-        else if (combined.includes("telegram")) platform = "telegram";
-        else if (combined.includes("spotify")) platform = "spotify";
-        else if (combined.includes("apple music") || combined.includes("itunes")) platform = "apple";
-        else if (combined.includes("reddit")) platform = "reddit";
+      const activated: any[] = [];
+      const skippedItems: any[] = [];
 
-        // Detect service type
-        let serviceType = "Engagement";
-        if (combined.includes("follower")) serviceType = "Followers";
-        else if (combined.includes("like")) serviceType = "Likes";
-        else if (combined.includes("view")) serviceType = "Views";
-        else if (combined.includes("comment")) serviceType = "Comments";
-        else if (combined.includes("share")) serviceType = "Shares";
-        else if (combined.includes("live") || combined.includes("stream")) serviceType = "Live/Stream";
-        else if (combined.includes("subscriber") || combined.includes("sub")) serviceType = "Followers";
+      for (const row of stagedRows || []) {
+        const extId = String(row.external_service_id);
+        const name = String(row.name || "").trim();
+        if (!name) { skippedItems.push({ external_service_id: extId, reason: "missing name" }); continue; }
 
-        // Check if mapping already exists
         const { data: existingMapping } = await supabase
           .from("service_mappings")
           .select("id")
           .eq("provider_id", provider_id)
           .eq("external_service_id", extId)
           .limit(1);
-
         if (existingMapping && existingMapping.length > 0) {
-          // Update price/limits only — never flip an admin's manual ON/OFF choice.
-          await supabase.from("service_mappings")
-            .update({ provider_price: rate, min_order: minQty, max_order: maxQty })
-            .eq("id", existingMapping[0].id);
-          skipped++;
-          return;
+          skippedItems.push({ external_service_id: extId, reason: "already mapped" });
+          continue;
         }
 
-        const apiCostNgn = rate * exchangeRate;
-        const sellingPrice = Math.ceil(apiCostNgn * 1.5); // 50% margin by default
+        const rate = Number(row.rate || 0);
+        const minQty = Number(row.min_order || 0) || 1;
+        const maxQty = Number(row.max_order || 0) || 100000;
+        if (rate <= 0 || maxQty < minQty) {
+          skippedItems.push({ external_service_id: extId, reason: "invalid provider rate or limits" });
+          continue;
+        }
 
-        // Preserve the provider's original service name so country/flag/quality
-        // keywords survive for client-side country grouping (matches MTP-style UX).
-        const internalName = name && name.trim().length > 0
-          ? name.trim()
-          : `${platform.charAt(0).toUpperCase() + platform.slice(1)} ${serviceType} (${defaultQuality})`;
+        const platform = detectPlatform(name, String(row.category || ""));
+        const serviceType = detectServiceType(name, String(row.category || ""));
+        const sellingPrice = Math.max(50, Math.ceil(rate * exchangeRate * (1 + markup / 100)));
+        if (sellingPrice > 999999) {
+          skippedItems.push({ external_service_id: extId, reason: "price out of range" });
+          continue;
+        }
 
-        // Dedupe by exact name + platform so re-imports don't create duplicates,
-        // but keep distinct provider variants (different country/quality) as separate rows.
+        // Reuse an identical existing service instead of duplicating it
         const { data: existingSvc } = await supabase
           .from("services")
           .select("id")
           .eq("platform", platform)
-          .eq("name", internalName)
+          .eq("name", name)
           .limit(1);
 
         let internalServiceId: string;
-
         if (existingSvc && existingSvc.length > 0) {
-          internalServiceId = existingSvc[0].id;
-          // Do NOT touch is_active: the admin's per-service ON/OFF switch wins.
-          await supabase.from("services")
-            .update({ price: sellingPrice, min_order: minQty, max_order: maxQty })
-            .eq("id", internalServiceId);
+          internalServiceId = existingSvc[0].id; // leave its price/ON-OFF alone
         } else {
-          const { data: newSvc } = await supabase.from("services").insert({
-            name: internalName,
+          const { data: newSvc, error: svcErr } = await supabase.from("services").insert({
+            name,
             platform,
             category: serviceType,
-            quality: defaultQuality,
+            quality: row.refill ? "Premium" : "Standard",
             price: sellingPrice,
+            unit: "per 1000",
             min_order: minQty,
             max_order: maxQty,
-            description: name || `${defaultQuality} ${serviceType.toLowerCase()} for ${platform}`,
-            speed: defaultQuality === "Elite" ? "0-24h" : defaultQuality === "Premium" ? "0-12h" : "0-6h",
+            description: name,
+            speed: "0-12h",
             is_active: true,
           }).select("id").single();
-
-          if (!newSvc) return;
+          if (svcErr || !newSvc) {
+            skippedItems.push({ external_service_id: extId, reason: svcErr?.message || "service insert failed" });
+            continue;
+          }
           internalServiceId = newSvc.id;
         }
 
-        // Create mapping
-        await supabase.from("service_mappings").insert({
+        const { error: mapErr } = await supabase.from("service_mappings").insert({
           internal_service_id: internalServiceId,
-          provider_id: provider_id,
+          provider_id,
           external_service_id: extId,
           provider_price: rate,
           min_order: minQty,
           max_order: maxQty,
-          markup_percent: 50,
+          markup_percent: markup,
           is_active: true,
         });
+        if (mapErr) {
+          skippedItems.push({ external_service_id: extId, reason: mapErr.message });
+          continue;
+        }
 
-        imported++;
-      };
-
-      const BATCH_SIZE = 5;
-      for (let i = 0; i < requestServices.length; i += BATCH_SIZE) {
-        const batch = requestServices.slice(i, i + BATCH_SIZE);
-        await Promise.all(batch.map((s: any) => processOne(s).catch(() => {})));
+        activated.push({ external_service_id: extId, service_id: internalServiceId, name, price: sellingPrice });
       }
 
+      const foundIds = new Set((stagedRows || []).map((r: any) => String(r.external_service_id)));
+      ids.filter((i) => !foundIds.has(i)).forEach((i) =>
+        skippedItems.push({ external_service_id: i, reason: "not in staging" })
+      );
+
       return jsonResponse({
-        imported,
-        skipped,
-        processed: requestServices.length,
-        total: selectedServices.length,
-        remaining: Math.max(0, selectedServices.length - requestServices.length),
+        activated: activated.length,
+        skipped: skippedItems.length,
+        details: activated,
+        skipped_details: skippedItems,
+        remaining: Math.max(0, external_service_ids.length - ids.length),
       });
     }
 
@@ -1082,6 +1173,32 @@ function mapProviderStatus(status: string): string {
     Error: "failed",
   };
   return map[status] || status.toLowerCase();
+}
+
+function detectPlatform(name: string, category: string): string {
+  const c = `${name} ${category}`.toLowerCase();
+  if (c.includes("tiktok") || c.includes("tik tok")) return "tiktok";
+  if (c.includes("youtube") || c.includes(" yt ")) return "youtube";
+  if (c.includes("facebook") || c.includes(" fb ")) return "facebook";
+  if (c.includes("twitter") || c.includes("x.com") || c.includes("𝕏")) return "twitter";
+  if (c.includes("telegram")) return "telegram";
+  if (c.includes("spotify")) return "spotify";
+  if (c.includes("apple music") || c.includes("itunes")) return "apple";
+  if (c.includes("reddit")) return "reddit";
+  return "instagram";
+}
+
+function detectServiceType(name: string, category: string): string {
+  const c = `${name} ${category}`.toLowerCase();
+  if (c.includes("follower")) return "Followers";
+  if (c.includes("subscriber")) return "Followers";
+  if (c.includes("like")) return "Likes";
+  if (c.includes("view")) return "Views";
+  if (c.includes("comment")) return "Comments";
+  if (c.includes("share")) return "Shares";
+  if (c.includes("member")) return "Members";
+  if (c.includes("live") || c.includes("stream")) return "Live/Stream";
+  return "Engagement";
 }
 
 async function getExchangeRate(supabase: any): Promise<number> {

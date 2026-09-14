@@ -1175,6 +1175,32 @@ function mapProviderStatus(status: string): string {
   return map[status] || status.toLowerCase();
 }
 
+function detectPlatform(name: string, category: string): string {
+  const c = `${name} ${category}`.toLowerCase();
+  if (c.includes("tiktok") || c.includes("tik tok")) return "tiktok";
+  if (c.includes("youtube") || c.includes(" yt ")) return "youtube";
+  if (c.includes("facebook") || c.includes(" fb ")) return "facebook";
+  if (c.includes("twitter") || c.includes("x.com") || c.includes("𝕏")) return "twitter";
+  if (c.includes("telegram")) return "telegram";
+  if (c.includes("spotify")) return "spotify";
+  if (c.includes("apple music") || c.includes("itunes")) return "apple";
+  if (c.includes("reddit")) return "reddit";
+  return "instagram";
+}
+
+function detectServiceType(name: string, category: string): string {
+  const c = `${name} ${category}`.toLowerCase();
+  if (c.includes("follower")) return "Followers";
+  if (c.includes("subscriber")) return "Followers";
+  if (c.includes("like")) return "Likes";
+  if (c.includes("view")) return "Views";
+  if (c.includes("comment")) return "Comments";
+  if (c.includes("share")) return "Shares";
+  if (c.includes("member")) return "Members";
+  if (c.includes("live") || c.includes("stream")) return "Live/Stream";
+  return "Engagement";
+}
+
 async function getExchangeRate(supabase: any): Promise<number> {
   const { data } = await supabase
     .from("site_settings")

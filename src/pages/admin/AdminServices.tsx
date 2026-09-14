@@ -84,6 +84,18 @@ export default function AdminServices() {
   const [importing, setImporting] = useState(false);
   const [importSearch, setImportSearch] = useState("");
   const [importProgress, setImportProgress] = useState({ done: 0, total: 0 });
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  // Staging / activation state
+  const [stagingOpen, setStagingOpen] = useState(false);
+  const [stagingProvider, setStagingProvider] = useState("");
+  const [stagingRows, setStagingRows] = useState<any[]>([]);
+  const [stagingLoading, setStagingLoading] = useState(false);
+  const [selectedStaging, setSelectedStaging] = useState<Set<string>>(new Set());
+  const [activating, setActivating] = useState(false);
+  const [activateMarkup, setActivateMarkup] = useState(50);
+  const [stagingSearch, setStagingSearch] = useState("");
+  const [stagingOnlyPending, setStagingOnlyPending] = useState(true);
 
   const load = async () => {
     // Paginate services + mappings since Supabase enforces a hard 1000-row cap per request.

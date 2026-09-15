@@ -372,6 +372,9 @@ export default function AdminServices() {
             <Button variant="outline" className="gap-2 rounded-lg" onClick={() => { setImportOpen(true); setExternalServices([]); setImportProvider(""); }}>
               <Download className="w-4 h-4" /> Import from Provider
             </Button>
+            <Button variant="outline" className="gap-2 rounded-lg" onClick={() => { setStagingOpen(true); setStagingRows([]); setStagingProvider(""); }}>
+              <Package className="w-4 h-4" /> Staging &amp; Activation
+            </Button>
             <Button className="gap-2 rounded-lg" onClick={() => { setEditing({ ...emptyService }); setIsNew(true); }}>
               <Plus className="w-4 h-4" /> Add Service
             </Button>

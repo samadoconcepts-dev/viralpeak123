@@ -709,6 +709,124 @@ export default function AdminServices() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* Staging & Activation Dialog */}
+      <Dialog open={stagingOpen} onOpenChange={setStagingOpen}>
+        <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Package className="w-4 h-4 text-primary" /> Staging &amp; Activation</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              <Select value={stagingProvider} onValueChange={(v) => { setStagingProvider(v); loadStaging(v); }}>
+                <SelectTrigger className="flex-1"><SelectValue placeholder="Select provider" /></SelectTrigger>
+                <SelectContent>
+                  {providers.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <div className="flex items-center gap-2">
+                <Label className="text-xs whitespace-nowrap">Markup %</Label>
+                <Input type="number" className="w-20 h-9" value={activateMarkup} onChange={(e) => setActivateMarkup(parseInt(e.target.value) || 50)} />
+              </div>
+            </div>
+
+            {stagingLoading ? (
+              <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>
+            ) : stagingRows.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-8">
+                No staged services for this provider yet. Use Import from Provider first.
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="relative flex-1 max-w-xs">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                    <Input placeholder="Filter staged services..." value={stagingSearch} onChange={(e) => setStagingSearch(e.target.value)} className="pl-8 text-xs h-8" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Switch checked={stagingOnlyPending} onCheckedChange={setStagingOnlyPending} />
+                      <Label className="text-[10px]">Pending only</Label>
+                    </div>
+                    <Badge variant="outline" className="text-[10px]">{stagingRows.length} staged</Badge>
+                    <Badge variant="outline" className="text-[10px] bg-success/15 text-success border-success/25">
+                      {stagingRows.filter((r) => r.activated).length} activated
+                    </Badge>
+                    <Badge variant="outline" className="text-[10px]">{selectedStaging.size} selected</Badge>
+                  </div>
+                </div>
+
+                {(() => {
+                  const q = stagingSearch.trim().toLowerCase();
+                  const rows = stagingRows
+                    .filter((r) => (stagingOnlyPending ? !r.activated : true))
+                    .filter((r) => !q || String(r.name).toLowerCase().includes(q) || String(r.external_service_id).includes(q))
+                    .slice(0, 200);
+                  const selectableIds = rows.filter((r) => !r.activated).map((r) => String(r.external_service_id));
+                  const allSel = selectableIds.length > 0 && selectableIds.every((id) => selectedStaging.has(id));
+                  return (
+                    <>
+                      <div className="flex justify-end">
+                        <Button size="sm" variant="outline" className="text-xs" onClick={() => {
+                          const next = new Set(selectedStaging);
+                          selectableIds.forEach((id) => (allSel ? next.delete(id) : next.add(id)));
+                          setSelectedStaging(next);
+                        }}>
+                          {allSel ? "Deselect visible" : "Select visible"}
+                        </Button>
+                      </div>
+                      <div className="border rounded-lg max-h-[40vh] overflow-y-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="w-10"></TableHead>
+                              <TableHead className="text-xs">ID</TableHead>
+                              <TableHead className="text-xs">Name</TableHead>
+                              <TableHead className="text-xs">Status</TableHead>
+                              <TableHead className="text-xs">Rate</TableHead>
+                              <TableHead className="text-xs">Price (₦)</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {rows.map((r) => {
+                              const extId = String(r.external_service_id);
+                              const price = Math.max(50, Math.ceil(Number(r.rate) * exchangeRate * (1 + activateMarkup / 100)));
+                              return (
+                                <TableRow key={extId} className={r.activated ? "opacity-60" : "cursor-pointer hover:bg-muted/30"} onClick={() => {
+                                  if (r.activated) return;
+                                  const next = new Set(selectedStaging);
+                                  next.has(extId) ? next.delete(extId) : next.add(extId);
+                                  setSelectedStaging(next);
+                                }}>
+                                  <TableCell><Checkbox checked={selectedStaging.has(extId)} disabled={r.activated} /></TableCell>
+                                  <TableCell className="text-xs font-mono">{extId}</TableCell>
+                                  <TableCell className="text-xs max-w-[220px] truncate" title={r.name}>{r.name}</TableCell>
+                                  <TableCell>
+                                    <Badge variant="outline" className={`text-[9px] ${r.activated ? (r.mapping_active ? "bg-success/15 text-success border-success/25" : "bg-muted text-muted-foreground") : "bg-warning/15 text-warning border-warning/25"}`}>
+                                      {r.activated ? (r.mapping_active ? "Live" : "Mapped (off)") : "Staging"}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell className="text-xs font-mono">${Number(r.rate).toFixed(4)}</TableCell>
+                                  <TableCell className="text-xs">{r.activated ? "—" : formatNaira(price)}</TableCell>
+                                </TableRow>
+                              );
+                            })}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </>
+                  );
+                })()}
+              </>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStagingOpen(false)}>Close</Button>
+            <Button onClick={activateStaged} disabled={activating || selectedStaging.size === 0}>
+              {activating ? <><Loader2 className="w-4 h-4 animate-spin mr-1" /> Activating...</> : `Activate ${selectedStaging.size} services`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AdminLayout>
   );
 }

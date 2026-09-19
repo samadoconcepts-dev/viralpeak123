@@ -345,31 +345,30 @@ export default function DashboardOrders() {
     }
   };
 
-  // Debounced AI recommendation fetch
-  useEffect(() => {
-    if (!link.trim() || link.length < 15) {
+  // AI recommendation — manual only (button), never auto-fires on typing
+  const analyzeLink = async () => {
+    if (!link.trim() || link.length < 15 || aiLoading) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-order-recommend", {
+        body: { link },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setAiData(data as AIResponse);
+    } catch (err: any) {
+      setAiError(err.message || "AI analysis failed");
       setAiData(null);
-      setAiError(null);
-      return;
+    } finally {
+      setAiLoading(false);
     }
-    const timer = setTimeout(async () => {
-      setAiLoading(true);
-      setAiError(null);
-      try {
-        const { data, error } = await supabase.functions.invoke("ai-order-recommend", {
-          body: { link },
-        });
-        if (error) throw error;
-        if (data?.error) throw new Error(data.error);
-        setAiData(data as AIResponse);
-      } catch (err: any) {
-        setAiError(err.message || "AI analysis failed");
-        setAiData(null);
-      } finally {
-        setAiLoading(false);
-      }
-    }, 800);
-    return () => clearTimeout(timer);
+  };
+
+  // Clear stale AI results when the link changes
+  useEffect(() => {
+    setAiData(null);
+    setAiError(null);
   }, [link]);
 
   const platform = detectPlatform(link);
@@ -728,6 +727,19 @@ export default function DashboardOrders() {
                 onChange={(e) => setLink(e.target.value)}
                 className="text-sm min-h-[44px] w-full"
               />
+              {link.trim().length >= 15 && !aiData && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={analyzeLink}
+                  disabled={aiLoading}
+                  className="mt-2 gap-1.5 text-xs"
+                >
+                  {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-primary" />}
+                  {aiLoading ? "Analyzing..." : "Analyze with AI"}
+                </Button>
+              )}
               {link && (
                 <div className="mt-1.5 space-y-1">
                   <div className="flex items-center gap-1.5">

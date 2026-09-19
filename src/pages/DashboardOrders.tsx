@@ -727,6 +727,19 @@ export default function DashboardOrders() {
                 onChange={(e) => setLink(e.target.value)}
                 className="text-sm min-h-[44px] w-full"
               />
+              {link.trim().length >= 15 && !aiData && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={analyzeLink}
+                  disabled={aiLoading}
+                  className="mt-2 gap-1.5 text-xs"
+                >
+                  {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-primary" />}
+                  {aiLoading ? "Analyzing..." : "Analyze with AI"}
+                </Button>
+              )}
               {link && (
                 <div className="mt-1.5 space-y-1">
                   <div className="flex items-center gap-1.5">

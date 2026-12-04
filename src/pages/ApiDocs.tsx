@@ -148,10 +148,7 @@ const methodColor: Record<string, string> = {
 };
 
 const rateLimits = [
-  { plan: "Starter", limit: "100 req/min" },
-  { plan: "Pro", limit: "500 req/min" },
-  { plan: "Agency", limit: "2,000 req/min" },
-  { plan: "Enterprise", limit: "Custom" },
+  { plan: "Per API key", limit: "100 req/day" },
 ];
 
 function CopyButton({ text }: { text: string }) {

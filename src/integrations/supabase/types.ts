@@ -974,6 +974,7 @@ export type Database = {
           rate_limit: number
           requests_today: number
           updated_at: string
+          usage_date: string | null
           user_id: string
         }
         Insert: {
@@ -986,6 +987,7 @@ export type Database = {
           rate_limit?: number
           requests_today?: number
           updated_at?: string
+          usage_date?: string | null
           user_id: string
         }
         Update: {
@@ -998,6 +1000,7 @@ export type Database = {
           rate_limit?: number
           requests_today?: number
           updated_at?: string
+          usage_date?: string | null
           user_id?: string
         }
         Relationships: []
@@ -1064,6 +1067,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_api_key_request: {
+        Args: { _key_id: string }
+        Returns: { allowed: boolean; rate_limit: number; requests_today: number }[]
+      }
       debit_wallet: {
         Args: {
           _amount: number

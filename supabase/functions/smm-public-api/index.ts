@@ -35,19 +35,19 @@ serve(async (req) => {
       return jsonError("Invalid or inactive API key", 401);
     }
 
-    // Rate limit
-    const now = new Date();
-    const lastUsed = keyRecord.last_used_at ? new Date(keyRecord.last_used_at) : null;
-    const sameDay = lastUsed && lastUsed.toDateString() === now.toDateString();
-
-    if (sameDay && keyRecord.requests_today >= keyRecord.rate_limit) {
+    // Claim a daily request slot atomically so concurrent calls cannot reuse
+    // the same remaining quota.
+    const { data: claimData, error: claimError } = await supabase.rpc("claim_api_key_request", {
+      _key_id: keyRecord.id,
+    });
+    if (claimError) {
+      console.error("API rate-limit claim failed:", claimError);
+      return jsonError("Could not validate API rate limit", 500);
+    }
+    const claim = Array.isArray(claimData) ? claimData[0] : claimData;
+    if (!claim?.allowed) {
       return jsonError("Rate limit exceeded. Try again tomorrow.", 429);
     }
-
-    await supabase.from("user_api_keys").update({
-      last_used_at: now.toISOString(),
-      requests_today: sameDay ? keyRecord.requests_today + 1 : 1,
-    }).eq("id", keyRecord.id);
 
     const userId = keyRecord.user_id;
     const url = new URL(req.url);

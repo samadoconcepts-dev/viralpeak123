@@ -1,15 +1,16 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Instagram, Youtube, Music2, Facebook, Twitter, ArrowRight, Radio, Apple, Hash } from "lucide-react";
+import { Instagram, Youtube, Facebook, Twitter, ArrowRight, Radio, Apple, Hash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import SocialBoostSection from "@/components/SocialBoostSection";
 import TelegramIcon from "@/components/TelegramIcon";
+import TikTokIcon from "@/components/TikTokIcon";
 
 const services = [
   { icon: Instagram, name: "Instagram", desc: "Followers, Likes, Views & Comments", items: ["Followers", "Likes", "Views", "Comments"], bg: "bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7]" },
   { icon: Youtube, name: "YouTube", desc: "Subscribers, Views, Likes & Watch Hours", items: ["Subscribers", "Views", "Likes", "Watch Hours"], bg: "bg-[#FF0000]" },
-  { icon: Music2, name: "TikTok", desc: "Followers, Views, Likes & Shares", items: ["Followers", "Views", "Likes", "Shares"], bg: "bg-foreground" },
+  { icon: TikTokIcon, name: "TikTok", desc: "Followers, Views, Likes & Shares", items: ["Followers", "Views", "Likes", "Shares"], bg: "bg-[#010101]" },
   { icon: Facebook, name: "Facebook", desc: "Page Likes, Followers & Post Engagement", items: ["Page Likes", "Followers", "Post Likes", "Views"], bg: "bg-[#1877F2]" },
   { icon: Twitter, name: "Twitter / X", desc: "Followers, Likes, Retweets & Views", items: ["Followers", "Likes", "Retweets", "Views"], bg: "bg-[#1DA1F2]" },
   { icon: TelegramIcon, name: "Telegram", desc: "Members, Views, Reactions & Comments", items: ["Members", "Views", "Reactions", "Comments"], bg: "bg-[#2AABEE]" },

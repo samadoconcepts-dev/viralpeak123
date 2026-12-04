@@ -12,6 +12,7 @@ import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
 import SocialBoostSection from "@/components/SocialBoostSection";
 import TelegramIcon from "@/components/TelegramIcon";
+import TikTokIcon from "@/components/TikTokIcon";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllPaged } from "@/lib/supabase-paged";
@@ -26,7 +27,6 @@ import {
   Search,
   Instagram,
   Youtube,
-  Music2,
   Facebook,
   Twitter,
   Star,
@@ -61,7 +61,7 @@ const platformDefs = [
   { key: "all", label: "All Platforms", icon: TrendingUp },
   { key: "instagram", label: "Instagram", icon: Instagram },
   { key: "youtube", label: "YouTube", icon: Youtube },
-  { key: "tiktok", label: "TikTok", icon: Music2 },
+  { key: "tiktok", label: "TikTok", icon: TikTokIcon },
   { key: "facebook", label: "Facebook", icon: Facebook },
   { key: "twitter", label: "Twitter / X", icon: Twitter },
   { key: "telegram", label: "Telegram", icon: TelegramIcon },

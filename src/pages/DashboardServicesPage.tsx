@@ -13,11 +13,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Search, Star, Clock, ArrowRight, Shield, SlidersHorizontal,
-  Instagram, Youtube, Music2, Facebook, Twitter, Radio, Hash, Globe,
+  Instagram, Youtube, Facebook, Twitter, Radio, Hash, Globe,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import SocialBoostSection from "@/components/SocialBoostSection";
 import TelegramIcon from "@/components/TelegramIcon";
+import TikTokIcon from "@/components/TikTokIcon";
 
 interface Service {
   id: string;
@@ -44,7 +45,7 @@ const qualityColor: Record<string, string> = {
 const platformMeta: Record<string, { icon: any; bg: string; label: string }> = {
   instagram: { icon: Instagram, bg: "bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7]", label: "Instagram" },
   youtube: { icon: Youtube, bg: "bg-[#FF0000]", label: "YouTube" },
-  tiktok: { icon: Music2, bg: "bg-foreground", label: "TikTok" },
+  tiktok: { icon: TikTokIcon, bg: "bg-[#010101]", label: "TikTok" },
   facebook: { icon: Facebook, bg: "bg-[#1877F2]", label: "Facebook" },
   twitter: { icon: Twitter, bg: "bg-[#1DA1F2]", label: "Twitter / X" },
   telegram: { icon: TelegramIcon, bg: "bg-[#2AABEE]", label: "Telegram" },

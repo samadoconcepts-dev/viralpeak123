@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
 import SocialBoostSection from "@/components/SocialBoostSection";
+import TelegramIcon from "@/components/TelegramIcon";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllPaged } from "@/lib/supabase-paged";
@@ -28,7 +29,6 @@ import {
   Music2,
   Facebook,
   Twitter,
-  MessageCircle,
   Star,
   Clock,
   TrendingUp,
@@ -64,7 +64,7 @@ const platformDefs = [
   { key: "tiktok", label: "TikTok", icon: Music2 },
   { key: "facebook", label: "Facebook", icon: Facebook },
   { key: "twitter", label: "Twitter / X", icon: Twitter },
-  { key: "telegram", label: "Telegram", icon: MessageCircle },
+  { key: "telegram", label: "Telegram", icon: TelegramIcon },
   { key: "spotify", label: "Spotify", icon: Radio },
   { key: "apple", label: "Apple Music", icon: Apple },
   { key: "reddit", label: "Reddit", icon: Hash },

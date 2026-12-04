@@ -4,7 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-internal-service, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
 function decryptKey(encrypted: string): string {
@@ -36,17 +36,15 @@ serve(async (req) => {
   const admin = createClient(supabaseUrl, serviceKey);
 
   try {
-    // Auth: admin users only (internal service calls allowed via shared header).
-    const internal = req.headers.get("x-internal-service") === "catalog-import";
-    if (!internal) {
-      const token = req.headers.get("authorization")?.replace("Bearer ", "");
-      if (!token) return json({ error: "Unauthorized" }, 401);
-      const { data: userData } = await admin.auth.getUser(token);
-      const uid = userData?.user?.id;
-      if (!uid) return json({ error: "Unauthorized" }, 401);
-      const { data: isAdmin } = await admin.rpc("has_role", { _user_id: uid, _role: "admin" });
-      if (!isAdmin) return json({ error: "Admin access required" }, 403);
-    }
+    // Admin users only. A caller-controlled header must never grant internal
+    // access to provider credentials or catalog mutation operations.
+    const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+    if (!token) return json({ error: "Unauthorized" }, 401);
+    const { data: userData } = await admin.auth.getUser(token);
+    const uid = userData?.user?.id;
+    if (!uid) return json({ error: "Unauthorized" }, 401);
+    const { data: isAdmin } = await admin.rpc("has_role", { _user_id: uid, _role: "admin" });
+    if (!isAdmin) return json({ error: "Admin access required" }, 403);
 
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
     const slug: string = body.slug || "smmfollowom";

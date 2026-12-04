@@ -51,7 +51,9 @@ const Footer = () => {
         </div>
 
         <div className="pt-6 border-t border-border">
-          <p className="text-xs text-muted-foreground">© 2025 ViralPeak. All rights reserved.</p>
+          <p className="text-xs text-muted-foreground">
+            © {new Date().getFullYear()} ViralPeak. All rights reserved.
+          </p>
         </div>
       </div>
     </footer>

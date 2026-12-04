@@ -83,11 +83,18 @@ async function getUsdToNgn(supabase: any): Promise<number> {
 }
 
 async function chargeWallet(supabase: any, userId: string, amount: number, description: string, reference: string) {
-  const { error } = await supabase.from("transactions").insert({
-    user_id: userId, type: "spend", amount, method: "wallet", status: "completed",
-    description, reference,
+  const { data, error } = await supabase.rpc("debit_wallet", {
+    _user_id: userId,
+    _amount: amount,
+    _type: "spend",
+    _method: "wallet",
+    _description: description,
+    _reference: reference,
+    _status: "completed",
   });
   if (error) throw new Error("Failed to charge wallet: " + error.message);
+  const result = Array.isArray(data) ? data[0] : data;
+  if (result?.success !== true) throw new Error("Insufficient wallet balance");
 }
 
 async function refundWallet(supabase: any, userId: string, amount: number, description: string, reference: string) {

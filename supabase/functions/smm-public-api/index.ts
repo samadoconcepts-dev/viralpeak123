@@ -143,15 +143,19 @@ serve(async (req) => {
       }
 
       // Create transaction + order
-      await supabase.from("transactions").insert({
-        user_id: userId,
-        type: "spend",
-        amount: cost,
-        method: "api",
-        status: "completed",
-        description: `API Order: ${svc.name} (${quantity} units)`,
-        reference: `API-${Date.now()}`,
+      const { data: debitData, error: debitError } = await supabase.rpc("debit_wallet", {
+        _user_id: userId,
+        _amount: cost,
+        _type: "spend",
+        _method: "api",
+        _description: `API Order: ${svc.name} (${quantity} units)`,
+        _reference: `API-${crypto.randomUUID()}`,
+        _status: "completed",
       });
+      const debitResult = Array.isArray(debitData) ? debitData[0] : debitData;
+      if (debitError || debitResult?.success !== true) {
+        return jsonError(debitError ? "Payment failed" : "Insufficient balance", debitError ? 500 : 400);
+      }
 
       const { data: order, error: orderErr } = await supabase.from("orders").insert({
         user_id: userId,

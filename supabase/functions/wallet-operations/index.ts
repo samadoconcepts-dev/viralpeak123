@@ -132,6 +132,30 @@ async function getBalance(supabase: any, userId: string): Promise<number> {
   return deposits - spent - pendingWithdrawals;
 }
 
+async function debitWallet(
+  supabase: any,
+  userId: string,
+  amount: number,
+  type: "spend" | "withdraw",
+  method: string,
+  description: string,
+  reference: string,
+  status: "completed" | "pending" = "completed",
+) {
+  const { data, error } = await supabase.rpc("debit_wallet", {
+    _user_id: userId,
+    _amount: amount,
+    _type: type,
+    _method: method,
+    _description: description,
+    _reference: reference,
+    _status: status,
+  });
+  if (error) throw error;
+  const result = Array.isArray(data) ? data[0] : data;
+  return { success: result?.success === true, balance: Number(result?.balance ?? 0) };
+}
+
 async function getExchangeRate(supabase: any): Promise<number> {
   const { data } = await supabase
     .from("site_settings")
@@ -157,22 +181,14 @@ async function handleWithdraw(supabase: any, user: any, body: any) {
     return jsonResponse({ error: "Valid 10-digit account number required" }, 400);
   }
 
-  const balance = await getBalance(supabase, user.id);
-  if (amount > balance) {
-    return jsonResponse({ error: "Insufficient balance" }, 400);
-  }
-
-  const { error } = await supabase.from("transactions").insert({
-    user_id: user.id,
-    type: "withdraw",
-    amount: -amount,
-    method: "bank_transfer",
-    status: "pending",
-    description: `Withdrawal to ${bank} (${account})${note ? ` - ${note}` : ""}`,
-    reference: `WD-${Date.now()}`,
-  });
-
-  if (error) {
+  try {
+    const result = await debitWallet(
+      supabase, user.id, amount, "withdraw", "bank_transfer",
+      `Withdrawal to ${bank} (${account})${note ? ` - ${note}` : ""}`,
+      `WD-${crypto.randomUUID()}`, "pending",
+    );
+    if (!result.success) return jsonResponse({ error: "Insufficient balance" }, 400);
+  } catch (error) {
     console.error("Withdraw insert error:", error);
     return jsonResponse({ error: "Failed to submit withdrawal" }, 500);
   }
@@ -367,23 +383,21 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
   }
 
   // Create spend transaction
-  const { error: txError } = await supabase.from("transactions").insert({
-    user_id: user.id,
-    type: "spend",
-    amount: orderCost,
-    method: "wallet",
-    status: "completed",
-    description: `Order: ${svc.name} (${qty} units)` +
+  let debit: { success: boolean; balance: number };
+  try {
+    debit = await debitWallet(
+      supabase, user.id, orderCost, "spend", "wallet",
+      `Order: ${svc.name} (${qty} units)` +
       (discount.discount_percent > 0
         ? ` — ${discount.label} tier ${discount.discount_percent}% off (list ₦${listCost.toFixed(2)})`
         : ""),
-    reference: `ORD-${Date.now()}`,
-  });
-
-  if (txError) {
+      `ORD-${crypto.randomUUID()}`,
+    );
+  } catch (txError) {
     console.error("Spend tx error:", txError);
     return jsonResponse({ error: "Payment failed" }, 500);
   }
+  if (!debit.success) return jsonResponse({ error: "Insufficient balance" }, 400);
 
   // Create order
   const { data: orderData, error: orderError } = await supabase.from("orders").insert({
@@ -515,23 +529,33 @@ async function handleAdminAdjustBalance(supabase: any, user: any, body: any) {
     return jsonResponse({ error: "Amount must be greater than 0" }, 400);
   }
 
-  if (type === "debit") {
-    const bal = await getBalance(supabase, targetUserId);
-    if (amount > bal) {
-      return jsonResponse({ error: `Cannot debit more than current balance (₦${bal.toFixed(2)})` }, 400);
+  const isCredit = type === "credit";
+  const description = `Admin ${isCredit ? "credit" : "debit"}${note ? `: ${note}` : ""}`;
+  const reference = `ADM-${type.toUpperCase()}-${crypto.randomUUID()}`;
+  let error: any = null;
+  if (isCredit) {
+    ({ error } = await supabase.from("transactions").insert({
+      user_id: targetUserId,
+      type: "deposit",
+      amount,
+      method: "admin_adjustment",
+      status: "completed",
+      description,
+      reference,
+    }));
+  } else {
+    try {
+      const debit = await debitWallet(
+        supabase, targetUserId, amount, "spend", "admin_adjustment", description, reference,
+      );
+      if (!debit.success) {
+        const bal = await getBalance(supabase, targetUserId);
+        return jsonResponse({ error: `Cannot debit more than current balance (₦${bal.toFixed(2)})` }, 400);
+      }
+    } catch (debitError) {
+      error = debitError;
     }
   }
-
-  const isCredit = type === "credit";
-  const { error } = await supabase.from("transactions").insert({
-    user_id: targetUserId,
-    type: isCredit ? "deposit" : "spend",
-    amount: isCredit ? amount : amount, // stored as positive; spend logic uses Math.abs
-    method: "admin_adjustment",
-    status: "completed",
-    description: `Admin ${isCredit ? "credit" : "debit"}${note ? `: ${note}` : ""}`,
-    reference: `ADM-${type.toUpperCase()}-${Date.now()}`,
-  });
 
   if (error) {
     console.error("Admin adjust error:", error);

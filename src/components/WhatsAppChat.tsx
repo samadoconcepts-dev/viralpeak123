@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { MessageCircle, X, Send } from "lucide-react";
+import { X, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import whatsappLogo from "@/assets/whatsapp.svg";
 
 const WHATSAPP_NUMBER = "2250574435616";
 
@@ -60,9 +61,15 @@ const WhatsAppChat = () => {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Open WhatsApp live chat"
-        className="w-14 h-14 rounded-full bg-[#25D366] shadow-elevated flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
+        className={`w-14 h-14 rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition-transform ${
+          open ? "bg-[#25D366] shadow-elevated" : "bg-transparent"
+        }`}
       >
-        {open ? <X className="w-6 h-6 text-white" /> : <MessageCircle className="w-7 h-7 text-white" />}
+        {open ? (
+          <X className="w-6 h-6 text-white" />
+        ) : (
+          <img src={whatsappLogo} alt="" aria-hidden="true" className="h-14 w-14 object-contain" />
+        )}
       </button>
     </div>
   );

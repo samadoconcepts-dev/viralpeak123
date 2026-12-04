@@ -136,18 +136,21 @@ serve(async (req) => {
     const { action, ...body } = await req.json();
 
     const authHeader = req.headers.get("authorization");
-    const isInternalService = req.headers.get("x-internal-service") === "wallet-operations";
+    const token = authHeader?.replace(/^Bearer\s+/i, "") || "";
+    // Headers alone are caller-controlled. Require the server-only service
+    // role token as well before granting internal routing privileges.
+    const isInternalService =
+      req.headers.get("x-internal-service") === "wallet-operations" && token === serviceKey;
     // Cron is identified by the dedicated header (auth header may be a legacy
     // JWT anon key that no longer matches the current SUPABASE_ANON_KEY env
     // var after Supabase rotated to publishable keys).
     const isCronInvocation =
-      req.headers.get("x-cron-source") === "provider-status-sync";
+      req.headers.get("x-cron-source") === "provider-status-sync" && token === serviceKey;
 
     let user: any = null;
     let isAdmin = false;
 
     if (!isInternalService && !isCronInvocation) {
-      const token = authHeader?.replace(/^Bearer\s+/i, "") || "";
       if (token) {
         const { data: { user: u } } = await supabase.auth.getUser(token);
         user = u;
@@ -157,8 +160,9 @@ serve(async (req) => {
 
     // ===== PLACE ORDER =====
     if (action === "place_order") {
-      // Allow internal service calls (from wallet-operations) or authenticated users
-      if (!isInternalService && !user) return jsonError("Unauthorized", 401);
+      // Only wallet-operations may route a newly charged order. Authenticated
+      // users must not submit arbitrary order IDs directly to this function.
+      if (!isInternalService) return jsonError("Unauthorized", 401);
 
       const { order_id, service_id, link, quantity, comments } = body;
       if (!order_id || !service_id || !link || !quantity) {

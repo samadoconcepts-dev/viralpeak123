@@ -56,7 +56,9 @@ serve(async (req) => {
     }
 
     const txStatus = String(psData.data.status || ""); // success | failed | abandoned | ongoing | pending
-    const amountPaid = Number(psData.data.amount || 0) / 100;
+    const amountKobo = Number(psData.data.amount);
+    const currency = String(psData.data.currency || "").toUpperCase();
+    const amountPaid = Number.isFinite(amountKobo) ? amountKobo / 100 : 0;
     const channel = psData.data.channel || "card";
 
     const { data: tx } = await admin
@@ -71,12 +73,22 @@ serve(async (req) => {
     }
 
     if (txStatus === "success") {
+      // Never settle a deposit unless the provider confirms the expected NGN
+      // amount. A mismatched payment stays pending for investigation/refund.
+      if (currency !== "NGN" || amountPaid <= 0 || Math.round(amountPaid * 100) !== Math.round(Number(tx.amount) * 100)) {
+        console.error("Paystack payment amount/currency mismatch", {
+          reference,
+          expectedAmount: tx.amount,
+          amountPaid,
+          currency,
+        });
+        return { ok: false as const, status: "mismatch", error: "Payment amount or currency did not match the deposit" };
+      }
       // Conditional update on status='pending' makes double crediting impossible.
       const { data: updated } = await admin
         .from("transactions")
         .update({
           status: "completed",
-          amount: amountPaid > 0 ? amountPaid : tx.amount,
           description: `Paystack deposit via ${channel}`,
         })
         .eq("id", tx.id)
@@ -86,7 +98,7 @@ serve(async (req) => {
         ok: true as const,
         status: "success",
         credited: !!(updated && updated.length),
-        amount: amountPaid > 0 ? amountPaid : Number(tx.amount),
+        amount: Number(tx.amount),
         user_id: tx.user_id,
       };
     }

@@ -20,6 +20,15 @@ function esc(s: string) {
   );
 }
 
+async function hashClientAddress(ip: string, secret: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const digest = await crypto.subtle.sign("HMAC", key, encoder.encode(ip));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 /**
  * Sends an email through Lovable's managed email API.
  * Silently no-ops when the project has no verified sender domain configured,
@@ -95,29 +104,30 @@ Deno.serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, serviceKey);
 
-    // Basic flood protection: max 5 tickets per email address per hour
-    const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const { count } = await supabase
-      .from("contact_inquiries")
-      .select("id", { count: "exact", head: true })
-      .eq("email", email)
-      .gte("created_at", hourAgo);
-    if ((count ?? 0) >= 5) {
+    // Supabase's gateway supplies the caller address in X-Forwarded-For.
+    // Hash it with a server secret so raw addresses are never stored.
+    const forwarded = req.headers.get("x-forwarded-for")?.split(",", 1)[0]?.trim();
+    if (!forwarded) return json({ error: "Could not validate your request. Please try again." }, 400);
+    const ipHash = await hashClientAddress(forwarded, serviceKey);
+
+    const { data: created, error: createError } = await supabase.rpc("create_contact_inquiry", {
+      _ip_hash: ipHash,
+      _user_id: userId,
+      _name: name,
+      _email: email,
+      _subject: subject,
+      _message: message,
+    });
+    if (createError) {
+      console.error("ticket insert failed", createError);
+      return json({ error: "We could not save your message. Please try again." }, 500);
+    }
+    const ticket = Array.isArray(created) ? created[0] : created;
+    if (!ticket?.accepted) {
       return json({ error: "You have sent several messages recently. Please wait a little while before sending another." }, 429);
     }
 
-    const { data: ticket, error } = await supabase
-      .from("contact_inquiries")
-      .insert({ user_id: userId, name, email, subject, message, status: "open" })
-      .select("id, created_at")
-      .single();
-
-    if (error || !ticket) {
-      console.error("ticket insert failed", error);
-      return json({ error: "We could not save your message. Please try again." }, 500);
-    }
-
-    const reference = `VP-${String(ticket.id).slice(0, 8).toUpperCase()}`;
+    const reference = `VP-${String(ticket.ticket_id).slice(0, 8).toUpperCase()}`;
 
     // --- Notifications (only when a sender domain is configured for the project) ---
     const apiKey = Deno.env.get("LOVABLE_API_KEY");
@@ -158,7 +168,7 @@ Deno.serve(async (req) => {
 
     return json({
       success: true,
-      ticket_id: ticket.id,
+      ticket_id: ticket.ticket_id,
       reference,
       notification: teamResult,
       confirmation: customerResult,

@@ -78,6 +78,7 @@ export type Database = {
         Row: {
           admin_notes: string | null
           created_at: string
+          client_ip_hash: string | null
           email: string
           id: string
           message: string
@@ -91,6 +92,7 @@ export type Database = {
         Insert: {
           admin_notes?: string | null
           created_at?: string
+          client_ip_hash?: string | null
           email: string
           id?: string
           message: string
@@ -104,6 +106,7 @@ export type Database = {
         Update: {
           admin_notes?: string | null
           created_at?: string
+          client_ip_hash?: string | null
           email?: string
           id?: string
           message?: string
@@ -1067,6 +1070,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_contact_inquiry: {
+        Args: {
+          _email: string
+          _ip_hash: string
+          _message: string
+          _name: string
+          _subject: string
+          _user_id: string | null
+        }
+        Returns: { accepted: boolean; ticket_created_at: string | null; ticket_id: string | null }[]
+      }
       claim_api_key_request: {
         Args: { _key_id: string }
         Returns: { allowed: boolean; rate_limit: number; requests_today: number }[]

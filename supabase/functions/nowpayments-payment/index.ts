@@ -71,11 +71,19 @@ Deno.serve(async (req) => {
 
       const { data: tx } = await supabase
         .from("transactions")
-        .select("id, status, provider_payment_id")
+        .select("id, status, provider_payment_id, provider_expected_amount, provider_expected_currency")
         .eq("reference", orderId)
         .maybeSingle();
 
       if (!tx) return json({ received: true, note: "No matching transaction" });
+      if (
+        tx.provider_expected_amount != null &&
+        (Math.round(Number(body.price_amount) * 100) !== Math.round(Number(tx.provider_expected_amount) * 100) ||
+          String(body.price_currency || "").toLowerCase() !== String(tx.provider_expected_currency || "usd").toLowerCase())
+      ) {
+        console.error("NOWPayments IPN amount/currency mismatch", { orderId, paymentId });
+        return json({ error: "Payment amount or currency did not match the deposit" }, 400);
+      }
       // Backfill the provider payment id so reconciliation always has a handle.
       if (paymentId && !tx.provider_payment_id) {
         await supabase.from("transactions").update({ provider_payment_id: paymentId }).eq("id", tx.id);
@@ -115,6 +123,14 @@ Deno.serve(async (req) => {
       return "pending"; // waiting, confirming, sending, partially_paid
     }
 
+    function matchesExpectedQuote(data: any, tx: any): boolean {
+      if (tx.provider_expected_amount == null) return true; // legacy payment row
+      const quote = Number(data?.price_amount);
+      return Number.isFinite(quote) &&
+        Math.round(quote * 100) === Math.round(Number(tx.provider_expected_amount) * 100) &&
+        String(data?.price_currency || "").toLowerCase() === String(tx.provider_expected_currency || "usd").toLowerCase();
+    }
+
     // Re-checks a single pending crypto deposit against the real provider API.
     // Credits (marks completed) only once, and only when the provider confirms.
     async function reconcileTx(tx: any): Promise<{ id: string; from: string; to: string; provider_status: string | null }> {
@@ -129,7 +145,13 @@ Deno.serve(async (req) => {
           headers: { "x-api-key": apiKey },
         });
         const data = await resp.json().catch(() => ({}));
-        if (resp.ok && data?.payment_status) providerStatus = String(data.payment_status);
+        if (resp.ok && data?.payment_status) {
+          if (String(data.order_id || "") !== String(tx.reference || "") || !matchesExpectedQuote(data, tx)) {
+            console.error("NOWPayments reconciliation quote mismatch", { reference: tx.reference });
+            return { id: tx.id, from: "pending", to: "pending", provider_status: "quote mismatch" };
+          }
+          providerStatus = String(data.payment_status);
+        }
       } else if (tx.reference) {
         // Legacy rows: no payment id was stored, so look the deposit up by our
         // order id in the provider's payment list and backfill the handle.
@@ -141,6 +163,10 @@ Deno.serve(async (req) => {
           const list = await listResp.json().catch(() => ({}));
           const match = (list?.data || []).find((p: any) => String(p.order_id) === String(tx.reference));
           if (match?.payment_id) {
+            if (!matchesExpectedQuote(match, tx)) {
+              console.error("NOWPayments reconciliation quote mismatch", { reference: tx.reference });
+              return { id: tx.id, from: "pending", to: "pending", provider_status: "quote mismatch" };
+            }
             await supabase.from("transactions")
               .update({ provider_payment_id: String(match.payment_id) })
               .eq("id", tx.id);
@@ -180,7 +206,7 @@ Deno.serve(async (req) => {
       const all = body.scope === "all" && isAdmin;
 
       let q = supabase.from("transactions")
-        .select("id, user_id, status, description, reference, provider_payment_id, created_at, amount")
+        .select("id, user_id, status, description, reference, provider_payment_id, provider_expected_amount, provider_expected_currency, created_at, amount")
         .eq("method", "crypto").eq("status", "pending")
         .order("created_at", { ascending: false }).limit(200);
       if (!all) q = q.eq("user_id", user.id);
@@ -316,6 +342,8 @@ Deno.serve(async (req) => {
         description: `Crypto deposit via NOWPayments ($${amountUsd} in ${payCurrency.toUpperCase()})`,
         reference: orderId,
         provider_payment_id: String(data.payment_id),
+        provider_expected_amount: amountUsd,
+        provider_expected_currency: "usd",
       });
       if (txErr) {
         console.error("Pending crypto tx error:", txErr);
@@ -349,8 +377,18 @@ Deno.serve(async (req) => {
       const orderId = String(data.order_id || "");
       if (orderId) {
         const { data: tx } = await supabase
-          .from("transactions").select("id, status, user_id, provider_payment_id").eq("reference", orderId).maybeSingle();
+          .from("transactions").select("id, status, user_id, provider_payment_id, provider_expected_amount, provider_expected_currency").eq("reference", orderId).maybeSingle();
         if (tx && tx.user_id === user.id) {
+          if (tx.provider_payment_id && tx.provider_payment_id !== paymentId) {
+            return json({ error: "Payment does not match this deposit" }, 403);
+          }
+          if (
+            tx.provider_expected_amount != null &&
+            (Math.round(Number(data.price_amount) * 100) !== Math.round(Number(tx.provider_expected_amount) * 100) ||
+              String(data.price_currency || "").toLowerCase() !== String(tx.provider_expected_currency || "usd").toLowerCase())
+          ) {
+            return json({ error: "Payment amount or currency did not match the deposit" }, 400);
+          }
           if (!tx.provider_payment_id) {
             await supabase.from("transactions").update({ provider_payment_id: paymentId }).eq("id", tx.id);
           }
@@ -382,9 +420,15 @@ Deno.serve(async (req) => {
       }
 
       const orderId = `NP-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-      const origin = String(body.origin || "").startsWith("http")
-        ? String(body.origin)
-        : "https://viralpeak.org";
+      let origin = "https://viralpeak.org";
+      try {
+        const requestedOrigin = new URL(String(body.origin || ""));
+        if (["viralpeak.org", "www.viralpeak.org"].includes(requestedOrigin.hostname.toLowerCase()) && requestedOrigin.protocol === "https:") {
+          origin = requestedOrigin.origin;
+        }
+      } catch {
+        // Ignore invalid or untrusted redirect origins.
+      }
 
       const resp = await fetch(`${NP_API}/invoice`, {
         method: "POST",
@@ -415,6 +459,8 @@ Deno.serve(async (req) => {
         description: `Crypto deposit via NOWPayments ($${amountUsd})`,
         reference: orderId,
         provider_payment_id: data.id ? String(data.id) : null,
+        provider_expected_amount: amountUsd,
+        provider_expected_currency: "usd",
       });
       if (txErr) {
         console.error("Pending crypto tx error:", txErr);

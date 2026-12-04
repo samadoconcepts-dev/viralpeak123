@@ -143,13 +143,14 @@ serve(async (req) => {
       }
 
       // Create transaction + order
+      const spendReference = `API-${crypto.randomUUID()}`;
       const { data: debitData, error: debitError } = await supabase.rpc("debit_wallet", {
         _user_id: userId,
         _amount: cost,
         _type: "spend",
         _method: "api",
         _description: `API Order: ${svc.name} (${quantity} units)`,
-        _reference: `API-${crypto.randomUUID()}`,
+        _reference: spendReference,
         _status: "completed",
       });
       const debitResult = Array.isArray(debitData) ? debitData[0] : debitData;
@@ -166,7 +167,20 @@ serve(async (req) => {
         cost,
       }).select().single();
 
-      if (orderErr) return jsonError(orderErr.message);
+      if (orderErr) {
+        console.error("Public API order insert error:", orderErr);
+        const { error: refundError } = await supabase.from("transactions").insert({
+          user_id: userId,
+          type: "deposit",
+          amount: cost,
+          method: "wallet_refund",
+          status: "completed",
+          description: `Refund for API order creation failure: ${svc.name}`,
+          reference: `RFD-${spendReference}`,
+        });
+        if (refundError) console.error("Public API order refund error:", refundError);
+        return jsonError("Order creation failed", 500);
+      }
 
       // Route via internal service header
       try {

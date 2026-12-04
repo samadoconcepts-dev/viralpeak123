@@ -925,6 +925,8 @@ export type Database = {
           description: string
           id: string
           method: string
+          provider_expected_amount: number | null
+          provider_expected_currency: string | null
           provider_payment_id: string | null
           reference: string | null
           status: string
@@ -937,6 +939,8 @@ export type Database = {
           description?: string
           id?: string
           method?: string
+          provider_expected_amount?: number | null
+          provider_expected_currency?: string | null
           provider_payment_id?: string | null
           reference?: string | null
           status?: string
@@ -949,6 +953,8 @@ export type Database = {
           description?: string
           id?: string
           method?: string
+          provider_expected_amount?: number | null
+          provider_expected_currency?: string | null
           provider_payment_id?: string | null
           reference?: string | null
           status?: string
@@ -1058,6 +1064,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      debit_wallet: {
+        Args: {
+          _amount: number
+          _description: string
+          _method: string
+          _reference: string
+          _status?: string
+          _type: string
+          _user_id: string
+        }
+        Returns: { balance: number; success: boolean }[]
+      }
       generate_api_key: { Args: never; Returns: string }
       has_role: {
         Args: {

@@ -383,6 +383,7 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
   }
 
   // Create spend transaction
+  const spendReference = `ORD-${crypto.randomUUID()}`;
   let debit: { success: boolean; balance: number };
   try {
     debit = await debitWallet(
@@ -391,7 +392,7 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
       (discount.discount_percent > 0
         ? ` — ${discount.label} tier ${discount.discount_percent}% off (list ₦${listCost.toFixed(2)})`
         : ""),
-      `ORD-${crypto.randomUUID()}`,
+      spendReference,
     );
   } catch (txError) {
     console.error("Spend tx error:", txError);
@@ -411,6 +412,16 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
 
   if (orderError) {
     console.error("Order insert error:", orderError);
+    const { error: refundError } = await supabase.from("transactions").insert({
+      user_id: user.id,
+      type: "deposit",
+      amount: orderCost,
+      method: "wallet_refund",
+      status: "completed",
+      description: `Refund for order creation failure: ${svc.name}`,
+      reference: `RFD-${spendReference}`,
+    });
+    if (refundError) console.error("Order creation refund error:", refundError);
     return jsonResponse({ error: "Order creation failed" }, 500);
   }
 

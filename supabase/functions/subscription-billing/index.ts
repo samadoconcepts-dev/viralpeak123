@@ -307,7 +307,9 @@ serve(async (req) => {
       if (!res.ok || !data?.data) return json({ error: data?.message || "Verification failed" }, 400);
 
       const psStatus = String(data.data.status || "");
-      const paid = Number(data.data.amount || 0) / 100;
+      const amountKobo = Number(data.data.amount);
+      const paid = Number.isFinite(amountKobo) ? amountKobo / 100 : 0;
+      const currency = String(data.data.currency || "").toUpperCase();
 
       if (psStatus !== "success") {
         if (["failed", "abandoned", "reversed"].includes(psStatus)) {
@@ -321,12 +323,21 @@ serve(async (req) => {
         return json({ status: psStatus, activated: false });
       }
 
-      // Underpayment guard: never activate on a short payment.
-      if (paid + 0.5 < Number(sub.amount)) {
-        await admin.from("subscriptions")
-          .update({ status: "failed", last_error: `Underpaid: ₦${paid} of ₦${sub.amount}` })
-          .eq("id", sub.id).eq("status", "pending");
-        return json({ status: "underpaid", activated: false });
+      // Require an exact NGN payment before activating a plan. The payment
+      // reference is unique to this pending subscription, so mismatches stay
+      // pending for support to reconcile instead of granting unpaid access.
+      if (
+        currency !== "NGN" ||
+        !Number.isFinite(amountKobo) ||
+        Math.round(amountKobo) !== Math.round(Number(sub.amount) * 100)
+      ) {
+        console.error("Subscription payment amount/currency mismatch", {
+          reference,
+          expectedAmount: sub.amount,
+          paid,
+          currency,
+        });
+        return json({ status: "payment_mismatch", activated: false });
       }
 
       // Retire the previous plan first, so the one-active-subscription rule holds.

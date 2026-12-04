@@ -441,7 +441,7 @@ serve(async (req) => {
           }).eq("id", po.id);
 
           // Always sync parent order status
-          const parentStatus = newStatus === "partial" ? "completed" : newStatus;
+          const parentStatus = newStatus;
           await supabase.from("orders").update({ status: parentStatus }).eq("id", po.order_id);
 
           // Auto-refund cancelled/failed orders

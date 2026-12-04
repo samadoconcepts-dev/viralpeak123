@@ -454,56 +454,6 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
     console.error("Auto-route failed:", routeErr);
   }
 
-  // Process referral commission
-  try {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("referred_by")
-      .eq("user_id", user.id)
-      .single();
-
-    if (profile?.referred_by) {
-      const { data: referrerProfile } = await supabase
-        .from("profiles")
-        .select("user_id")
-        .eq("user_id", profile.referred_by)
-        .single();
-
-      if (referrerProfile && referrerProfile.user_id !== user.id) {
-        const commission = orderCost * 0.10;
-
-        const { data: existingRef } = await supabase
-          .from("referrals")
-          .select("id")
-          .eq("order_id", orderData.id)
-          .limit(1);
-
-        if (!existingRef || existingRef.length === 0) {
-          await supabase.from("referrals").insert({
-            referrer_id: referrerProfile.user_id,
-            referred_user_id: user.id,
-            order_id: orderData.id,
-            commission_amount: commission,
-            commission_rate: 0.10,
-            status: "completed",
-          });
-
-          await supabase.from("transactions").insert({
-            user_id: referrerProfile.user_id,
-            type: "deposit",
-            amount: commission,
-            method: "referral",
-            status: "completed",
-            description: `Referral commission from order`,
-            reference: `REF-${Date.now()}`,
-          });
-        }
-      }
-    }
-  } catch {
-    // Non-critical
-  }
-
   if (!routed) {
     const routeFailureMessage = "Order could not be sent to a provider. Your wallet has been refunded.";
     await refundFailedOrder(supabase, user.id, orderData.id, orderCost, svc.name, routeFailureMessage);

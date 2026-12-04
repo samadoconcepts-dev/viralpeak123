@@ -1,1 +1,9 @@
 project_id = "aiqbwbewrcqzspktpiio"
+
+# These providers call their webhook endpoints without a Supabase user JWT.
+# Each handler validates the provider signature and authenticates user actions.
+[functions.paystack-payment]
+verify_jwt = false
+
+[functions.nowpayments-payment]
+verify_jwt = false

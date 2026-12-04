@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import RouteSeo from "@/components/RouteSeo";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -9,45 +10,45 @@ import { WalletProvider } from "@/contexts/WalletContext";
 import { NotificationsProvider } from "@/contexts/NotificationsContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AdminRoute from "@/components/AdminRoute";
-import Index from "./pages/Index";
-import Dashboard from "./pages/Dashboard";
-import DashboardOrders from "./pages/DashboardOrders";
-import DashboardServicesPage from "./pages/DashboardServicesPage";
-import SocialBoostVirtualNumbers from "./pages/SocialBoostVirtualNumbers";
-import SocialBoostOtpNumbers from "./pages/SocialBoostOtpNumbers";
-import SocialBoostEsim from "./pages/SocialBoostEsim";
-import SocialBoostTempEmail from "./pages/SocialBoostTempEmail";
-import DashboardAnalytics from "./pages/DashboardAnalytics";
-import DashboardWallet from "./pages/DashboardWallet";
-import DashboardSubscription from "./pages/DashboardSubscription";
-import DashboardAffiliate from "./pages/DashboardAffiliate";
-import DashboardApiPage from "./pages/DashboardApiPage";
-import DashboardSettingsPage from "./pages/DashboardSettingsPage";
-import Services from "./pages/Services";
-import Pricing from "./pages/Pricing";
-import ApiDocs from "./pages/ApiDocs";
-import About from "./pages/About";
-import Contact from "./pages/Contact";
-import HelpFaq from "./pages/HelpFaq";
-import Auth from "./pages/Auth";
-import ResetPassword from "./pages/ResetPassword";
-import Profile from "./pages/Profile";
-import NotFound from "./pages/NotFound";
-import PrivacyPolicy from "./pages/PrivacyPolicy";
-import TermsConditions from "./pages/TermsConditions";
-import AdminOverview from "./pages/admin/AdminOverview";
-import AdminUsers from "./pages/admin/AdminUsers";
-import AdminOrders from "./pages/admin/AdminOrders";
-import AdminAnalytics from "./pages/admin/AdminAnalytics";
-import AdminSettings from "./pages/admin/AdminSettings";
-import AdminServices from "./pages/admin/AdminServices";
-import AdminPricing from "./pages/admin/AdminPricing";
-import AdminProviders from "./pages/admin/AdminProviders";
-import AdminServiceMappings from "./pages/admin/AdminServiceMappings";
-import AdminApiDashboard from "./pages/admin/AdminApiDashboard";
-import AdminMarkup from "./pages/admin/AdminMarkup";
-import AdminAudit from "./pages/admin/AdminAudit";
-import AdminSupport from "./pages/admin/AdminSupport";
+const Index = lazy(() => import("./pages/Index"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const DashboardOrders = lazy(() => import("./pages/DashboardOrders"));
+const DashboardServicesPage = lazy(() => import("./pages/DashboardServicesPage"));
+const SocialBoostVirtualNumbers = lazy(() => import("./pages/SocialBoostVirtualNumbers"));
+const SocialBoostOtpNumbers = lazy(() => import("./pages/SocialBoostOtpNumbers"));
+const SocialBoostEsim = lazy(() => import("./pages/SocialBoostEsim"));
+const SocialBoostTempEmail = lazy(() => import("./pages/SocialBoostTempEmail"));
+const DashboardAnalytics = lazy(() => import("./pages/DashboardAnalytics"));
+const DashboardWallet = lazy(() => import("./pages/DashboardWallet"));
+const DashboardSubscription = lazy(() => import("./pages/DashboardSubscription"));
+const DashboardAffiliate = lazy(() => import("./pages/DashboardAffiliate"));
+const DashboardApiPage = lazy(() => import("./pages/DashboardApiPage"));
+const DashboardSettingsPage = lazy(() => import("./pages/DashboardSettingsPage"));
+const Services = lazy(() => import("./pages/Services"));
+const Pricing = lazy(() => import("./pages/Pricing"));
+const ApiDocs = lazy(() => import("./pages/ApiDocs"));
+const About = lazy(() => import("./pages/About"));
+const Contact = lazy(() => import("./pages/Contact"));
+const HelpFaq = lazy(() => import("./pages/HelpFaq"));
+const Auth = lazy(() => import("./pages/Auth"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const Profile = lazy(() => import("./pages/Profile"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const TermsConditions = lazy(() => import("./pages/TermsConditions"));
+const AdminOverview = lazy(() => import("./pages/admin/AdminOverview"));
+const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
+const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
+const AdminAnalytics = lazy(() => import("./pages/admin/AdminAnalytics"));
+const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
+const AdminServices = lazy(() => import("./pages/admin/AdminServices"));
+const AdminPricing = lazy(() => import("./pages/admin/AdminPricing"));
+const AdminProviders = lazy(() => import("./pages/admin/AdminProviders"));
+const AdminServiceMappings = lazy(() => import("./pages/admin/AdminServiceMappings"));
+const AdminApiDashboard = lazy(() => import("./pages/admin/AdminApiDashboard"));
+const AdminMarkup = lazy(() => import("./pages/admin/AdminMarkup"));
+const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
+const AdminSupport = lazy(() => import("./pages/admin/AdminSupport"));
 import WhatsAppChat from "@/components/WhatsAppChat";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 
@@ -64,6 +65,11 @@ const App = () => (
           <WalletProvider>
             <NotificationsProvider>
               <RouteSeo />
+              <Suspense fallback={
+                <div className="min-h-screen bg-background flex items-center justify-center" role="status" aria-label="Loading page">
+                  <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+                </div>
+              }>
               <Routes>
                 <Route path="/" element={<Index />} />
                 <Route path="/auth" element={<Auth />} />
@@ -107,6 +113,7 @@ const App = () => (
                 <Route path="/admin/support" element={<AdminRoute><AdminSupport /></AdminRoute>} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
+              </Suspense>
             </NotificationsProvider>
             <WhatsAppChat />
             <ScrollToTopButton />

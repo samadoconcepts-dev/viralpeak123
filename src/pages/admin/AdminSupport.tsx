@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { LifeBuoy, Loader2, Mail, RefreshCw, Search } from "lucide-react";
+import type { Database } from "@/integrations/supabase/types";
 
 interface Ticket {
   id: string;
@@ -64,14 +65,14 @@ export default function AdminSupport() {
       .order("created_at", { ascending: false })
       .limit(500);
     if (error) toast({ title: "Could not load tickets", description: error.message, variant: "destructive" });
-    setTickets((data as any as Ticket[]) ?? []);
+    setTickets((data as Ticket[] | null) ?? []);
     setLoading(false);
   }, [toast]);
 
   useEffect(() => { load(); }, [load]);
 
   const setStatus = async (ticket: Ticket, status: string) => {
-    const patch: Record<string, unknown> = { status };
+    const patch: Database["public"]["Tables"]["contact_inquiries"]["Update"] = { status };
     if (status !== "open" && !ticket.responded_at) patch.responded_at = new Date().toISOString();
     const { error } = await supabase.from("contact_inquiries").update(patch).eq("id", ticket.id);
     if (error) {

@@ -13,6 +13,7 @@ import PageHeader from "@/components/PageHeader";
 import SocialBoostSection from "@/components/SocialBoostSection";
 import TelegramIcon from "@/components/TelegramIcon";
 import TikTokIcon from "@/components/TikTokIcon";
+import RedditIcon from "@/components/RedditIcon";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllPaged } from "@/lib/supabase-paged";
@@ -38,7 +39,6 @@ import {
   RefreshCw,
   Apple,
   Radio,
-  Hash,
 } from "lucide-react";
 
 interface Service {
@@ -67,7 +67,7 @@ const platformDefs = [
   { key: "telegram", label: "Telegram", icon: TelegramIcon },
   { key: "spotify", label: "Spotify", icon: Radio },
   { key: "apple", label: "Apple Music", icon: Apple },
-  { key: "reddit", label: "Reddit", icon: Hash },
+  { key: "reddit", label: "Reddit", icon: RedditIcon },
 ];
 
 const qualityColor: Record<string, string> = {

@@ -1,11 +1,12 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Instagram, Youtube, Facebook, Twitter, ArrowRight, Radio, Apple, Hash } from "lucide-react";
+import { Instagram, Youtube, Facebook, Twitter, ArrowRight, Radio, Apple } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import SocialBoostSection from "@/components/SocialBoostSection";
 import TelegramIcon from "@/components/TelegramIcon";
 import TikTokIcon from "@/components/TikTokIcon";
+import RedditIcon from "@/components/RedditIcon";
 
 const services = [
   { icon: Instagram, name: "Instagram", desc: "Followers, Likes, Views & Comments", items: ["Followers", "Likes", "Views", "Comments"], bg: "bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7]" },
@@ -15,7 +16,7 @@ const services = [
   { icon: Twitter, name: "Twitter / X", desc: "Followers, Likes, Retweets & Views", items: ["Followers", "Likes", "Retweets", "Views"], bg: "bg-[#1DA1F2]" },
   { icon: TelegramIcon, name: "Telegram", desc: "Members, Views, Reactions & Comments", items: ["Members", "Views", "Reactions", "Comments"], bg: "bg-[#2AABEE]" },
   { icon: Radio, name: "Spotify", desc: "Plays, Followers, Saves & Listeners", items: ["Plays", "Followers", "Saves", "Listeners"], bg: "bg-[#1DB954]" },
-  { icon: Hash, name: "Reddit", desc: "Upvotes, Members & Comments", items: ["Upvotes", "Members", "Comments"], bg: "bg-[#FF4500]" },
+  { icon: RedditIcon, name: "Reddit", desc: "Upvotes, Members & Comments", items: ["Upvotes", "Members", "Comments"], bg: "bg-[#FF4500]" },
 ];
 
 const ServicesSection = () => {

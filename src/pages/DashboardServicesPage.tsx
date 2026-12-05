@@ -13,13 +13,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Search, Star, Clock, ArrowRight, Shield, SlidersHorizontal,
-  Instagram, Youtube, Facebook, Twitter, Radio, Globe,
+  Instagram, Youtube, Facebook, Twitter, Globe,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import SocialBoostSection from "@/components/SocialBoostSection";
 import TelegramIcon from "@/components/TelegramIcon";
 import TikTokIcon from "@/components/TikTokIcon";
 import RedditIcon from "@/components/RedditIcon";
+import SpotifyIcon from "@/components/SpotifyIcon";
 
 interface Service {
   id: string;
@@ -50,7 +51,7 @@ const platformMeta: Record<string, { icon: any; bg: string; label: string }> = {
   facebook: { icon: Facebook, bg: "bg-[#1877F2]", label: "Facebook" },
   twitter: { icon: Twitter, bg: "bg-[#1DA1F2]", label: "Twitter / X" },
   telegram: { icon: TelegramIcon, bg: "bg-[#2AABEE]", label: "Telegram" },
-  spotify: { icon: Radio, bg: "bg-[#1DB954]", label: "Spotify" },
+  spotify: { icon: SpotifyIcon, bg: "bg-[#1DB954]", label: "Spotify" },
   reddit: { icon: RedditIcon, bg: "bg-[#FF4500]", label: "Reddit" },
 };
 

@@ -14,6 +14,7 @@ import SocialBoostSection from "@/components/SocialBoostSection";
 import TelegramIcon from "@/components/TelegramIcon";
 import TikTokIcon from "@/components/TikTokIcon";
 import RedditIcon from "@/components/RedditIcon";
+import SpotifyIcon from "@/components/SpotifyIcon";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllPaged } from "@/lib/supabase-paged";
@@ -38,7 +39,6 @@ import {
   Shield,
   RefreshCw,
   Apple,
-  Radio,
 } from "lucide-react";
 
 interface Service {
@@ -65,7 +65,7 @@ const platformDefs = [
   { key: "facebook", label: "Facebook", icon: Facebook },
   { key: "twitter", label: "Twitter / X", icon: Twitter },
   { key: "telegram", label: "Telegram", icon: TelegramIcon },
-  { key: "spotify", label: "Spotify", icon: Radio },
+  { key: "spotify", label: "Spotify", icon: SpotifyIcon },
   { key: "apple", label: "Apple Music", icon: Apple },
   { key: "reddit", label: "Reddit", icon: RedditIcon },
 ];

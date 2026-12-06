@@ -3,6 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      try {
+        const savedTheme = localStorage.getItem("theme");
+        document.documentElement.classList.toggle("dark", savedTheme !== "light");
+      } catch {
+        document.documentElement.classList.add("dark");
+      }
+    </script>
     <title>ViralPeak | Social Media Growth &amp; SMM Panel</title>
     <meta name="description" content="ViralPeak is a social media growth panel for creators, brands and resellers: instant followers, views, likes and engagement, plus virtual numbers, eSIMs and temporary email.">
     <meta name="author" content="Lovable" />

@@ -18,7 +18,7 @@ type Handler = 'sms' | 'rental' | 'email';
 const HANDLERS: Record<Handler, string> = {
   sms: `${BASE}/handler_api.php`,
   rental: `${BASE}/rental-handler.php`,
-  email: `${BASE}/email_handler.php`,
+  email: `${BASE}/email-handler.php`,
 };
 
 // Catalog-only allowlist. Nothing here issues, reads or cancels an activation.

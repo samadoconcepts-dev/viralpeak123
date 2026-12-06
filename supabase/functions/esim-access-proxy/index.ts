@@ -13,7 +13,7 @@ const ALLOWED = new Set([
   "package/list",
 ]);
 
-async function sign(body: string): Promise<string> {
+async function sign(timestamp: string, requestId: string, body: string): Promise<string> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
@@ -22,7 +22,8 @@ async function sign(body: string): Promise<string> {
     false,
     ["sign"],
   );
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(body));
+  const message = `${timestamp}${requestId}${ACCESS_CODE || ""}${body}`;
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
   return Array.from(new Uint8Array(sig))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
@@ -30,13 +31,18 @@ async function sign(body: string): Promise<string> {
 
 export async function callEsim(path: string, payload: Record<string, unknown> = {}) {
   const body = JSON.stringify(payload);
-  const signature = await sign(body);
+  const timestamp = String(Date.now());
+  const requestId = crypto.randomUUID();
+  const signature = await sign(timestamp, requestId, body);
   const res = await fetch(`${BASE}/${path}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "RT-AccessCode": ACCESS_CODE || "",
-      "X-Signature": signature,
+      "RT-Timestamp": timestamp,
+      "RT-RequestID": requestId,
+      "RT-Signature": signature,
+      "RT-AuthType": "KEY_PAIR",
     },
     body,
   });

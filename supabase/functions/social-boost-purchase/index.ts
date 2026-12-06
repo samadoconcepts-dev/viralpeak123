@@ -33,7 +33,7 @@ async function otpget(handler: "sms" | "rental" | "email", action: string, param
   const paths = {
     sms: `${OTPGET_BASE}/handler_api.php`,
     rental: `${OTPGET_BASE}/rental-handler.php`,
-    email: `${OTPGET_BASE}/email_handler.php`,
+    email: `${OTPGET_BASE}/email-handler.php`,
   } as const;
   const qs = new URLSearchParams({ api_key: OTPGET_API_KEY || "", action, ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])) });
   const res = await fetch(`${paths[handler]}?${qs.toString()}`);
@@ -43,22 +43,28 @@ async function otpget(handler: "sms" | "rental" | "email", action: string, param
   return { ok: res.ok, text: text.trim(), data: js };
 }
 
-async function signEsim(body: string): Promise<string> {
+async function signEsim(timestamp: string, requestId: string, body: string): Promise<string> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc.encode(ESIM_ACCESS_SECRET || ""), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(body));
+  const message = `${timestamp}${requestId}${ESIM_ACCESS_CODE || ""}${body}`;
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
   return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 async function esim(path: string, payload: Record<string, unknown>) {
   const body = JSON.stringify(payload);
-  const signature = await signEsim(body);
+  const timestamp = String(Date.now());
+  const requestId = crypto.randomUUID();
+  const signature = await signEsim(timestamp, requestId, body);
   const res = await fetch(`${ESIM_BASE}/${path}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "RT-AccessCode": ESIM_ACCESS_CODE || "",
-      "X-Signature": signature,
+      "RT-Timestamp": timestamp,
+      "RT-RequestID": requestId,
+      "RT-Signature": signature,
+      "RT-AuthType": "KEY_PAIR",
     },
     body,
   });
@@ -459,7 +465,7 @@ async function handleRentalRenew(supabase: any, userId: string, body: any) {
 
 
 // ------- Temporary Email -------
-// OTPGet email API (stubs/email_handler.php) has TWO different shapes:
+// OTPGet email API (stubs/email-handler.php) has TWO different shapes:
 //   Server 1: getEmailServices{server:1} -> { domain, services:[{service_code, price, count}] }
 //             buyEmail requires service_id (+ optional domain).
 //   Server 2: getEmailServices{server:2, site} -> { domains:[{domain, price, count}] }

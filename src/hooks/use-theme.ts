@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
 
+const THEME_TRANSITION_MS = 300;
+let themeTransitionTimeout: number | undefined;
+
 export function useTheme() {
   const [dark, setDark] = useState(() => {
     if (typeof window !== "undefined") {
@@ -21,5 +24,16 @@ export function useTheme() {
     }
   }, [dark]);
 
-  return { dark, toggle: () => setDark((d) => !d) };
+  const toggle = () => {
+    const root = document.documentElement;
+    root.classList.add("theme-transition");
+    setDark((current) => !current);
+    if (themeTransitionTimeout !== undefined) window.clearTimeout(themeTransitionTimeout);
+    themeTransitionTimeout = window.setTimeout(() => {
+      root.classList.remove("theme-transition");
+      themeTransitionTimeout = undefined;
+    }, THEME_TRANSITION_MS);
+  };
+
+  return { dark, toggle };
 }

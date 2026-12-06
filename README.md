@@ -26,11 +26,11 @@ Requirements: Node.js and npm.
 
 ## Supabase deployment
 
-The linked Supabase project is `aiqbwbewrcqzspktpiio`. Before releasing:
+The linked Supabase project is `fjapeshchgyqmhzpcmlj`. Before releasing:
 
 1. Review and apply the SQL migrations in `supabase/migrations/` with the Supabase CLI.
 2. Deploy the Edge Functions in `supabase/functions/`.
-3. Set the provider secrets used by the enabled features in Supabase Edge Function secrets. These include `PAYSTACK_SECRET_KEY`, `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`, `OTPGET_API_KEY`, `ESIM_ACCESS_CODE`, `ESIM_ACCESS_SECRET`, and `LOVABLE_API_KEY`. Never commit secret values.
+3. Set the provider secrets used by enabled features in Supabase Edge Function secrets. These include `PAYSTACK_SECRET_KEY`, `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`, `OTPGET_API_KEY`, `ESIM_ACCESS_CODE`, `ESIM_ACCESS_SECRET`, and `LOVABLE_API_KEY` (AI recommendations). Support email uses Truehost SMTP secrets: `TRUEHOST_SMTP_HOST`, `TRUEHOST_SMTP_USER`, and `TRUEHOST_SMTP_PASSWORD`; the function connects over SSL on port 465. Never commit secret values.
 4. Configure the Paystack and NOWPayments webhook URLs to point to their deployed Edge Functions. Their function configuration disables gateway JWT verification because the handlers validate provider signatures and authenticate user requests themselves.
 5. Set the frontend build variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the hosting provider.
 6. Configure the host to serve `index.html` for app routes such as `/dashboard` and `/admin`, and add the production site URL to the Supabase Auth redirect allowlist.

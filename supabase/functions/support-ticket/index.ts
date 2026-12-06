@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import nodemailer from "npm:nodemailer@6.10.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,6 +14,7 @@ const json = (body: unknown, status = 200) =>
   });
 
 const SUPPORT_INBOX = "support@viralpeak.org";
+const SMTP_PORT = 465;
 
 function esc(s: string) {
   return s.replace(/[&<>"']/g, (c) =>
@@ -29,42 +31,42 @@ async function hashClientAddress(ip: string, secret: string): Promise<string> {
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/**
- * Sends an email through Lovable's managed email API.
- * Silently no-ops when the project has no verified sender domain configured,
- * so ticket creation never fails because email is not set up yet.
- */
 async function trySendEmail(
-  senderDomain: string | null,
-  apiKey: string | undefined,
   to: string,
   subject: string,
   html: string,
   label: string,
+  replyTo?: string,
 ): Promise<string> {
-  if (!senderDomain || !apiKey) return "skipped_not_configured";
+  const host = Deno.env.get("TRUEHOST_SMTP_HOST");
+  const user = Deno.env.get("TRUEHOST_SMTP_USER");
+  const password = Deno.env.get("TRUEHOST_SMTP_PASSWORD");
+  if (!host || !user || !password) return "skipped_not_configured";
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port: SMTP_PORT,
+    secure: true,
+    auth: { user, pass: password },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
+  });
+
   try {
-    const res = await fetch("https://api.lovable.dev/v1/email/send", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: `ViralPeak Support <support@${senderDomain}>`,
-        sender_domain: senderDomain,
-        to,
-        subject,
-        html,
-        purpose: "transactional",
-        label,
-      }),
+    await transporter.sendMail({
+      from: `ViralPeak Support <${user}>`,
+      to,
+      replyTo,
+      subject,
+      html,
     });
-    if (!res.ok) {
-      console.error("email send failed", label, res.status, await res.text());
-      return `failed_${res.status}`;
-    }
     return "sent";
   } catch (e) {
     console.error("email send error", label, e instanceof Error ? e.message : e);
     return "failed_exception";
+  } finally {
+    transporter.close();
   }
 }
 
@@ -129,21 +131,7 @@ Deno.serve(async (req) => {
 
     const reference = `VP-${String(ticket.ticket_id).slice(0, 8).toUpperCase()}`;
 
-    // --- Notifications (only when a sender domain is configured for the project) ---
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
-    const { data: setting } = await supabase
-      .from("site_settings")
-      .select("value")
-      .eq("key", "email_sender_domain")
-      .maybeSingle();
-    const rawDomain = setting?.value as unknown;
-    const senderDomain =
-      typeof rawDomain === "string"
-        ? rawDomain.replace(/^"|"$/g, "")
-        : (rawDomain && typeof rawDomain === "object" && "domain" in (rawDomain as any)
-          ? String((rawDomain as any).domain)
-          : null);
-
+    // Notifications use Truehost SMTP over implicit TLS (port 465).
     const teamHtml = `
       <h2>New support ticket ${esc(reference)}</h2>
       <p><strong>From:</strong> ${esc(name)} &lt;${esc(email)}&gt;</p>
@@ -162,8 +150,8 @@ Deno.serve(async (req) => {
       <p>ViralPeak Support</p>`;
 
     const [teamResult, customerResult] = await Promise.all([
-      trySendEmail(senderDomain, apiKey, SUPPORT_INBOX, `[${reference}] ${subject}`, teamHtml, "support-ticket-team"),
-      trySendEmail(senderDomain, apiKey, email, `We received your message (${reference})`, customerHtml, "support-ticket-confirmation"),
+      trySendEmail(SUPPORT_INBOX, `[${reference}] ${subject}`, teamHtml, "support-ticket-team", email),
+      trySendEmail(email, `We received your message (${reference})`, customerHtml, "support-ticket-confirmation"),
     ]);
 
     return json({

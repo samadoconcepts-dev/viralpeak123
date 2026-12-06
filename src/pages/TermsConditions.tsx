@@ -5,16 +5,16 @@ import Footer from "@/components/Footer";
 export default function TermsConditions() {
   return (
     <div className="min-h-screen bg-background">
-      <Seo title={"Terms & Conditions | ViralPeak"} description={"The terms that govern your use of ViralPeak, including orders, payments, refunds, acceptable use and account responsibilities."} path="/terms" />
-      <PageHeader title="Terms & Conditions" />
+      <Seo title={"Terms of Service | ViralPeak"} description={"The terms that govern your use of ViralPeak, including orders, payments, refunds, acceptable use and account responsibilities."} path="/terms" />
+      <PageHeader title="Terms of Service" />
       <main className="container mx-auto px-4 py-16 max-w-3xl">
-        <h1 className="font-heading text-3xl font-bold text-foreground mb-2">Terms & Conditions</h1>
+        <h1 className="font-heading text-3xl font-bold text-foreground mb-2">Terms of Service</h1>
         <p className="text-muted-foreground mb-8">Last updated: March 28, 2026</p>
 
         <div className="prose prose-sm dark:prose-invert max-w-none space-y-6">
           <section>
             <h2 className="font-heading text-xl font-semibold text-foreground mb-3">1. Acceptance of Terms</h2>
-            <p className="text-muted-foreground">By accessing or using ViralPeak ("the Platform"), you agree to be bound by these Terms & Conditions. If you do not agree, please do not use the Platform.</p>
+            <p className="text-muted-foreground">By accessing or using ViralPeak ("the Platform"), you agree to be bound by these Terms of Service. If you do not agree, please do not use the Platform.</p>
           </section>
 
           <section>

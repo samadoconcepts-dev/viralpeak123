@@ -9,6 +9,40 @@ export interface OtpgetResponse<T = unknown> {
   data: T;
 }
 
+async function functionErrorMessage(error: unknown): Promise<string> {
+  const err = error as { message?: unknown; context?: unknown } | null;
+  const context = err?.context as any;
+  let payload: any;
+
+  // Supabase FunctionsHttpError stores the non-2xx Response in `context`.
+  // Stringifying that Response directly produces "{}", hiding the server error.
+  if (context && typeof context.json === "function") {
+    try {
+      payload = await context.clone().json();
+    } catch {
+      try {
+        payload = await context.clone().text();
+      } catch {
+        payload = undefined;
+      }
+    }
+  } else {
+    payload = context;
+  }
+
+  if (typeof payload === "string" && payload.trim()) return payload.trim();
+  if (payload && typeof payload === "object") {
+    for (const key of ["error", "message", "details", "hint"]) {
+      const value = payload[key];
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+  }
+
+  return typeof err?.message === "string" && err.message.trim()
+    ? err.message.trim()
+    : "The request failed. Please try again.";
+}
+
 export async function callOtpget<T = unknown>(
   handler: OtpgetHandler,
   action: string,
@@ -17,7 +51,7 @@ export async function callOtpget<T = unknown>(
   const { data, error } = await supabase.functions.invoke("otpget-proxy", {
     body: { handler, action, params },
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(await functionErrorMessage(error));
   return data as OtpgetResponse<T>;
 }
 
@@ -52,11 +86,6 @@ export async function socialBoostPurchase<T = any>(action: string, params: Recor
   const { data, error } = await supabase.functions.invoke("social-boost-purchase", {
     body: { action, ...params },
   });
-  if (error) {
-    // Try to extract structured error
-    const ctx: any = (error as any).context;
-    const detail = ctx?.error || ctx?.body || error.message;
-    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
-  }
+  if (error) throw new Error(await functionErrorMessage(error));
   return data as T;
 }

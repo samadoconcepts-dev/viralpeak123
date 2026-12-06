@@ -2,11 +2,12 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Mail, Lock, User, ArrowLeft } from "lucide-react";
 import Logo from "@/components/Logo";
 import { supabase } from "@/integrations/supabase/client";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -16,6 +17,7 @@ const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -31,6 +33,10 @@ const Auth = () => {
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isLogin && !isForgot && !acceptedPolicies) {
+      toast({ title: "Please accept the policies", description: "You must agree to the Terms of Service and Privacy Policy to create an account.", variant: "destructive" });
+      return;
+    }
     setLoading(true);
 
     try {
@@ -135,6 +141,25 @@ const Auth = () => {
                   />
                 </div>
               )}
+              {!isLogin && !isForgot && (
+                <div className="flex items-start gap-2">
+                  <Checkbox
+                    id="accept-policies"
+                    checked={acceptedPolicies}
+                    onCheckedChange={(checked) => setAcceptedPolicies(checked === true)}
+                    required
+                    aria-label="I agree to the Terms of Service and Privacy Policy"
+                    className="mt-0.5"
+                  />
+                  <div className="min-w-0 text-sm leading-5 text-muted-foreground">
+                    <span>I agree to the </span>
+                    <Link to="/terms" className="text-primary hover:underline">Terms of Service</Link>
+                    <span> and </span>
+                    <Link to="/privacy" className="text-primary hover:underline">Privacy Policy</Link>
+                    <span>.</span>
+                  </div>
+                </div>
+              )}
               <Button type="submit" className="w-full h-11 rounded-lg font-semibold" disabled={loading}>
                 {loading
                   ? "Please wait..."
@@ -163,14 +188,14 @@ const Auth = () => {
                 ) : isLogin ? (
                   <>
                     Don't have an account?{" "}
-                    <button onClick={() => setIsLogin(false)} className="text-primary hover:underline font-medium">
+                    <button onClick={() => { setAcceptedPolicies(false); setIsLogin(false); }} className="text-primary hover:underline font-medium">
                       Sign up
                     </button>
                   </>
                 ) : (
                   <>
                     Already have an account?{" "}
-                    <button onClick={() => setIsLogin(true)} className="text-primary hover:underline font-medium">
+                    <button onClick={() => { setAcceptedPolicies(false); setIsLogin(true); }} className="text-primary hover:underline font-medium">
                       Sign in
                     </button>
                   </>

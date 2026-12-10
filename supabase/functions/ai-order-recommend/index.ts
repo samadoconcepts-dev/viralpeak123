@@ -44,8 +44,8 @@ serve(async (req) => {
     }
 
     const platform = detectPlatform(link);
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+    const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
+    if (!geminiApiKey) throw new Error("GEMINI_API_KEY not configured");
 
     const prompt = `You are a social media growth advisor for an SMM platform. A user pasted this link: "${link}"
 Detected platform: ${platform}
@@ -75,20 +75,23 @@ Analyze and return JSON with this exact structure (no markdown):
 
 Provide 2-3 relevant recommendations. Be realistic with pricing.`;
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+      {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "x-goog-api-key": geminiApiKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-lite",
-        messages: [
-          { role: "system", content: "You are a social media growth advisor. Return only valid JSON, no markdown fences." },
-          { role: "user", content: prompt },
-        ],
+        systemInstruction: {
+          parts: [{ text: "You are a social media growth advisor. Return only valid JSON, no markdown fences." }],
+        },
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json" },
       }),
-    });
+      },
+    );
 
     if (!response.ok) {
       const status = response.status;
@@ -97,16 +100,11 @@ Provide 2-3 relevant recommendations. Be realistic with pricing.`;
           status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      if (status === 402) {
-        return new Response(JSON.stringify({ error: "AI credits exhausted." }), {
-          status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      throw new Error(`AI gateway error: ${status}`);
+      throw new Error(`Gemini API error: ${status}`);
     }
 
     const data = await response.json();
-    let content = data.choices?.[0]?.message?.content || "";
+    let content = data.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("") || "";
     // Strip markdown fences if present
     content = content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
 

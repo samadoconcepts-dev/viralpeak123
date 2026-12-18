@@ -22,7 +22,8 @@ interface ActiveOrder {
   country: string;
   createdAt: number;
   code?: string;
-  status: "waiting" | "received" | "cancelled" | "completed";
+  recovered?: boolean;
+  status: "expired" | "waiting" | "received" | "cancelled" | "completed";
 }
 
 export default function SocialBoostOtpNumbers() {
@@ -76,18 +77,23 @@ export default function SocialBoostOtpNumbers() {
   // Restore live orders from the database so a refresh never loses a purchase.
   useEffect(() => {
     (async () => {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("social_boost_orders")
         .select("*")
         .eq("kind", "otp")
         .in("status", ["waiting", "received"])
         .order("created_at", { ascending: false })
         .limit(20);
+      if (error) {
+        toast({ title: "Could not load OTP orders", description: "Check Wallet history before buying another number.", variant: "destructive" });
+        return;
+      }
       if (data) {
         setOrders(data.map((o: any) => ({
           id: o.id,
           external_id: o.external_id,
-          phone: o.identifier,
+          phone: o.identifier?.split(":")[0],
+          recovered: o.metadata?.recovered_from_receipt,
           service: o.metadata?.service_label || o.metadata?.service || "Service",
           country: o.metadata?.country_label || o.metadata?.country || "",
           createdAt: new Date(o.created_at).getTime(),
@@ -106,6 +112,8 @@ export default function SocialBoostOtpNumbers() {
         const r = await socialBoostPurchase<any>("otp.status", { order_id: o.id });
         if (r?.status === "received" && r.code) {
           setOrders((prev) => prev.map((x) => x.id === o.id ? { ...x, status: "received", code: r.code } : x));
+        } else if (r?.status === "expired") {
+          setOrders((prev) => prev.map((x) => x.id === o.id ? { ...x, status: "expired" } : x));
         } else if (r?.status === "cancelled") {
           setOrders((prev) => prev.map((x) => x.id === o.id ? { ...x, status: "cancelled" } : x));
           refreshWallet();
@@ -268,13 +276,14 @@ export default function SocialBoostOtpNumbers() {
                       </div>
                       {o.code && (<p className="text-xs mt-1 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5 text-success" />Code: <span className="font-mono font-bold text-primary">{o.code}</span></p>)}
                       {o.status === "waiting" && (<p className="text-[11px] text-muted-foreground mt-1">Waiting for SMS...</p>)}
+                      {o.status === "expired" && (<p className="text-xs mt-1">The provider no longer has this activation. Contact support with your receipt.</p>)}
                       {o.status === "cancelled" && (<p className="text-[11px] text-muted-foreground mt-1">Cancelled & refunded</p>)}
                       {o.status === "completed" && (<p className="text-[11px] text-muted-foreground mt-1">Completed</p>)}
                     </div>
                     <div className="flex gap-2">
                       <Button size="sm" variant="outline" onClick={() => copy(o.phone)} className="gap-1"><Copy className="w-3.5 h-3.5" /> Number</Button>
                       {o.code && (<Button size="sm" variant="outline" onClick={() => copy(o.code!)} className="gap-1"><Copy className="w-3.5 h-3.5" /> Code</Button>)}
-                      {o.status === "waiting" && (<Button size="sm" variant="outline" onClick={() => setStatus(o.id, 8)} className="gap-1"><X className="w-3.5 h-3.5" /> Cancel</Button>)}
+                      {o.status === "waiting" && !o.recovered && (<Button size="sm" variant="outline" onClick={() => setStatus(o.id, 8)} className="gap-1"><X className="w-3.5 h-3.5" /> Cancel</Button>)}
                       {o.status === "received" && (<Button size="sm" onClick={() => setStatus(o.id, 6)} className="gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Complete</Button>)}
                     </div>
                   </CardContent>

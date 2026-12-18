@@ -742,8 +742,8 @@ export default function DashboardWallet() {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium truncate">{tx.description}</p>
-                      <p className="text-[10px] text-muted-foreground truncate">
+                      <p className="text-xs font-medium break-words">{tx.description}</p>
+                      <p className="text-[10px] text-muted-foreground break-all">
                         <span className="capitalize">{tx.method}</span>
                         {tx.reference && <> · <span className="font-mono">{tx.reference}</span></>}
                       </p>

@@ -135,17 +135,19 @@ async function handleOtpBuy(supabase: any, userId: string, body: any) {
 
   // Idempotency: same client token (or same service+country within 30s) must not buy twice.
   if (clientToken) {
-    const { data: dupe } = await supabase.from("social_boost_orders")
+    const { data: dupe, error: duplicateError } = await supabase.from("social_boost_orders")
       .select("*").eq("user_id", userId).eq("kind", "otp")
       .contains("metadata", { client_token: clientToken }).maybeSingle();
+    if (duplicateError) return json({ error: "Could not check previous orders. No purchase made." }, 503);
     if (dupe) {
       return json({ success: true, duplicate: true, order: dupe, phone: dupe.identifier, external_id: dupe.external_id, cost_ngn: Number(dupe.cost_ngn) });
     }
   }
   const since = new Date(Date.now() - 30_000).toISOString();
-  const { data: recent } = await supabase.from("social_boost_orders")
+  const { data: recent, error: recentError } = await supabase.from("social_boost_orders")
     .select("id").eq("user_id", userId).eq("kind", "otp").eq("status", "waiting")
-    .contains("metadata", { service, country, type }).gte("created_at", since).maybeSingle();
+    .contains("metadata", { service, country, type }).gte("created_at", since).limit(1).maybeSingle();
+  if (recentError) return json({ error: "Could not check previous orders. No purchase made." }, 503);
   if (recent) return json({ error: "A number for this service was just purchased. Please wait a moment." }, 429);
 
   const pricePkr = await otpgetPricePkr(country, service, type);
@@ -169,30 +171,32 @@ async function handleOtpBuy(supabase: any, userId: string, body: any) {
   }
   const parts = r.text.split(":");
   const extId = parts[1];
-  const phone = parts.slice(2).join(":");
+  // ACCESS_NUMBER:<order id>:<phone> can include a trailing price field.
+  const phone = parts[2]?.trim().replace(/^\+/, "");
 
-  const ref = `SB-OTP-${extId}`;
-  try {
-    await chargeWallet(supabase, userId, costNgn, `OTP number (${phone})`, ref);
-  } catch (e) {
-    // Could not charge — release the number back to the provider so nobody pays for it.
-    await otpget("sms", "setStatus", { id: extId, status: 8 });
-    return json({ error: "Could not charge wallet, purchase cancelled" }, 500);
+  if (!extId || !phone || !/^\d{5,15}$/.test(phone)) return json({ error: "Incomplete provider response. Contact support before retrying." }, 502);
+  const { data: result, error } = await supabase.rpc("record_number_purchase", {
+    _kind: "otp", _user_id: userId, _amount: costNgn, _external_id: extId, _phone: phone,
+    _label: `${service} • ${country}`,
+    _metadata: { service, country, type, price_pkr: pricePkr, client_token: clientToken || null },
+  });
+  if (error || !result?.order?.id) {
+    console.error("OTP recording failed", extId, error?.code);
+    // A network timeout can hide a successful commit. Only cancel on a confirmed rollback.
+    if (error?.code === "P0001" && error.message === "Insufficient wallet balance") {
+      await otpget("sms", "setStatus", { id: extId, status: 8 }).catch(() => null);
+    }
+    return json({ error: "Order could not be confirmed. Contact support before retrying. Reference: SB-OTP-" + extId }, 500);
   }
-
-  const { data: order } = await supabase.from("social_boost_orders").insert({
-    user_id: userId, kind: "otp", provider: "otpget", external_id: extId,
-    label: `${service} • ${country}`, identifier: phone, status: "waiting",
-    cost_ngn: costNgn, metadata: { service, country, type, charge_ref: ref, price_pkr: pricePkr, client_token: clientToken || null },
-  }).select().single();
-
-  return json({ success: true, order, phone, external_id: extId, cost_ngn: costNgn, price_pkr: pricePkr, server: type });
+  const order = result.order;
+  return json({ success: true, ...result, phone: order.identifier, external_id: order.external_id,
+    cost_ngn: Number(order.cost_ngn), price_pkr: pricePkr, server: type });
 }
 
 async function handleOtpStatus(supabase: any, userId: string, body: any) {
   const orderId = String(body.order_id || "");
   const { data: order } = await supabase.from("social_boost_orders").select("*").eq("id", orderId).eq("user_id", userId).maybeSingle();
-  if (!order) return json({ error: "Order not found" }, 404);
+  if (!order || order.kind !== "otp") return json({ error: "Order not found" }, 404);
   if (order.status !== "waiting") return json({ success: true, status: order.status, code: order.metadata?.code ?? null });
 
   const r = await otpget("sms", "getStatus", { id: order.external_id });
@@ -203,6 +207,14 @@ async function handleOtpStatus(supabase: any, userId: string, body: any) {
       .update({ status: "received", metadata: { ...(order.metadata || {}), code } })
       .eq("id", orderId).eq("status", "waiting");
     return json({ success: true, status: "received", code });
+  }
+  // A recovered receipt must never trigger an automatic credit or a second purchase.
+  if (order.metadata?.recovered_from_receipt && (t === "STATUS_CANCEL" || t === "NO_ACTIVATION")) {
+    const { error } = await supabase.from("social_boost_orders")
+      .update({ status: "expired", metadata: { ...order.metadata, provider_status: t } })
+      .eq("id", orderId).eq("status", "waiting");
+    if (error) return json({ error: "Could not save order status" }, 503);
+    return json({ success: true, status: "expired", refunded: false });
   }
   if (t === "STATUS_CANCEL") {
     const { data: upd } = await supabase.from("social_boost_orders")
@@ -221,8 +233,11 @@ async function handleOtpSetStatus(supabase: any, userId: string, body: any) {
   if (!orderId || ![3, 6, 8].includes(status)) return json({ error: "order_id and valid status required" }, 400);
 
   const { data: order } = await supabase.from("social_boost_orders").select("*").eq("id", orderId).eq("user_id", userId).maybeSingle();
-  if (!order) return json({ error: "Order not found" }, 404);
-  if (["cancelled", "completed"].includes(order.status)) {
+  if (!order || order.kind !== "otp") return json({ error: "Order not found" }, 404);
+  if (order.metadata?.recovered_from_receipt && status !== 6) {
+    return json({ error: "Contact support to change a recovered order." }, 409);
+  }
+  if (["cancelled", "completed", "expired"].includes(order.status)) {
     return json({ success: true, status: order.status, already: true });
   }
 
@@ -289,9 +304,10 @@ async function resolveRentalId(orderId: string, provider: string): Promise<strin
 }
 
 async function handleRentalList(supabase: any, userId: string) {
-  const { data } = await supabase.from("social_boost_orders")
+  const { data, error } = await supabase.from("social_boost_orders")
     .select("*").eq("user_id", userId).eq("kind", "rental")
     .order("created_at", { ascending: false });
+  if (error) return json({ error: "Unable to load your rental history. Please refresh." }, 503);
   return json({ success: true, rentals: data ?? [] });
 }
 
@@ -321,16 +337,18 @@ async function handleRentalRent(supabase: any, userId: string, body: any) {
 
   // Idempotency: a repeat click or refresh must never buy twice.
   if (clientToken) {
-    const { data: dupe } = await supabase.from("social_boost_orders")
+    const { data: dupe, error: duplicateError } = await supabase.from("social_boost_orders")
       .select("*").eq("user_id", userId).eq("kind", "rental")
       .contains("metadata", { client_token: clientToken }).maybeSingle();
+    if (duplicateError) return json({ error: "Could not check previous rentals. No purchase made." }, 503);
     if (dupe) return json({ success: true, duplicate: true, order: dupe, cost_ngn: Number(dupe.cost_ngn) });
   }
   const since = new Date(Date.now() - 30_000).toISOString();
-  const { data: recent } = await supabase.from("social_boost_orders")
+  const { data: recent, error: recentError } = await supabase.from("social_boost_orders")
     .select("id").eq("user_id", userId).eq("kind", "rental")
     .contains("metadata", { country_code, provider, duration_hours })
-    .gte("created_at", since).maybeSingle();
+    .gte("created_at", since).limit(1).maybeSingle();
+  if (recentError) return json({ error: "Could not check previous rentals. No purchase made." }, 503);
   if (recent) return json({ error: "This number was just purchased. Please wait a moment." }, 429);
 
   const pricePkr = await rentalPricePkr(country_code, provider, duration_hours);
@@ -368,25 +386,22 @@ async function handleRentalRent(supabase: any, userId: string, body: any) {
   }
 
   const extId = String(d.order_id ?? d.rental_id ?? "");
-  const rentalId = d.rental_id ? String(d.rental_id) : await resolveRentalId(extId, provider);
-  const ref = `SB-RENT-${extId || Date.now()}`;
-  try {
-    await chargeWallet(supabase, userId, costNgn, `Virtual number (${phone})`, ref);
-  } catch {
-    return json({ error: "Could not charge wallet, please contact support with this reference: " + ref }, 500);
-  }
-
-  const { data: order } = await supabase.from("social_boost_orders").insert({
-    user_id: userId, kind: "rental", provider: "otpget", external_id: extId,
-    label: `${country_code.toUpperCase()} • ${duration_hours}h`, identifier: phone,
-    status: "active", cost_ngn: costNgn,
-    metadata: {
+  if (!extId) return json({ error: "Provider returned no order ID. Please contact support before retrying." }, 502);
+  const rentalId = d.rental_id ? String(d.rental_id) : await resolveRentalId(extId, provider).catch(() => null);
+  const { data: result, error } = await supabase.rpc("record_number_purchase", {
+    _kind: "rental",
+    _user_id: userId, _amount: costNgn, _external_id: extId, _phone: String(phone),
+    _label: `${country_code.toUpperCase()} • ${duration_hours}h`,
+    _metadata: {
       country_code, provider, duration_hours, rental_id: rentalId, expires: d.expiry_time ?? d.expires ?? null,
-      charge_ref: ref, price_pkr: pricePkr, client_token: clientToken || null, raw: d,
+      price_pkr: pricePkr, client_token: clientToken || null, raw: d,
     },
-  }).select().single();
-
-  return json({ success: true, order, cost_ngn: costNgn, provider_data: { phone } });
+  });
+  if (error || !result?.order?.id) {
+    console.error("Rental recording failed", extId, error?.code);
+    return json({ error: "Rental could not be confirmed. Contact support before retrying. Reference: SB-RENT-" + extId }, 500);
+  }
+  return json({ success: true, ...result, cost_ngn: Number(result.order.cost_ngn), provider_data: { phone: result.order.identifier } });
 }
 
 async function handleRentalRenew(supabase: any, userId: string, body: any) {
@@ -753,11 +768,11 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body?.action || "");
     switch (action) {
-      case "otp.buy": return handleOtpBuy(supabase, user.id, body);
+      case "otp.buy": return await handleOtpBuy(supabase, user.id, body);
       case "otp.setStatus": return handleOtpSetStatus(supabase, user.id, body);
       case "otp.status": return handleOtpStatus(supabase, user.id, body);
 
-      case "rental.rent": return handleRentalRent(supabase, user.id, body);
+      case "rental.rent": return await handleRentalRent(supabase, user.id, body);
       case "rental.renew": return handleRentalRenew(supabase, user.id, body);
       case "rental.list": return handleRentalList(supabase, user.id);
       case "rental.sms": return handleRentalSms(supabase, user.id, body);

@@ -252,13 +252,17 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
     return jsonResponse({ error: "Service ID is required" }, 400);
   }
 
-  const { data: svc } = await supabase
+  const { data: svc, error: serviceError } = await supabase
     .from("services")
     .select("id, name, price, min_order, max_order")
     .eq("id", service_id)
     .eq("is_active", true)
-    .single();
+    .maybeSingle();
 
+  if (serviceError) {
+    console.error("Service lookup failed", serviceError.code);
+    return jsonResponse({ error: "Could not check this service. You have not been charged." }, 503);
+  }
   if (!svc) {
     return jsonResponse({ error: "Service not found or inactive" }, 400);
   }
@@ -308,14 +312,18 @@ async function handlePlaceOrder(supabase: any, user: any, body: any, supabaseUrl
   // --- FULFILMENT CHECK ---
   // A service is only purchasable when it has at least one ACTIVE mapping to an
   // ACTIVE provider. Unmapped / provider-OFF services must never be charged for.
-  const { data: routableMappings } = await supabase
+  const { data: routableMappings, error: mappingError } = await supabase
     .from("service_mappings")
     .select("provider_price, markup_percent, min_order, max_order, provider:smm_providers!inner(id, name, status)")
     .eq("internal_service_id", verifiedServiceId)
     .eq("is_active", true)
-    .eq("smm_providers.status", "active")
+    .eq("provider.status", "active")
     .order("provider_price", { ascending: true });
 
+  if (mappingError) {
+    console.error("Provider lookup failed", mappingError.code);
+    return jsonResponse({ error: "Could not check service availability. You have not been charged." }, 503);
+  }
   const usable = (routableMappings || []).filter((m: any) => {
     const p = Array.isArray(m.provider) ? m.provider[0] : m.provider;
     return p && p.status === "active";

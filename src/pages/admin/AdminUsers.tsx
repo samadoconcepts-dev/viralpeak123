@@ -31,6 +31,8 @@ interface UserRole {
 export default function AdminUsers() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [roles, setRoles] = useState<UserRole[]>([]);
+  const [rolesReady, setRolesReady] = useState(false);
+  const [changingRole, setChangingRole] = useState<string | null>(null);
   const [balances, setBalances] = useState<Record<string, number>>({});
   const [orderStats, setOrderStats] = useState<Record<string, { count: number; spent: number }>>({});
   const [search, setSearch] = useState("");
@@ -45,12 +47,17 @@ export default function AdminUsers() {
   const load = async () => {
     const [pRes, rRes, balRes, oRes] = await Promise.all([
       supabase.from("profiles").select("*").order("created_at", { ascending: false }),
-      supabase.from("user_roles").select("*"),
+      supabase.from("user_roles").select("user_id, role").eq("role", "admin"),
       supabase.functions.invoke("wallet-operations", { body: { action: "admin_list_user_balances" } }),
       supabase.from("orders").select("user_id, cost"),
     ]);
     setProfiles(pRes.data ?? []);
-    setRoles(rRes.data ?? []);
+    setRolesReady(!rRes.error);
+    if (rRes.error) {
+      toast({ title: "Could not load roles", description: "Refresh the page to retry.", variant: "destructive" });
+    } else {
+      setRoles(rRes.data);
+    }
     setBalances((balRes.data as any)?.balances || {});
     const stats: Record<string, { count: number; spent: number }> = {};
     (oRes.data || []).forEach((o: any) => {
@@ -65,13 +72,30 @@ export default function AdminUsers() {
   useEffect(() => { load(); }, []);
 
   const toggleAdmin = async (userId: string, isCurrentlyAdmin: boolean) => {
-    if (isCurrentlyAdmin) {
-      await supabase.from("user_roles").delete().eq("user_id", userId).eq("role", "admin");
-    } else {
-      await supabase.from("user_roles").insert({ user_id: userId, role: "admin" });
+    if (!rolesReady || changingRole) return;
+    setChangingRole(userId);
+    try {
+      const query = supabase.from("user_roles");
+      const change = isCurrentlyAdmin
+        ? query.delete().eq("user_id", userId).eq("role", "admin")
+        : query.insert({ user_id: userId, role: "admin" });
+      const { data, error } = await change.select("user_id, role").single();
+      if (error || data?.user_id !== userId || data.role !== "admin") {
+        toast({
+          title: "Admin role change could not be confirmed",
+          description: error?.code === "42501" ? "You don't have permission to change roles." : "Check the refreshed role before retrying.",
+          variant: "destructive",
+        });
+      } else {
+        toast({ title: isCurrentlyAdmin ? "Admin role removed" : "Admin role granted" });
+      }
+      await load();
+    } catch {
+      setRolesReady(false);
+      toast({ title: "Could not verify roles", description: "Refresh the page before retrying.", variant: "destructive" });
+    } finally {
+      setChangingRole(null);
     }
-    toast({ title: isCurrentlyAdmin ? "Admin role removed" : "Admin role granted" });
-    load();
   };
 
   const deleteProfile = async (profile: Profile) => {
@@ -122,7 +146,7 @@ export default function AdminUsers() {
     p.user_id.toLowerCase().includes(search.toLowerCase())
   );
 
-  const adminCount = profiles.filter((p) => isAdmin(p.user_id)).length;
+  const adminCount = rolesReady ? roles.length : "—";
   const totalBalance = Object.values(balances).reduce((s, b) => s + b, 0);
 
   return (
@@ -193,7 +217,7 @@ export default function AdminUsers() {
                         </TableCell>
                         <TableCell>
                           <Badge variant={isAdmin(p.user_id) ? "default" : "secondary"} className="text-[10px]">
-                            {isAdmin(p.user_id) ? "Admin" : "User"}
+                            {!rolesReady ? "Unknown" : isAdmin(p.user_id) ? "Admin" : "User"}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right font-semibold text-sm">{formatNaira(balances[p.user_id] || 0, 0)}</TableCell>
@@ -209,9 +233,9 @@ export default function AdminUsers() {
                           <Button size="sm" variant="outline" className="gap-1 h-7 px-2" onClick={() => openAdjust(p, "debit")}>
                             <Minus className="w-3 h-3 text-destructive" /> Debit
                           </Button>
-                          <Button size="sm" variant="outline" className="gap-1" onClick={() => toggleAdmin(p.user_id, isAdmin(p.user_id))}>
+                          <Button size="sm" variant="outline" className="gap-1" disabled={!rolesReady || changingRole !== null} onClick={() => toggleAdmin(p.user_id, isAdmin(p.user_id))}>
                             <Shield className="w-3 h-3" />
-                            {isAdmin(p.user_id) ? "Remove Admin" : "Make Admin"}
+                            {!rolesReady ? "Role unavailable" : changingRole === p.user_id ? "Saving…" : isAdmin(p.user_id) ? "Remove Admin" : "Make Admin"}
                           </Button>
                           <Button size="sm" variant="destructive" onClick={() => deleteProfile(p)}>
                             <Trash2 className="w-3 h-3" />

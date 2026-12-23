@@ -152,7 +152,7 @@ export default function DashboardSubscription() {
                 <div>
                   <p className="font-heading text-2xl font-bold text-foreground">{sub.plan_name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {Number(sub.amount) > 0 ? `${formatNaira(Number(sub.amount), 0)} / ${sub.billing_period === "annual" ? "year" : "month"}` : "Free"}
+                    {Number(sub.amount) > 0 ? `${formatNaira(Number(sub.amount))} / ${sub.billing_period === "annual" ? "year" : "month"}` : "Free"}
                   </p>
                 </div>
                 <div>
@@ -219,7 +219,7 @@ export default function DashboardSubscription() {
                 <CardContent className="flex flex-col flex-1">
                   <div className="mb-4">
                     <span className="font-heading text-2xl font-bold text-foreground">
-                      {isCustom ? "Custom" : amount === 0 ? "Free" : formatNaira(amount, 0)}
+                      {isCustom ? "Custom" : amount === 0 ? "Free" : formatNaira(amount)}
                     </span>
                     {!isCustom && amount > 0 && (
                       <span className="text-sm text-muted-foreground">{annual ? "/yr" : "/mo"}</span>
@@ -269,7 +269,7 @@ export default function DashboardSubscription() {
                   <div key={h.id} className="flex items-center justify-between text-xs border border-border/60 rounded-lg px-3 py-2">
                     <span className="font-medium">{h.plan_name}</span>
                     <span className="text-muted-foreground">{h.billing_period}</span>
-                    <span className="font-semibold">{Number(h.amount) > 0 ? formatNaira(Number(h.amount), 0) : "Free"}</span>
+                    <span className="font-semibold">{Number(h.amount) > 0 ? formatNaira(Number(h.amount)) : "Free"}</span>
                     <Badge variant="outline" className={statusStyles[h.status] ?? ""}>{h.status}</Badge>
                     <span className="text-muted-foreground">{fmtDate(h.created_at)}</span>
                   </div>

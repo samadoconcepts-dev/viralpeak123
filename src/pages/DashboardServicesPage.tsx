@@ -374,7 +374,7 @@ export default function DashboardServices() {
                         <div className="min-w-0">
                           <p className="text-[10px] text-muted-foreground">Min order: {s.min_order}</p>
                           <p className="text-base font-heading font-bold text-primary leading-tight">
-                            {formatNaira(s.price, 0)}
+                            {formatNaira(s.price)}
                             <span className="text-[10px] font-normal text-muted-foreground">/{s.unit}</span>
                           </p>
                         </div>

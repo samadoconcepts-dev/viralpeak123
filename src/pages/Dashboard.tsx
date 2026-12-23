@@ -105,7 +105,7 @@ export default function Dashboard() {
   const stats = [
     { label: "Total Orders", value: totalOrders.toString(), icon: ShoppingCart, change: totalOrders > 0 ? `${totalOrders} total` : "No orders", up: totalOrders > 0 },
     { label: "Active Orders", value: activeOrders.toString(), icon: Clock, change: activeOrders > 0 ? "In progress" : "None", up: activeOrders > 0 },
-    { label: "Spent Today", value: formatNaira(spentToday), icon: DollarSign, change: spentToday > 0 ? "Today" : "₦0 today", up: spentToday > 0 },
+    { label: "Spent Today", value: formatNaira(spentToday), icon: DollarSign, change: spentToday > 0 ? "Today" : formatNaira(0) + " today", up: spentToday > 0 },
     { label: "Wallet Balance", value: formatNaira(balance), icon: Wallet, change: "Top up", up: false },
   ];
 

@@ -190,7 +190,7 @@ const Pricing = () => {
                   <CardContent className="flex flex-col flex-1">
                     <div className="mb-5">
                       <span className="font-heading text-3xl font-bold text-foreground">
-                        {isCustom ? "Custom" : price === 0 ? "Free" : formatNaira(displayPrice, 0)}
+                        {isCustom ? "Custom" : price === 0 ? "Free" : formatNaira(displayPrice)}
                       </span>
                       {!isCustom && plan.period && (
                         <span className="text-sm text-muted-foreground">{plan.period}</span>

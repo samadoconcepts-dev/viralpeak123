@@ -42,6 +42,7 @@ export default function AdminOrders() {
   const [search, setSearch] = useState("");
   const [searchParams] = useSearchParams();
   const userIdFilter = searchParams.get("user_id") || "";
+  const [saving, setSaving] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Order | null>(null);
   const [editQty, setEditQty] = useState("");
@@ -64,10 +65,27 @@ export default function AdminOrders() {
 
   useEffect(() => { load(); }, [filter, userIdFilter]);
 
-  const updateStatus = async (id: string, status: string) => {
-    await supabase.from("orders").update({ status }).eq("id", id);
-    toast({ title: `Order updated to ${status}` });
-    load();
+  const saveOrder = async (order: Order, patch: Pick<Order, "status"> & Partial<Pick<Order, "quantity" | "cost">>) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.from("orders").update(patch)
+        .eq("id", order.id).eq("status", order.status)
+        .select("id, status").maybeSingle();
+      if (error || !data || data.status !== patch.status) {
+        toast({
+          title: "Could not confirm order update",
+          description: error?.message ?? "The order may have changed. Check its latest status before retrying.",
+          variant: "destructive",
+        });
+      } else {
+        toast({ title: `Order updated to ${data.status}` });
+        setEditOpen(false);
+      }
+      await load();
+    } finally {
+      setSaving(false);
+    }
   };
 
   const refundOrder = async (order: Order) => {
@@ -99,17 +117,11 @@ export default function AdminOrders() {
       toast({ title: "Invalid values", variant: "destructive" });
       return;
     }
-    const { error } = await supabase
-      .from("orders")
-      .update({ quantity: qty, cost, status: editStatus })
-      .eq("id", editTarget.id);
-    if (error) {
-      toast({ title: "Update failed", description: error.message, variant: "destructive" });
-      return;
-    }
-    toast({ title: "Order updated" });
-    setEditOpen(false);
-    load();
+    await saveOrder(editTarget, {
+      status: editStatus,
+      ...(qty !== editTarget.quantity ? { quantity: qty } : {}),
+      ...(cost !== Number(editTarget.cost) ? { cost } : {}),
+    });
   };
 
   const filtered = orders.filter((o) =>
@@ -203,7 +215,7 @@ export default function AdminOrders() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
-                            <Select value={o.status} onValueChange={(v) => updateStatus(o.id, v)}>
+                            <Select disabled={saving} value={o.status} onValueChange={(status) => saveOrder(o, { status })}>
                               <SelectTrigger className="w-28 h-7 text-[10px]">
                                 <SelectValue />
                               </SelectTrigger>
@@ -265,7 +277,7 @@ export default function AdminOrders() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
-              <Button onClick={saveEdit}>Save Changes</Button>
+              <Button disabled={saving} onClick={saveEdit}>Save Changes</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

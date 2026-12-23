@@ -1,112 +1,67 @@
 import { motion } from "framer-motion";
-import { Shield, Zap, Award, TrendingUp, ArrowRight, BarChart3, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, TrendingUp, Zap } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import { socialBoostFeatures } from "./SocialBoostSection";
 
-const stats = [
-  { icon: BarChart3, value: "72M+", label: "Orders Processed" },
-  { icon: Users, value: "140K+", label: "Active Users" },
-  { icon: TrendingUp, value: "99.8%", label: "Uptime SLA" },
+const services = [
+  { name: "Social Media Growth", icon: TrendingUp, bg: "bg-primary", url: "/services" },
+  ...socialBoostFeatures,
 ];
 
 const HeroSection = () => {
-  const navigate = useNavigate();
+  const { user } = useAuth();
 
   return (
-    <section className="relative pt-14 min-h-[85vh] flex items-center overflow-hidden bg-background">
-      {/* Background effects */}
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,hsl(var(--primary)/0.08)_0%,transparent_60%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,hsl(var(--primary)/0.04)_0%,transparent_60%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(hsl(var(--primary)/0.03)_1px,transparent_1px)] bg-[length:32px_32px]" />
-      </div>
-
-      <div className="container mx-auto px-4 py-16">
-        <div className="max-w-3xl mx-auto text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-          >
-            {/* Badge */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.1 }}
-              className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/20 bg-primary/5 text-primary text-sm font-medium mb-6"
-            >
-              <Zap className="w-3 h-3" />
-              AI-Powered Social Growth Platform
-            </motion.div>
-
-            {/* Heading */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-heading font-bold leading-[1.1] mb-5 text-foreground">
-              Institutional-Grade{" "}
-              <span className="text-gradient-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)] dark:drop-shadow-none">Social Growth</span>
-              {" "}Infrastructure
-            </h1>
-
-            <p className="text-base sm:text-lg text-muted-foreground mb-8 max-w-xl mx-auto leading-relaxed">
-              AI-driven engagement engine trusted by 140K+ creators and agencies. Real-time analytics, smart delivery, and enterprise-grade reliability.
-            </p>
-
-            {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row gap-3 justify-center mb-12">
-              <Button
-                size="lg"
-                className="h-11 px-6 text-sm font-semibold rounded-lg gradient-primary text-primary-foreground border-0 gap-2"
-                onClick={() => navigate("/auth")}
-              >
-                Start Growing <ArrowRight className="w-4 h-4" />
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="h-11 px-6 text-sm font-semibold rounded-lg border-border text-foreground hover:bg-accent"
-                onClick={() => navigate("/pricing")}
-              >
-                View Pricing
-              </Button>
-            </div>
-
-            {/* Trust badges */}
-            <div className="flex flex-wrap gap-5 justify-center mb-12">
-              {[
-                { icon: Shield, text: "Bank-Grade Security" },
-                { icon: Award, text: "Since 2020" },
-                { icon: Zap, text: "0.12s Avg. Delivery" },
-              ].map((item) => (
-                <div key={item.text} className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <item.icon className="w-3.5 h-3.5 text-primary" />
-                  <span className="font-medium">{item.text}</span>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-
-          {/* Stats bar */}
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-            className="grid grid-cols-3 gap-4 max-w-lg mx-auto"
-          >
-            {stats.map((stat, i) => (
-              <motion.div
-                key={stat.label}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4 + i * 0.1 }}
-                className="text-center p-4 rounded-xl border border-border bg-card/50 backdrop-blur-sm"
-              >
-                <stat.icon className="w-4 h-4 text-primary mx-auto mb-2" />
-                <p className="font-heading text-xl sm:text-2xl font-bold text-primary">{stat.value}</p>
-                <p className="text-xs text-muted-foreground font-medium">{stat.label}</p>
-              </motion.div>
-            ))}
-          </motion.div>
+    <section className="relative isolate overflow-hidden bg-background pt-14">
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.08),transparent_65%)]" />
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="container mx-auto px-4 py-10 text-center sm:py-16 lg:py-20"
+      >
+        <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-sm font-medium text-primary">
+          <Zap aria-hidden="true" className="h-3.5 w-3.5" />
+          Five services, one wallet
         </div>
-      </div>
+        <h1 className="font-heading text-[clamp(1.65rem,7.8vw,4rem)] font-bold leading-[1.1] tracking-tight text-foreground">
+          Grow your audience.
+          <span className="block text-gradient-primary">Stay connected.</span>
+        </h1>
+        <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+          Boost your social media reach, get a virtual number or a one-time code,
+          activate a travel eSIM, or create a temporary inbox. Pay in naira.
+        </p>
+
+        <nav aria-label="Explore services" className="mx-auto my-7 grid max-w-5xl grid-cols-2 gap-2.5 md:my-9 md:grid-cols-5 md:gap-3">
+          {services.map(({ name, icon: Icon, bg, url }) => (
+            <Link
+              key={url}
+              to={!user && url.startsWith("/dashboard/") ? `/auth?redirect=${encodeURIComponent(url)}` : url}
+              className="group relative flex min-w-0 flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card/80 px-2 py-4 text-sm font-semibold text-foreground transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-md:first:col-span-2 max-md:first:flex-row md:gap-3 md:py-6"
+            >
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${bg} ${url === "/services" ? "text-primary-foreground" : "text-white"}`}>
+                <Icon aria-hidden="true" className="h-5 w-5" />
+              </span>
+              {name}
+              <ArrowUpRight aria-hidden="true" className="absolute right-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground group-hover:text-primary" />
+            </Link>
+          ))}
+        </nav>
+
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button asChild size="lg" className="gradient-primary h-11 gap-2 rounded-lg border-0 px-5 text-sm font-semibold text-primary-foreground">
+            <Link to={user ? "/dashboard" : "/auth"}>
+              {user ? "Dashboard" : "Get Started"} <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
+          <Button asChild size="lg" variant="outline" className="h-11 rounded-lg px-5 text-sm font-semibold">
+            <Link to="/pricing">View Pricing</Link>
+          </Button>
+        </div>
+      </motion.div>
     </section>
   );
 };

@@ -440,9 +440,14 @@ serve(async (req) => {
             remains: result.data.remains,
           }).eq("id", po.id);
 
-          // Always sync parent order status
-          const parentStatus = newStatus;
-          await supabase.from("orders").update({ status: parentStatus }).eq("id", po.order_id);
+          // Check the parent at write time so an in-flight poll cannot reopen a
+          // completed order. Keep final provider outcomes and refunds intact.
+          const parentUpdate = supabase.from("orders").update({ status: newStatus }).eq("id", po.order_id);
+          if (["pending", "processing", "in_progress", "in progress", "refilling"].includes(newStatus)) {
+            await parentUpdate.neq("status", "completed");
+          } else {
+            await parentUpdate;
+          }
 
           // Auto-refund cancelled/failed orders
           if (["cancelled", "failed"].includes(newStatus)) {

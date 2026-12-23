@@ -157,7 +157,7 @@ export default function AdminUsers() {
           {[
             { label: "Total Users", value: profiles.length, icon: UserCheck, color: "text-blue-500", bg: "bg-blue-500/10" },
             { label: "Admins", value: adminCount, icon: Shield, color: "text-amber-500", bg: "bg-amber-500/10" },
-            { label: "Total Wallet Balance", value: formatNaira(totalBalance, 0), icon: Wallet, color: "text-success", bg: "bg-success/10" },
+            { label: "Total Wallet Balance", value: formatNaira(totalBalance), icon: Wallet, color: "text-success", bg: "bg-success/10" },
           ].map((s) => (
             <Card key={s.label} className="border-border/60">
               <CardContent className="flex items-center gap-3 p-4">
@@ -220,9 +220,9 @@ export default function AdminUsers() {
                             {!rolesReady ? "Unknown" : isAdmin(p.user_id) ? "Admin" : "User"}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-right font-semibold text-sm">{formatNaira(balances[p.user_id] || 0, 0)}</TableCell>
+                        <TableCell className="text-right font-semibold text-sm">{formatNaira(balances[p.user_id] || 0)}</TableCell>
                         <TableCell className="text-right text-sm">{orderStats[p.user_id]?.count || 0}</TableCell>
-                        <TableCell className="text-right text-sm text-muted-foreground">{formatNaira(orderStats[p.user_id]?.spent || 0, 0)}</TableCell>
+                        <TableCell className="text-right text-sm text-muted-foreground">{formatNaira(orderStats[p.user_id]?.spent || 0)}</TableCell>
                         <TableCell className="text-muted-foreground text-sm">
                           {new Date(p.created_at).toLocaleDateString()}
                         </TableCell>

@@ -386,7 +386,7 @@ export default function AdminServices() {
             <CardTitle className="text-sm flex items-center gap-2">
               <Package className="w-4 h-4 text-primary" />
               Services ({filtered.length})
-              <span className="text-[10px] text-muted-foreground font-normal ml-2">Rate: $1 = ₦{exchangeRate.toLocaleString()}</span>
+              <span className="text-[10px] text-muted-foreground font-normal ml-2">Rate: $1 = {formatNaira(exchangeRate)}</span>
             </CardTitle>
           </CardHeader>
           <CardContent>

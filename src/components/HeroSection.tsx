@@ -15,7 +15,6 @@ const HeroSection = () => {
 
   return (
     <section className="relative isolate overflow-hidden bg-background pt-14">
-      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.08),transparent_65%)]" />
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}

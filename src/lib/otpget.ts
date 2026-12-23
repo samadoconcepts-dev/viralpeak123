@@ -1,3 +1,4 @@
+import { formatNaira } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 
 export type OtpgetHandler = "sms" | "rental" | "email";
@@ -66,11 +67,7 @@ export const pkrToNgn = (pkr: number | string): number => {
   return Math.ceil(n * PKR_TO_NGN * SOCIAL_BOOST_MARKUP);
 };
 
-export const formatNgn = (v: number | string): string => {
-  const n = typeof v === "string" ? parseFloat(v) : v;
-  if (!isFinite(n)) return "₦0";
-  return `₦${Math.round(n).toLocaleString("en-NG")}`;
-};
+export const formatNgn = formatNaira;
 
 // Backwards-compatible: any leftover call formats the Naira-converted value.
 export const formatPkr = (pkr: number | string): string => formatNgn(pkrToNgn(pkr));

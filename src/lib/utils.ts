@@ -13,6 +13,6 @@ export function cn(...inputs: ClassValue[]) {
  */
 export function formatNaira(amount: number | string, decimals = 2): string {
   const num = typeof amount === "string" ? parseFloat(amount) : amount;
-  if (isNaN(num)) return "₦0.00";
+  if (!Number.isFinite(num)) return "₦0.00";
   return `₦${num.toLocaleString("en-NG", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
 }

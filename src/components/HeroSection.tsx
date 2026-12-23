@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowRight, ArrowUpRight, TrendingUp, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,10 +21,6 @@ const HeroSection = () => {
         transition={{ duration: 0.4 }}
         className="container mx-auto px-4 py-10 text-center sm:py-16 lg:py-20"
       >
-        <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-sm font-medium text-primary">
-          <Zap aria-hidden="true" className="h-3.5 w-3.5" />
-          Five services, one wallet
-        </div>
         <h1 className="font-heading text-[clamp(1.65rem,7.8vw,4rem)] font-bold leading-[1.1] tracking-tight text-foreground">
           Grow your audience.
           <span className="block text-gradient-primary">Stay connected.</span>

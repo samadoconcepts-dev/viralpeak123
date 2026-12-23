@@ -254,6 +254,8 @@ export default function DashboardOrders() {
     ? Math.round(listCost * (1 - discount.discount_percent / 100) * 100) / 100
     : listCost;
   const insufficientBalance = balance < cost;
+  const shortfall = Math.round((cost - balance) * 100) / 100;
+  const suggestedDeposit = Math.max(100, shortfall);
 
 
   // Services that need user-supplied text (custom comments, custom mentions, etc.)
@@ -1367,9 +1369,10 @@ export default function DashboardOrders() {
                 value={depositAmount}
                 onChange={(e) => setDepositAmount(e.target.value)}
                 min={100}
+                step={0.01}
               />
             </div>
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[500, 1000, 2000, 5000].map((preset) => (
                 <Button
                   key={preset}
@@ -1378,7 +1381,7 @@ export default function DashboardOrders() {
                   className="flex-1 text-xs"
                   onClick={() => setDepositAmount(String(preset))}
                 >
-                  {formatNaira(preset, 0)}
+                  {formatNaira(preset)}
                 </Button>
               ))}
             </div>
@@ -1388,9 +1391,9 @@ export default function DashboardOrders() {
                 size="sm"
                 variant="secondary"
                 className="w-full text-xs"
-                onClick={() => setDepositAmount(String(Math.ceil(cost - balance)))}
+                onClick={() => setDepositAmount(suggestedDeposit.toFixed(2))}
               >
-                Deposit exact shortfall: {formatNaira(Math.ceil(cost - balance), 0)}
+                {shortfall < 100 ? "Minimum deposit" : "Deposit exact shortfall"} {formatNaira(suggestedDeposit)}
               </Button>
             )}
             <Button
@@ -1401,7 +1404,7 @@ export default function DashboardOrders() {
               {depositing ? (
                 <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
               ) : (
-                <><CreditCard className="w-4 h-4" /> Pay {formatNaira(parseFloat(depositAmount || "0"), 0)} with Paystack</>
+                <><CreditCard className="w-4 h-4" /> Pay {formatNaira(parseFloat(depositAmount || "0"))} with Paystack</>
               )}
             </Button>
             <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">

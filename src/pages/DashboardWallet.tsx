@@ -282,7 +282,7 @@ export default function DashboardWallet() {
     const amount = parseFloat(depositAmount);
     if (!user || isNaN(amount) || amount < minNgn) {
       toast({
-        title: `Minimum for this coin is ${formatNaira(minNgn, 0)}`,
+        title: `Minimum for this coin is ${formatNaira(minNgn)}`,
         description: coinMinUsd ? `About $${coinMinUsd.toFixed(2)} at today's rate.` : undefined,
         variant: "destructive",
       });
@@ -348,7 +348,7 @@ export default function DashboardWallet() {
     const amount = parseFloat(withdrawAmount);
     const MIN_WITHDRAW = 16000; // ₦16,000 (~$10)
     if (!user || isNaN(amount) || amount < MIN_WITHDRAW) {
-      toast({ title: `Minimum withdrawal is ${formatNaira(MIN_WITHDRAW, 0)}`, variant: "destructive" });
+      toast({ title: `Minimum withdrawal is ${formatNaira(MIN_WITHDRAW)}`, variant: "destructive" });
       return;
     }
     if (amount > balance) {
@@ -489,10 +489,10 @@ export default function DashboardWallet() {
                           value={depositAmount}
                           onChange={(e) => setDepositAmount(e.target.value)}
                           min={100}
-                          step={1}
+                          step={0.01}
                         />
                       </div>
-                      <div className="flex gap-2">
+                      <div className="grid grid-cols-2 gap-2">
                         {(cryptoMode ? cryptoPresets : [500, 1000, 2000, 5000]).map((preset) => (
                           <Button
                             key={preset}
@@ -501,7 +501,7 @@ export default function DashboardWallet() {
                             className="flex-1 text-xs"
                             onClick={() => setDepositAmount(String(preset))}
                           >
-                            {formatNaira(preset, 0)}
+                            {formatNaira(preset)}
                           </Button>
                         ))}
                       </div>
@@ -512,13 +512,13 @@ export default function DashboardWallet() {
                             <div className="flex items-center justify-between text-[11px]">
                               <span className="text-muted-foreground">Today's rate</span>
                               <span className="font-semibold text-primary">
-                                {usdRate ? `$1 = ${formatNaira(usdRate, 0)}` : "Loading..."}
+                                {usdRate ? `$1 = ${formatNaira(usdRate)}` : "Loading..."}
                               </span>
                             </div>
                             <div className="flex items-center justify-between text-[11px]">
                               <span className="text-muted-foreground">Minimum for this coin</span>
                               <span className="font-medium text-foreground">
-                                {minLoading ? "Checking..." : `${formatNaira(minNgn, 0)}${coinMinUsd ? ` (~$${coinMinUsd.toFixed(2)})` : ""}`}
+                                {minLoading ? "Checking..." : `${formatNaira(minNgn)}${coinMinUsd ? ` (~$${coinMinUsd.toFixed(2)})` : ""}`}
                               </span>
                             </div>
                             {depositAmount && usdRate ? (
@@ -566,7 +566,7 @@ export default function DashboardWallet() {
                             {depositing ? (
                               <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
                             ) : (
-                              <><CreditCard className="w-4 h-4" /> Pay {formatNaira(parseFloat(depositAmount || "0"), 0)} with Paystack</>
+                              <><CreditCard className="w-4 h-4" /> Pay {formatNaira(parseFloat(depositAmount || "0"))} with Paystack</>
                             )}
                           </Button>
                           <div className="relative py-1">

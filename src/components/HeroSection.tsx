@@ -1,9 +1,11 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { socialBoostFeatures } from "./SocialBoostSection";
+
+const MotionLink = motion.create(Link);
 
 const services = [
   { name: "Social Media Growth", icon: TrendingUp, bg: "bg-primary", url: "/services" },
@@ -12,6 +14,7 @@ const services = [
 
 const HeroSection = () => {
   const { user } = useAuth();
+  const reduceMotion = useReducedMotion();
 
   return (
     <section className="relative isolate overflow-hidden bg-background pt-14">
@@ -31,9 +34,12 @@ const HeroSection = () => {
         </p>
 
         <nav aria-label="Explore services" className="mx-auto my-7 grid max-w-5xl grid-cols-2 gap-2.5 md:my-9 md:grid-cols-5 md:gap-3">
-          {services.map(({ name, icon: Icon, bg, url }) => (
-            <Link
+          {services.map(({ name, icon: Icon, bg, url }, index) => (
+            <MotionLink
               key={url}
+              initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ type: "spring", duration: 0.6, bounce: 0.4, delay: 0.2 + index * 0.1 }}
               to={!user && url.startsWith("/dashboard/") ? `/auth?redirect=${encodeURIComponent(url)}` : url}
               className="group relative flex min-w-0 flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card/80 px-2 py-4 text-sm font-semibold text-foreground transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-md:first:col-span-2 max-md:first:flex-row md:gap-3 md:py-6"
             >
@@ -42,7 +48,7 @@ const HeroSection = () => {
               </span>
               {name}
               <ArrowUpRight aria-hidden="true" className="absolute right-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground group-hover:text-primary" />
-            </Link>
+            </MotionLink>
           ))}
         </nav>
 
